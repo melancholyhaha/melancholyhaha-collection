@@ -138,6 +138,7 @@ router.get('/week', (req, res) => {
   const remainingWeek = shown.filter(c => Number(c.weekday) > todayWeekday || (Number(c.weekday) === todayWeekday && toMin(c.end_time) > nowMinutes)).length
   res.json({
     week,
+    parity: week ? (week % 2 === 1 ? 'odd' : 'even') : null,
     weekday: todayWeekday,
     date: req.query.date || todayStr(date),
     courses: shown,

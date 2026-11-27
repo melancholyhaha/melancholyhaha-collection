@@ -134,7 +134,7 @@ import { get, post, put } from '../api'
 const offsetDays = ref(0)
 const view = ref({ week: null, weekday: 1, courses: [], stats: {} })
 const isCurrentWeek = computed(() => offsetDays.value === 0)
-const weekParity = computed(() => (view.value.week % 2 === 1 ? '单周' : '双周'))
+const weekParity = computed(() => (view.value.parity ? ({ odd: '单周', even: '双周' }[view.value.parity]) : '—'))
 
 function dateParam() {
   const d = new Date(Date.now() + offsetDays.value * 86400000)
