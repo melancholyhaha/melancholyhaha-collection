@@ -72,3 +72,19 @@ test('H4: 游戏计时刷新恢复（开始时间折算时长）', async () => {
   // 无保存 → null
   assert.equal(restoreGameTimer(null), null)
 })
+test('M1: 吃药提醒 pending 附带时间点，横幅可直通已吃', async () => {
+  await post('/api/mom/medications', { name: 'M1药', dose: '1片', times: ['07:30', '21:30'] })
+  const p = await j(await fetch(`${base}/api/reminders/pending?now=2027-03-01T07:40:00`))
+  const med = p.fresh.find(f => f.type === 'medication')
+  assert.ok(med, '应产生吃药提醒')
+  assert.equal(med.time_label, '07:30')
+  assert.equal(med.date, '2027-03-01')
+  // 横幅「已吃」直通：take + ack → med_logs 记录 + 铃铛消失
+  await post('/api/mom/med-logs/take', { med_id: med.refId, date: med.date, time_label: med.time_label })
+  await post(`/api/reminders/ack/${med.logId}`, {})
+  const p2 = await j(await fetch(`${base}/api/reminders/pending?now=2027-03-01T07:41:00`))
+  assert.ok(!p2.unacked.some(u => u.logId === med.logId))
+  const week = await j(await fetch(`${base}/api/mom/med-logs/week?now=2027-03-01T08:00:00`))
+  const m = week.todayMeds.find(x => x.id === med.refId)
+  assert.equal(m.slots.find(s => s.time === '07:30').status, 'taken')
+})

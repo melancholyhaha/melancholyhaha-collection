@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { getDb } from '../db/index.js'
+import { getDb, todayStr } from '../db/index.js'
 import { computeDueReminders } from '../services/reminder.js'
 
 const router = Router()
@@ -57,13 +57,31 @@ router.get('/pending', (req, res) => {
   const fresh = []
   for (const d of due) {
     const info = insert.run(d.reminder.id, d.type, d.title, d.triggerKey, d.fireAt, nowIso)
-    if (info.changes > 0) fresh.push({ logId: info.lastInsertRowid, triggerKey: d.triggerKey, fireAt: d.fireAt, title: d.title, type: d.type, reminderId: d.reminder.id, refType: d.reminder.ref_type, refId: d.reminder.ref_id })
+    if (info.changes > 0) {
+      const f = { logId: info.lastInsertRowid, triggerKey: d.triggerKey, fireAt: d.fireAt, title: d.title, type: d.type, reminderId: d.reminder.id, refType: d.reminder.ref_type, refId: d.reminder.ref_id }
+      if (d.type === 'medication' && d.reminder.ref_id) {
+        const m = db.prepare('SELECT times FROM medications WHERE id = ?').get(d.reminder.ref_id)
+        const idx = (d.triggerKey.match(/-t(\d+)$/)) ? d.triggerKey.match(/-t(\d+)$/)[1] : null
+        if (m && idx !== null) f.time_label = JSON.parse(m.times)[Number(idx)]
+        f.date = todayStr(now)
+      }
+      fresh.push(f)
+    }
   }
   const unacked = db.prepare(
     `SELECT nl.id AS logId, nl.reminder_id AS reminderId, nl.type, nl.title, nl.trigger_key AS triggerKey, nl.fire_at AS fireAt, nl.created_at, r.ref_type AS refType, r.ref_id AS refId
      FROM notification_log nl LEFT JOIN reminders r ON r.id = nl.reminder_id
      WHERE nl.ack = 0 ORDER BY nl.id DESC LIMIT 100`
-  ).all()
+  ).all().map(u => {
+    if (u.type === 'medication' && u.refId) {
+      const m = db.prepare('SELECT times FROM medications WHERE id = ?').get(u.refId)
+      const idx = (u.triggerKey.match(/-t(\d+)$/)) ? u.triggerKey.match(/-t(\d+)$/)[1] : null
+      if (m && idx !== null) u.time_label = JSON.parse(m.times)[Number(idx)]
+      const parts = String(u.triggerKey).split('-')
+      if (parts[2]) u.date = parts[2]
+    }
+    return u
+  })
   res.json({ fresh, unacked })
 })
 

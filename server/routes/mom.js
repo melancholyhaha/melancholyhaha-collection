@@ -42,7 +42,7 @@ router.post('/medications', (req, res) => {
   const s = loadSettings(db)
   const info = db.prepare('INSERT INTO medications(name, dose, times) VALUES(?,?,?)').run(name, dose, JSON.stringify(times))
   const med = { id: info.lastInsertRowid, name, dose, times }
-  syncMedReminders(db, med, !!s.medReminderOn)
+  syncMedReminders(db, med, s.medReminderOn !== false)
   res.json({ ok: true, id: info.lastInsertRowid })
 })
 
@@ -55,7 +55,7 @@ router.put('/medications/:id', (req, res) => {
   const dose = b.dose ?? cur.dose
   const times = b.times !== undefined ? JSON.stringify(b.times) : cur.times
   db.prepare('UPDATE medications SET name=?, dose=?, times=? WHERE id=?').run(name, dose, times, cur.id)
-  syncMedReminders(db, { id: cur.id, name, dose, times: JSON.parse(times) }, !!loadSettings(db).medReminderOn)
+  syncMedReminders(db, { id: cur.id, name, dose, times: JSON.parse(times) }, loadSettings(db).medReminderOn !== false)
   res.json({ ok: true })
 })
 
