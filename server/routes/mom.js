@@ -109,13 +109,17 @@ router.get('/metrics', (req, res) => {
   res.json(rows.map(r => ({ ...r, abnormal: isAbnormal(r.kind, r.value), name: METRIC_NAMES[r.kind] || r.kind })))
 })
 
+const METRIC_LIMITS = { bp_sys: 300, bp_dia: 200, sugar: 33.3, heart: 250 }
+
 router.post('/metrics', (req, res) => {
   const db = getDb()
   const { kind, value, date } = req.body || {}
-  if (!['bp_sys', 'bp_dia', 'sugar', 'heart'].includes(kind) || !(value > 0)) return res.status(400).json({ error: '指标类型或数值不合法' })
+  const v = Number(value)
+  if (!['bp_sys', 'bp_dia', 'sugar', 'heart'].includes(kind)) return res.status(400).json({ error: '指标类型不合法' })
+  if (!(v > 0) || v > METRIC_LIMITS[kind]) return res.status(400).json({ error: `数值超出合理范围（0 < ${METRIC_NAMES[kind] || kind} ≤ ${METRIC_LIMITS[kind]}）` })
   const info = db.prepare('INSERT INTO health_metrics(kind, value, date, created_at) VALUES(?,?,?,?)')
-    .run(kind, value, date || todayStr(), new Date().toISOString())
-  res.json({ ok: true, id: info.lastInsertRowid, abnormal: isAbnormal(kind, value) })
+    .run(kind, v, date || todayStr(), new Date().toISOString())
+  res.json({ ok: true, id: info.lastInsertRowid, abnormal: isAbnormal(kind, v) })
 })
 
 router.delete('/metrics/:id', (req, res) => {

@@ -256,18 +256,22 @@ async function delMed(m) {
 
 async function saveVitals() {
   if (!vital.bp && !vital.sugar && !vital.heart) return ElMessage.warning('请填写至少一项数值')
-  const results = []
-  if (vital.bp) {
-    const parts = vital.bp.split(/[\/\s]+/).map(Number)
-    if (parts[0]) results.push(await post('/api/mom/metrics', { kind: 'bp_sys', value: parts[0], date: vital.date }))
-    if (parts[1]) results.push(await post('/api/mom/metrics', { kind: 'bp_dia', value: parts[1], date: vital.date }))
+  try {
+    const results = []
+    if (vital.bp) {
+      const parts = vital.bp.split(/[\/\s]+/).map(Number)
+      if (parts[0]) results.push(await post('/api/mom/metrics', { kind: 'bp_sys', value: parts[0], date: vital.date }))
+      if (parts[1]) results.push(await post('/api/mom/metrics', { kind: 'bp_dia', value: parts[1], date: vital.date }))
+    }
+    if (vital.sugar) results.push(await post('/api/mom/metrics', { kind: 'sugar', value: Number(vital.sugar), date: vital.date }))
+    if (vital.heart) results.push(await post('/api/mom/metrics', { kind: 'heart', value: Number(vital.heart), date: vital.date }))
+    if (results.some(r => r.abnormal)) ElMessage.warning('⚠ 有数值异常，请留意身体状态')
+    else ElMessage.success('已保存')
+    vital.bp = ''; vital.sugar = ''; vital.heart = ''
+    loadMetrics()
+  } catch (e) {
+    ElMessage.error(String(e.message || e).replace(/^\d+:\s*/, ''))
   }
-  if (vital.sugar) results.push(await post('/api/mom/metrics', { kind: 'sugar', value: Number(vital.sugar), date: vital.date }))
-  if (vital.heart) results.push(await post('/api/mom/metrics', { kind: 'heart', value: Number(vital.heart), date: vital.date }))
-  if (results.some(r => r.abnormal)) ElMessage.warning('⚠ 有数值异常，请留意身体状态')
-  else ElMessage.success('已保存')
-  vital.bp = ''; vital.sugar = ''; vital.heart = ''
-  loadMetrics()
 }
 
 function onPhotoFile(ev) {
