@@ -27,6 +27,7 @@
             <span class="todo-title">{{ t.title }}</span>
             <el-tag v-if="t.level !== 'none'" :type="tagType(t.level)" size="small">{{ t.text }}</el-tag>
             <span class="todo-due">{{ t.due_at || '' }}</span>
+            <el-button text size="small" @click="editTodo(t)">编辑</el-button>
             <el-button text type="danger" size="small" @click="delTodo(t)">删除</el-button>
           </div>
         </div>
@@ -82,6 +83,19 @@
       </el-tab-pane>
     </el-tabs>
 
+    <el-dialog v-model="todoEditOpen" title="编辑待办" width="380px">
+      <el-form label-width="80px">
+        <el-form-item label="标题"><el-input v-model="todoEditForm.title" /></el-form-item>
+        <el-form-item label="截止时间">
+          <el-date-picker v-model="todoEditForm.due_at" type="datetime" value-format="YYYY-MM-DD HH:mm" format="YYYY-MM-DD HH:mm" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="todoEditOpen = false">取消</el-button>
+        <el-button type="primary" @click="saveTodoEdit">保存</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="examOpen" title="添加考试倒计时" width="380px">
       <el-form label-width="80px">
         <el-form-item label="名称"><el-input v-model="examForm.name" placeholder="四六级 / 期末考" /></el-form-item>
@@ -109,6 +123,8 @@ const newDue = ref('')
 const newHabit = ref('')
 const examOpen = ref(false)
 const examForm = reactive({ name: '', exam_date: '' })
+const todoEditOpen = ref(false)
+const todoEditForm = reactive({ id: null, title: '', due_at: '' })
 
 const openTodos = computed(() => todos.value.filter(t => !t.done && t.level !== 'none'))
 
@@ -150,6 +166,19 @@ async function toggleTodo(t) {
 async function delTodo(t) {
   await ElMessageBox.confirm(`删除「${t.title}」？`, '确认', { type: 'warning' })
   await del(`/api/todo/todos/${t.id}`)
+  loadAll()
+}
+
+function editTodo(t) {
+  Object.assign(todoEditForm, { id: t.id, title: t.title, due_at: t.due_at || '' })
+  todoEditOpen.value = true
+}
+
+async function saveTodoEdit() {
+  if (!todoEditForm.title) return ElMessage.warning('标题必填')
+  await put(`/api/todo/todos/${todoEditForm.id}`, { title: todoEditForm.title, due_at: todoEditForm.due_at || null })
+  todoEditOpen.value = false
+  ElMessage.success('已保存')
   loadAll()
 }
 
