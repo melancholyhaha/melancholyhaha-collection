@@ -28,3 +28,12 @@ test('H2: 待办编辑标题与截止时间', async () => {
   assert.equal(row.due_at, '2027-01-08 18:00')
   await del(`/api/todo/todos/${t.id}`)
 })
+test('H3: 补录指定日期的时长落在该日', async () => {
+  const g = await j(await post('/api/entertainment/games', { name: 'H3测试游戏' }))
+  await post('/api/entertainment/sessions', { game_id: g.id, minutes: 33, date: '2027-02-01' })
+  const b = await j(await fetch(`${base}/api/entertainment/budget-status?now=2027-02-01T20:00:00`))
+  assert.equal(b.played, 33)
+  const other = await j(await fetch(`${base}/api/entertainment/budget-status?now=2027-02-02T20:00:00`))
+  assert.equal(other.played, 0)
+  await del(`/api/entertainment/games/${g.id}`)
+})

@@ -142,6 +142,7 @@
       <div v-if="manualGame">为「{{ manualGame.name }}」补录：</div>
       <el-input-number v-model="manualMinutes" :min="1" :max="600" style="width: 100%; margin-top: 10px" />
       <span class="tip">分钟</span>
+      <el-date-picker v-model="manualDate" type="date" value-format="YYYY-MM-DD" placeholder="游玩日期（默认今天）" style="width: 100%; margin-top: 10px" />
       <template #footer>
         <el-button @click="manualOpen = false">取消</el-button>
         <el-button type="primary" @click="saveManual">记入</el-button>
@@ -183,6 +184,7 @@ const gameForm = reactive({ name: '', platform: '', status: 'playing' })
 const manualOpen = ref(false)
 const manualGame = ref(null)
 const manualMinutes = ref(60)
+const manualDate = ref('')
 const showOpen = ref(false)
 const showForm = reactive({ name: '', season: 1, episode: 0, note: '' })
 const newWish = reactive({ name: '', note: '' })
@@ -257,7 +259,7 @@ async function stopTimer() {
 
 async function saveManual() {
   if (!manualGame.value || !manualMinutes.value) return
-  await post('/api/entertainment/sessions', { game_id: manualGame.value.id, minutes: manualMinutes.value })
+  await post('/api/entertainment/sessions', { game_id: manualGame.value.id, minutes: manualMinutes.value, date: manualDate.value || undefined })
   manualOpen.value = false
   ElMessage.success('已补录')
   loadAll()
