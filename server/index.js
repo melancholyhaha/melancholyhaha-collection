@@ -1,8 +1,8 @@
 import express from 'express'
 import path from 'node:path'
 import fs from 'node:fs'
-import { pathToFileURL } from 'node:url'
-import { getDb, UPLOADS_DIR, ROOT } from './db/index.js'
+import { fileURLToPath } from 'node:url'
+import { getDb, DATA_DIR, UPLOADS_DIR, ROOT } from './db/index.js'
 import settingsRoutes from './routes/settings.js'
 import remindersRoutes from './routes/reminders.js'
 import aiRoutes from './routes/ai.js'
@@ -53,10 +53,11 @@ export function createApp() {
   return app
 }
 
-const isMain = process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))
 if (isMain) {
   const port = Number(process.env.PORT || 3000)
   createApp().listen(port, () => {
+    fs.appendFileSync(path.join(DATA_DIR, 'server.log'), `${new Date().toISOString()} 已启动: http://localhost:${port}\n`)
     console.log(`life-manager 已启动: http://localhost:${port}`)
   })
 }
