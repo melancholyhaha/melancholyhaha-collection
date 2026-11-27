@@ -110,7 +110,8 @@
         <el-card shadow="never" class="sec-card">
           <template #header><b>📞 紧急联系人</b></template>
           <div v-for="c in contacts" :key="c.id" class="appt-row">
-            <span class="flex-1">{{ c.name }}</span>
+            <span class="flex-1">{{ c.name }}（{{ c.phone }}）</span>
+            <el-button size="large" round @click="copyPhone(c.phone)">📋 复制号码</el-button>
             <a :href="`tel:${c.phone}`"><el-button type="danger" size="large" round>📞 拨打</el-button></a>
             <el-button text type="danger" size="small" @click="delContact(c)">删除</el-button>
           </div>
@@ -319,6 +320,21 @@ async function addContact() {
 async function delContact(c) {
   await del(`/api/mom/contacts/${c.id}`)
   contacts.value = await get('/api/mom/contacts')
+}
+
+async function copyPhone(phone) {
+  try {
+    await navigator.clipboard.writeText(phone)
+    ElMessage.success(`已复制：${phone}`)
+  } catch {
+    const input = document.createElement('input')
+    input.value = phone
+    document.body.appendChild(input)
+    input.select()
+    document.execCommand('copy')
+    document.body.removeChild(input)
+    ElMessage.success(`已复制：${phone}`)
+  }
 }
 
 async function saveSteps() {
