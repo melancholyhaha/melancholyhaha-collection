@@ -113,6 +113,7 @@
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
+import { restorePomodoro } from '../utils/timer-restore'
 
 const tab = ref('todo')
 const todos = ref([])
@@ -233,6 +234,29 @@ const totalSeconds = ref(1500)
 const running = ref(false)
 const linkTodo = ref(null)
 let timer = null
+const POMO_KEY = 'lm-pomodoro'
+
+function savePomoState() {
+  try { localStorage.setItem(POMO_KEY, JSON.stringify({ mode: mode.value, secondsLeft: secondsLeft.value, totalSeconds: totalSeconds.value, running: running.value, savedAt: Date.now() })) } catch { /* ignore */ }
+}
+function clearPomoState() {
+  try { localStorage.removeItem(POMO_KEY) } catch { /* ignore */ }
+}
+function restorePomo() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(POMO_KEY) || 'null')
+    const r = restorePomodoro(saved)
+    if (r) {
+      mode.value = r.mode
+      secondsLeft.value = r.secondsLeft
+      totalSeconds.value = r.totalSeconds
+      if (r.running) startTimer()
+      ElMessage.info(`已恢复上次的${r.mode === 'focus' ? '专注' : '休息'}计时`)
+    } else if (saved) {
+      clearPomoState()
+    }
+  } catch { /* ignore */ }
+}
 
 const mmss = computed(() => `${String(Math.floor(secondsLeft.value / 60)).padStart(2, '0')}:${String(secondsLeft.value % 60).padStart(2, '0')}`)
 const percent = computed(() => Math.round((1 - secondsLeft.value / totalSeconds.value) * 100))
@@ -241,15 +265,18 @@ async function startTimer() {
   if (running.value) return
   running.value = true
   timer = setInterval(tick, 1000)
+  savePomoState()
 }
 
 function pauseTimer() {
   running.value = false
   clearInterval(timer)
+  savePomoState()
 }
 
 async function tick() {
   secondsLeft.value--
+  savePomoState()
   if (secondsLeft.value > 0) return
   clearInterval(timer)
   running.value = false
@@ -258,13 +285,16 @@ async function tick() {
       await post('/api/todo/pomodoros', { minutes: Math.round(totalSeconds.value / 60), todo_id: linkTodo.value })
     } catch { /* 离线容错 */ }
     ElMessage.success('专注完成！休息 5 分钟 🍅')
+    clearPomoState()
     mode.value = 'break'
     totalSeconds.value = 300
     secondsLeft.value = 300
     running.value = true
     timer = setInterval(tick, 1000)
+    savePomoState()
   } else {
     ElMessage.success('休息结束，开始下一轮专注')
+    clearPomoState()
     mode.value = 'focus'
     totalSeconds.value = 1500
     secondsLeft.value = 1500
@@ -274,6 +304,7 @@ async function tick() {
 
 async function giveUp() {
   pauseTimer()
+  clearPomoState()
   if (mode.value === 'focus' && secondsLeft.value < totalSeconds.value) {
     const doneMin = Math.round((totalSeconds.value - secondsLeft.value) / 60)
     if (doneMin >= 5) await post('/api/todo/pomodoros', { minutes: doneMin, todo_id: linkTodo.value })

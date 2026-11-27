@@ -169,6 +169,7 @@
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
+import { restoreGameTimer } from '../utils/timer-restore'
 
 const tab = ref('games')
 const games = ref([])
@@ -192,6 +193,30 @@ const newWish = reactive({ name: '', note: '' })
 // 计时器
 const timer = reactive({ gameId: null, name: '', startAt: 0, seconds: 0 })
 let timerInt = null
+const GAME_TIMER_KEY = 'lm-game-timer'
+
+function saveGameTimerState() {
+  try { localStorage.setItem(GAME_TIMER_KEY, JSON.stringify({ gameId: timer.gameId, name: timer.name, startAt: timer.startAt })) } catch { /* ignore */ }
+}
+function clearGameTimerState() {
+  try { localStorage.removeItem(GAME_TIMER_KEY) } catch { /* ignore */ }
+}
+function restoreGameTimerState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(GAME_TIMER_KEY) || 'null')
+    const r = restoreGameTimer(saved)
+    if (r) {
+      timer.gameId = r.gameId
+      timer.name = r.name
+      timer.startAt = Date.now() - r.elapsedSec * 1000
+      timer.seconds = r.elapsedSec
+      timerInt = setInterval(() => { timer.seconds++ }, 1000)
+      ElMessage.info(`已恢复「${r.name}」的游戏计时`)
+    } else if (saved) {
+      clearGameTimerState()
+    }
+  } catch { /* ignore */ }
+}
 const timerName = computed(() => timer.name)
 const timerText = computed(() => `${String(Math.floor(timer.seconds / 60)).padStart(2, '0')}:${String(timer.seconds % 60).padStart(2, '0')}`)
 
@@ -231,6 +256,12 @@ async function setStatus(g, status) {
 
 async function delGame(g) {
   await ElMessageBox.confirm(`删除「${g.name}」及其时长记录？`, '确认', { type: 'warning' })
+  if (timer.gameId === g.id) {
+    clearInterval(timerInt)
+    timerInt = null
+    timer.gameId = null
+  }
+  clearGameTimerState()
   await del(`/api/entertainment/games/${g.id}`)
   loadAll()
 }
@@ -241,6 +272,7 @@ function startTimer(g) {
   timer.startAt = Date.now()
   timer.seconds = 0
   timerInt = setInterval(() => { timer.seconds++ }, 1000)
+  saveGameTimerState()
 }
 
 async function stopTimer() {
@@ -248,6 +280,7 @@ async function stopTimer() {
   timerInt = null
   const minutes = Math.round(timer.seconds / 60)
   timer.gameId = null
+  clearGameTimerState()
   if (minutes < 1) {
     ElMessage.info('不足 1 分钟，不记录')
     return
@@ -296,7 +329,7 @@ async function delWish(w) {
   loadAll()
 }
 
-onMounted(loadAll)
+onMounted(() => { loadAll(); restoreGameTimerState() })
 onUnmounted(() => clearInterval(timerInt))
 </script>
 
