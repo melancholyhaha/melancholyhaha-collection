@@ -1,0 +1,276 @@
+<template>
+  <div>
+    <div class="page-title">饮食</div>
+    <el-tabs v-model="tab">
+      <!-- 今日三餐 -->
+      <el-tab-pane label="今日三餐" name="today">
+        <div class="diet-top">
+          <div class="goal-box">
+            <div class="goal-title">今日目标</div>
+            <div class="goal-mode">
+              <el-radio-group v-model="goalForm.mode" size="small" @change="saveGoals">
+                <el-radio-button value="gain">增肌</el-radio-button>
+                <el-radio-button value="loss">减脂</el-radio-button>
+              </el-radio-group>
+              <span class="tip">体重</span>
+              <el-input-number v-model="goalForm.weight" :min="30" :max="200" size="small" style="width: 110px" @change="saveGoals" />
+              <span class="tip">kg</span>
+            </div>
+            <div class="goal-detail">
+              目标热量 <b>{{ goals?.target_calories }}</b> kcal · 蛋白质 <b>{{ goals?.target_protein }}</b> g
+              <span class="tip">（增肌蛋白 1.6g/kg / 减脂缺口 -400）</span>
+            </div>
+          </div>
+          <el-progress type="dashboard" :percentage="calPct" :color="calColor" :width="170" :stroke-width="14">
+            <template #default>
+              <div class="ring-num">{{ totals.calories }}</div>
+              <div class="ring-label">已摄入 / {{ goals?.target_calories }} kcal</div>
+            </template>
+          </el-progress>
+          <div class="protein-box">
+            <div class="ring-num">{{ totals.protein }}g</div>
+            <div class="ring-label">蛋白质 / {{ goals?.target_protein }}g</div>
+            <el-progress :percentage="proPct" :color="proColor" :stroke-width="12" style="width: 180px; margin-top: 8px" />
+          </div>
+        </div>
+
+        <!-- 三餐卡片 -->
+        <el-row :gutter="14">
+          <el-col v-for="m in meals" :key="m.key" :span="8">
+            <el-card shadow="never" class="meal-card">
+              <template #header>
+                <div class="meal-head">
+                  <b>{{ m.name }}</b>
+                  <span class="meal-sum">{{ mealSum(m.key).calories }} kcal · {{ mealSum(m.key).protein }}g</span>
+                </div>
+              </template>
+              <div v-for="e in day.byMeal?.[m.key] || []" :key="e.id" class="food-row">
+                <span class="flex-1">{{ e.name }}<span class="food-src">（{{ e.source === 'ai' ? 'AI' : '手动' }}）</span></span>
+                <span class="food-cal">{{ e.calories }}kcal / {{ e.protein }}g</span>
+                <el-button text type="danger" size="small" @click="delEntry(e)">删</el-button>
+              </div>
+              <div v-if="!(day.byMeal?.[m.key] || []).length" class="meal-empty">还没记录</div>
+              <div class="meal-actions">
+                <el-select v-model="m.pick" filterable placeholder="从食物库选" size="small" style="flex: 1" @change="onPick(m.key, $event)">
+                  <el-option v-for="f in commonFoods" :key="f.name" :label="f.name" :value="f.name" />
+                </el-select>
+                <el-input-number v-model="m.grams" :min="10" :max="2000" :step="50" size="small" style="width: 110px" />
+                <span class="tip">g</span>
+              </div>
+            </el-card>
+          </el-col>
+        </el-row>
+
+        <!-- AI 识别 -->
+        <div class="ai-box">
+          <div class="ai-title">📸 AI 拍照识别</div>
+          <div class="ai-flow">
+            <input type="file" accept="image/*" @change="onFile" />
+            <div v-if="shotPreview" class="shot-preview"><img :src="shotPreview" /></div>
+            <el-button type="primary" :loading="recognizing" :disabled="!shotDataUrl" @click="recognize">AI 识别营养</el-button>
+          </div>
+          <el-alert v-if="recognizeError" type="error" :title="recognizeError" :closable="false" style="margin-top: 10px" />
+          <div v-if="aiFoods.length" style="margin-top: 12px">
+            <div class="tip" style="margin-bottom: 6px">识别结果（可修改后录入）：</div>
+            <el-table :data="aiFoods" size="small">
+              <el-table-column label="食物" width="160">
+                <template #default="{ row }"><el-input v-model="row.name" size="small" /></template>
+              </el-table-column>
+              <el-table-column label="热量kcal" width="130">
+                <template #default="{ row }"><el-input-number v-model="row.calories" :min="0" size="small" style="width: 110px" /></template>
+              </el-table-column>
+              <el-table-column label="蛋白g" width="130">
+                <template #default="{ row }"><el-input-number v-model="row.protein" :min="0" :step="0.5" size="small" style="width: 110px" /></template>
+              </el-table-column>
+              <el-table-column label="份量" min-width="120">
+                <template #default="{ row }">{{ row.portion }}</template>
+              </el-table-column>
+            </el-table>
+            <div class="ai-save">
+              归入：
+              <el-radio-group v-model="aiMeal" size="small">
+                <el-radio-button v-for="m in meals" :key="m.key" :value="m.key">{{ m.name }}</el-radio-button>
+              </el-radio-group>
+              <el-button type="success" style="margin-left: 12px" @click="saveAiFoods">确认录入 {{ aiFoods.length }} 项</el-button>
+            </div>
+          </div>
+        </div>
+      </el-tab-pane>
+
+      <!-- 买菜清单 -->
+      <el-tab-pane label="买菜清单" name="shopping">
+        <div class="income-add">
+          <el-input v-model="newShop" placeholder="要买什么（如：鸡胸肉 500g）" style="width: 280px" @keyup.enter="addShop" />
+          <el-button type="primary" @click="addShop">添加</el-button>
+        </div>
+        <div v-for="s in shopping" :key="s.id" class="shop-row" :class="{ done: s.done }">
+          <el-checkbox :model-value="!!s.done" @change="toggleShop(s)" />
+          <span class="shop-name">{{ s.name }}</span>
+          <el-button text type="danger" size="small" @click="delShop(s)">删除</el-button>
+        </div>
+      </el-tab-pane>
+    </el-tabs>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, computed, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
+import { get, post, put, del } from '../api'
+
+const tab = ref('today')
+const goals = ref(null)
+const goalForm = reactive({ mode: 'gain', weight: 60 })
+const day = ref({ byMeal: {}, totals: { calories: 0, protein: 0 } })
+const meals = reactive([
+  { key: 'breakfast', name: '早餐', pick: '', grams: 200 },
+  { key: 'lunch', name: '午餐', pick: '', grams: 300 },
+  { key: 'dinner', name: '晚餐', pick: '', grams: 300 }
+])
+const commonFoods = ref([])
+const shopping = ref([])
+const newShop = ref('')
+
+const shotDataUrl = ref('')
+const shotPreview = ref('')
+const recognizing = ref(false)
+const recognizeError = ref('')
+const aiFoods = ref([])
+const aiMeal = ref('lunch')
+
+const totals = computed(() => day.value?.totals || { calories: 0, protein: 0 })
+const calPct = computed(() => Math.min(100, Math.round(totals.value.calories / (goals.value?.target_calories || 1) * 100)))
+const proPct = computed(() => Math.min(100, Math.round(totals.value.protein / (goals.value?.target_protein || 1) * 100)))
+const calColor = computed(() => (calPct.value >= 100 ? '#F56C6C' : calPct.value >= 85 ? '#E6A23C' : '#67C23A'))
+const proColor = computed(() => (proPct.value >= 100 ? '#67C23A' : '#409EFF'))
+
+function mealSum(key) {
+  const list = day.value.byMeal?.[key] || []
+  return {
+    calories: Math.round(list.reduce((s, e) => s + e.calories, 0) * 10) / 10,
+    protein: Math.round(list.reduce((s, e) => s + e.protein, 0) * 10) / 10
+  }
+}
+
+async function loadAll() {
+  goals.value = await get('/api/diet/goals')
+  goalForm.mode = goals.value.mode
+  goalForm.weight = goals.value.weight
+  day.value = await get('/api/diet/entries')
+  commonFoods.value = await get('/api/diet/common-foods')
+  shopping.value = await get('/api/diet/shopping')
+}
+
+async function saveGoals() {
+  goals.value = { ...goals.value, ...(await put('/api/diet/goals', { ...goalForm })) }
+}
+
+function onPick(mealKey, foodName) {
+  const m = meals.find(x => x.key === mealKey)
+  const f = commonFoods.value.find(x => x.name === foodName)
+  if (!f || !m) return
+  post('/api/diet/entries', {
+    meal: mealKey, name: `${f.name} ${m.grams}g`,
+    calories: Math.round(f.calories * m.grams / 100),
+    protein: Math.round(f.protein * m.grams / 100 * 10) / 10,
+    source: 'manual'
+  }).then(() => {
+    m.pick = ''
+    loadToday()
+  })
+}
+
+async function loadToday() {
+  day.value = await get('/api/diet/entries')
+}
+
+async function delEntry(e) {
+  await del(`/api/diet/entries/${e.id}`)
+  loadToday()
+}
+
+function onFile(ev) {
+  const file = ev.target.files?.[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    shotDataUrl.value = reader.result
+    shotPreview.value = reader.result
+    recognizeError.value = ''
+  }
+  reader.readAsDataURL(file)
+}
+
+async function recognize() {
+  recognizing.value = true
+  recognizeError.value = ''
+  aiFoods.value = []
+  try {
+    aiFoods.value = await post('/api/diet/recognize', { image: shotDataUrl.value })
+    if (aiFoods.value.length) ElMessage.success(`识别出 ${aiFoods.value.length} 种食物，确认后录入`)
+  } catch (e) {
+    recognizeError.value = String(e.message).replace(/^\d+:\s*/, '')
+  }
+  recognizing.value = false
+}
+
+async function saveAiFoods() {
+  for (const f of aiFoods.value) {
+    await post('/api/diet/entries', { meal: aiMeal.value, name: f.name, calories: f.calories, protein: f.protein, source: 'ai' })
+  }
+  ElMessage.success('已录入')
+  aiFoods.value = []
+  shotDataUrl.value = ''
+  shotPreview.value = ''
+  loadToday()
+}
+
+async function addShop() {
+  if (!newShop.value.trim()) return ElMessage.warning('填写名称')
+  await post('/api/diet/shopping', { name: newShop.value })
+  newShop.value = ''
+  shopping.value = await get('/api/diet/shopping')
+}
+
+async function toggleShop(s) {
+  await put(`/api/diet/shopping/${s.id}`, { done: !s.done })
+  shopping.value = await get('/api/diet/shopping')
+}
+
+async function delShop(s) {
+  await del(`/api/diet/shopping/${s.id}`)
+  shopping.value = await get('/api/diet/shopping')
+}
+
+onMounted(loadAll)
+</script>
+
+<style scoped>
+.diet-top { display: flex; gap: 24px; align-items: center; margin-bottom: 18px; flex-wrap: wrap; }
+.goal-box { border: 1px solid var(--el-border-color); border-radius: 12px; padding: 12px 18px; }
+.goal-title { font-weight: 700; margin-bottom: 8px; }
+.goal-mode { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.goal-detail b { color: var(--el-color-primary); }
+.tip { color: var(--el-text-color-secondary); font-size: 12px; margin: 0 4px; }
+.ring-num { font-size: 30px; font-weight: 700; }
+.ring-label { font-size: 12px; color: var(--el-text-color-secondary); }
+.protein-box { text-align: center; }
+.meal-card { min-height: 200px; }
+.meal-head { display: flex; justify-content: space-between; }
+.meal-sum { color: var(--el-text-color-secondary); font-size: 13px; }
+.food-row { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--el-border-color-lighter); font-size: 13px; }
+.flex-1 { flex: 1; }
+.food-src { color: var(--el-text-color-secondary); font-size: 11px; }
+.food-cal { color: var(--el-text-color-secondary); }
+.meal-empty { color: var(--el-text-color-secondary); font-size: 13px; padding: 8px 0; }
+.meal-actions { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.ai-box { border: 1px dashed var(--el-border-color); border-radius: 12px; padding: 16px; margin-top: 18px; max-width: 760px; }
+.ai-title { font-weight: 700; font-size: 16px; margin-bottom: 10px; }
+.ai-flow { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.shot-preview img { max-height: 140px; border-radius: 8px; }
+.ai-save { margin-top: 12px; display: flex; align-items: center; }
+.shop-row { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-bottom: 1px solid var(--el-border-color-lighter); max-width: 420px; }
+.shop-row.done .shop-name { text-decoration: line-through; color: var(--el-text-color-secondary); }
+.shop-name { flex: 1; }
+.income-add { display: flex; gap: 8px; margin-bottom: 14px; }
+</style>

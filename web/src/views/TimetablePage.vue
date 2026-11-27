@@ -1,0 +1,294 @@
+<template>
+  <div>
+    <div class="page-title">课表</div>
+    <div class="tt-toolbar">
+      <el-button :icon="ArrowLeft" circle @click="shiftWeek(-1)" />
+      <span class="week-label">
+        第 {{ view.week ?? '-' }} 周（{{ weekParity }}）
+        <el-tag v-if="isCurrentWeek" size="small" type="success">本周</el-tag>
+      </span>
+      <el-button :icon="ArrowRight" circle @click="shiftWeek(1)" />
+      <el-button @click="goToday">回到本周</el-button>
+      <span class="spacer" />
+      <el-button type="primary" :icon="Plus" @click="openAdd">添加课程</el-button>
+      <el-button @click="openImport('text')">粘贴导入</el-button>
+      <el-button @click="openImport('image')">截图导入</el-button>
+    </div>
+
+    <div class="tt-stats">
+      <el-tag>今日还剩 {{ view.stats?.remainingToday ?? 0 }} 节</el-tag>
+      <el-tag type="warning">本周剩余 {{ view.stats?.remainingWeek ?? 0 }} 节</el-tag>
+      <el-tag type="info">本周 {{ view.stats?.weekCount ?? 0 }} 节 · 学期总课时 {{ view.stats?.totalPeriods ?? 0 }}</el-tag>
+    </div>
+
+    <div class="tt-grid">
+      <div v-for="d in 7" :key="d" class="tt-day" :class="{ today: d === view.weekday && isCurrentWeek }">
+        <div class="tt-day-head">{{ ['周一', '周二', '周三', '周四', '周五', '周六', '周日'][d - 1] }}</div>
+        <div
+          v-for="c in byDay(d)"
+          :key="c.id"
+          class="course-block"
+          :style="{ background: c.color, borderColor: c.color }"
+          @click="openEdit(c)"
+        >
+          <div class="c-name">{{ c.name }}</div>
+          <div class="c-meta">{{ c.start_time }}-{{ c.end_time }}</div>
+          <div class="c-meta">{{ c.classroom || '待定' }}<template v-if="c.teacher"> · {{ c.teacher }}</template></div>
+          <el-tag v-if="c.week_type === 'odd'" size="small" class="wk-tag">单周</el-tag>
+          <el-tag v-else-if="c.week_type === 'even'" size="small" class="wk-tag">双周</el-tag>
+          <el-tag v-else-if="c.week_start > 1 || c.week_end < 20" size="small" class="wk-tag">{{ c.week_start }}-{{ c.week_end }}周</el-tag>
+        </div>
+        <div v-if="!byDay(d).length" class="tt-empty">—</div>
+      </div>
+    </div>
+
+    <!-- 课程编辑 -->
+    <el-dialog v-model="editOpen" :title="form.id ? '编辑课程' : '添加课程'" width="480px">
+      <el-form label-width="90px">
+        <el-form-item label="课程名"><el-input v-model="form.name" /></el-form-item>
+        <el-form-item label="星期">
+          <el-select v-model="form.weekday" style="width: 120px">
+            <el-option v-for="(n, i) in ['周一','周二','周三','周四','周五','周六','周日']" :key="i" :label="n" :value="i + 1" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="时间">
+          <el-time-picker v-model="form.startTime" format="HH:mm" value-format="HH:mm" placeholder="开始" style="width: 110px" />
+          <span style="margin: 0 6px">至</span>
+          <el-time-picker v-model="form.endTime" format="HH:mm" value-format="HH:mm" placeholder="结束" style="width: 110px" />
+        </el-form-item>
+        <el-form-item label="周次类型">
+          <el-radio-group v-model="form.weekType">
+            <el-radio value="all">每周</el-radio>
+            <el-radio value="odd">单周</el-radio>
+            <el-radio value="even">双周</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="周次范围">
+          第 <el-input-number v-model="form.weekStart" :min="1" :max="25" size="small" /> -
+          <el-input-number v-model="form.weekEnd" :min="1" :max="25" size="small" /> 周
+        </el-form-item>
+        <el-form-item label="教室"><el-input v-model="form.classroom" /></el-form-item>
+        <el-form-item label="教师"><el-input v-model="form.teacher" /></el-form-item>
+        <el-form-item label="颜色"><el-color-picker v-model="form.color" /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button v-if="form.id" type="danger" @click="removeCourse">删除</el-button>
+        <el-button @click="editOpen = false">取消</el-button>
+        <el-button type="primary" @click="saveCourse">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 导入 -->
+    <el-dialog v-model="importOpen" title="导入课表" width="720px">
+      <el-radio-group v-model="importMode" style="margin-bottom: 12px">
+        <el-radio-button value="text">文字粘贴</el-radio-button>
+        <el-radio-button value="image">截图 AI 解析</el-radio-button>
+      </el-radio-group>
+
+      <div v-if="importMode === 'text'">
+        <el-input v-model="pasteText" type="textarea" :rows="7" placeholder="把教务系统的课表文字粘贴到这里，支持“课程 周一 第1-2节 1-16周 教室 老师”等常见格式，每行一门课" />
+        <el-button type="primary" style="margin-top: 10px" :loading="parsing" @click="parseText">解析</el-button>
+      </div>
+
+      <div v-else>
+        <input type="file" accept="image/*" @change="onFile" />
+        <div v-if="shotPreview" class="shot-preview"><img :src="shotPreview" /></div>
+        <el-button type="primary" style="margin-top: 10px" :loading="parsing" :disabled="!shotDataUrl" @click="parseImage">AI 解析</el-button>
+        <div class="tip">需要已在设置中填写 AI key</div>
+      </div>
+
+      <div v-if="drafts.length" style="margin-top: 14px">
+        <el-alert v-if="hasConflictDraft" type="error" :closable="false" title="红色行与已有课程撞节，取消勾选或强制导入（仍会标红提示）" style="margin-bottom: 8px" />
+        <el-table :data="drafts" max-height="320" @selection-change="s => selected = s">
+          <el-table-column type="selection" width="42" />
+          <el-table-column prop="name" label="课程" />
+          <el-table-column label="时间" width="130">
+            <template #default="{ row }">{{ ['日','一','二','三','四','五','六'][row.weekday - 1] }} {{ row.startTime }}-{{ row.endTime }}</template>
+          </el-table-column>
+          <el-table-column label="周次" width="140">
+            <template #default="{ row }">{{ row.weekStart }}-{{ row.weekEnd }}周 {{ { all: '', odd: '(单)', even: '(双)' }[row.weekType] }}</template>
+          </el-table-column>
+          <el-table-column prop="classroom" label="教室" width="110" />
+          <el-table-column prop="teacher" label="教师" width="100" />
+          <el-table-column label="冲突" width="180">
+            <template #default="{ row }">
+              <el-tag v-if="row.conflicts?.length" type="danger" size="small">撞节：{{ row.conflicts.map(c => c.name).join('、') }}</el-tag>
+              <el-tag v-else type="success" size="small">无冲突</el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-button type="success" style="margin-top: 10px" :disabled="!selected.length" :loading="importing" @click="doImport">
+          导入选中的 {{ selected.length }} 门课程
+        </el-button>
+      </div>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, computed, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { ArrowLeft, ArrowRight, Plus } from '@element-plus/icons-vue'
+import { get, post, put } from '../api'
+
+const offsetDays = ref(0)
+const view = ref({ week: null, weekday: 1, courses: [], stats: {} })
+const isCurrentWeek = computed(() => offsetDays.value === 0)
+const weekParity = computed(() => (view.value.week % 2 === 1 ? '单周' : '双周'))
+
+function dateParam() {
+  const d = new Date(Date.now() + offsetDays.value * 86400000)
+  const p = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+async function loadWeek() {
+  view.value = await get(`/api/timetable/week?date=${dateParam()}`)
+}
+
+function shiftWeek(delta) {
+  offsetDays.value += delta * 7
+  loadWeek()
+}
+
+function goToday() {
+  offsetDays.value = 0
+  loadWeek()
+}
+
+function byDay(d) {
+  return view.value.courses.filter(c => Number(c.weekday) === d)
+}
+
+// ---- 课程编辑 ----
+const editOpen = ref(false)
+const form = reactive({ id: null, name: '', weekday: 1, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20, classroom: '', teacher: '', color: '#409EFF' })
+
+function openAdd() {
+  Object.assign(form, { id: null, name: '', weekday: view.value.weekday || 1, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20, classroom: '', teacher: '', color: '#409EFF' })
+  editOpen.value = true
+}
+
+function openEdit(c) {
+  Object.assign(form, {
+    id: c.id, name: c.name, weekday: Number(c.weekday), startTime: c.start_time, endTime: c.end_time,
+    weekType: c.week_type, weekStart: Number(c.week_start), weekEnd: Number(c.week_end),
+    classroom: c.classroom, teacher: c.teacher, color: c.color
+  })
+  editOpen.value = true
+}
+
+async function saveCourse(force = false) {
+  if (!form.name) return ElMessage.warning('请填写课程名')
+  const payload = { ...form, force }
+  try {
+    if (form.id) await put(`/api/timetable/courses/${form.id}`, payload)
+    else await post('/api/timetable/courses', payload)
+    editOpen.value = false
+    ElMessage.success('已保存')
+    loadWeek()
+  } catch (e) {
+    if (String(e.message).startsWith('409')) {
+      try {
+        await ElMessageBox.confirm('该时间段已有课程，与现有课表撞节，仍要保存吗？', '冲突提醒', { type: 'warning', confirmButtonText: '仍要保存', cancelButtonText: '取消' })
+        await saveCourse(true)
+      } catch { /* 用户取消 */ }
+    } else {
+      ElMessage.error(String(e.message))
+    }
+  }
+}
+
+async function removeCourse() {
+  await ElMessageBox.confirm(`确定删除「${form.name}」吗？`, '删除确认', { type: 'warning' })
+  await fetch(`/api/timetable/courses/${form.id}`, { method: 'DELETE' })
+  editOpen.value = false
+  ElMessage.success('已删除')
+  loadWeek()
+}
+
+// ---- 导入 ----
+const importOpen = ref(false)
+const importMode = ref('text')
+const pasteText = ref('')
+const shotDataUrl = ref('')
+const shotPreview = ref('')
+const parsing = ref(false)
+const importing = ref(false)
+const drafts = ref([])
+const selected = ref([])
+const hasConflictDraft = computed(() => drafts.value.some(d => d.conflicts?.length))
+
+function openImport(mode) {
+  importMode.value = mode
+  drafts.value = []
+  selected.value = []
+  pasteText.value = ''
+  shotDataUrl.value = ''
+  shotPreview.value = ''
+  importOpen.value = true
+}
+
+async function parseText() {
+  if (!pasteText.value.trim()) return ElMessage.warning('请先粘贴课表文字')
+  parsing.value = true
+  try {
+    drafts.value = await post('/api/timetable/parse-text', { text: pasteText.value })
+    if (!drafts.value.length) ElMessage.warning('未解析出课程，请检查格式（每行一门课，需包含星期）')
+  } finally { parsing.value = false }
+}
+
+function onFile(ev) {
+  const file = ev.target.files?.[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    shotDataUrl.value = reader.result
+    shotPreview.value = reader.result
+  }
+  reader.readAsDataURL(file)
+}
+
+async function parseImage() {
+  parsing.value = true
+  try {
+    drafts.value = await post('/api/timetable/parse-image', { image: shotDataUrl.value })
+    ElMessage.success(`解析出 ${drafts.value.length} 门课程，请确认后导入`)
+  } catch (e) {
+    ElMessage.error(String(e.message).replace(/^\d+:\s*/, ''))
+  } finally { parsing.value = false }
+}
+
+async function doImport() {
+  importing.value = true
+  try {
+    const r = await post('/api/timetable/import-drafts', { drafts: selected.value })
+    ElMessage.success(`已导入 ${r.imported} 门${r.skipped.length ? `，跳过撞节 ${r.skipped.length} 门` : ''}`)
+    importOpen.value = false
+    loadWeek()
+  } finally { importing.value = false }
+}
+
+onMounted(loadWeek)
+</script>
+
+<style scoped>
+.tt-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.week-label { font-size: 17px; font-weight: 600; min-width: 150px; text-align: center; }
+.spacer { flex: 1; }
+.tt-stats { margin-bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+.tt-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.tt-day { background: var(--el-fill-color-light); border-radius: 6px; padding: 6px; min-height: 380px; }
+.tt-day.today { outline: 2px solid var(--el-color-primary); }
+.tt-day-head { text-align: center; font-weight: 600; margin-bottom: 8px; }
+.course-block {
+  color: #fff; border-radius: 6px; padding: 8px; margin-bottom: 6px; cursor: pointer;
+  text-shadow: 0 1px 2px rgba(0,0,0,.35);
+}
+.c-name { font-weight: 600; font-size: 14px; }
+.c-meta { font-size: 12px; opacity: .92; }
+.wk-tag { margin-top: 4px; }
+.tt-empty { text-align: center; color: var(--el-text-color-secondary); }
+.shot-preview img { max-width: 100%; max-height: 200px; border-radius: 6px; margin-top: 8px; }
+.tip { color: var(--el-text-color-secondary); font-size: 12px; margin-top: 6px; }
+</style>

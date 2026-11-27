@@ -1,0 +1,10 @@
+export async function api(path, opts = {}) {
+  const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts })
+  if (!res.ok) throw new Error(`${res.status}: ${(await res.text()).slice(0, 200)}`)
+  return res.json()
+}
+
+export const get = (p) => api(p)
+export const post = (p, body) => api(p, { method: 'POST', body: JSON.stringify(body) })
+export const put = (p, body) => api(p, { method: 'PUT', body: JSON.stringify(body) })
+export const del = (p) => api(p, { method: 'DELETE' })

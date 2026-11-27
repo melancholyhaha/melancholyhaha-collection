@@ -1,0 +1,209 @@
+import { Router } from 'express'
+import fs from 'node:fs'
+import path from 'node:path'
+import { getDb, todayStr, UPLOADS_DIR } from '../db/index.js'
+import { isAbnormal, METRIC_NAMES, medCompliance } from '../services/mom.js'
+
+const router = Router()
+
+function loadSettings(db) {
+  const rows = db.prepare('SELECT key, value FROM settings').all()
+  const s = {}
+  for (const r of rows) { try { s[r.key] = JSON.parse(r.value) } catch { s[r.key] = r.value } }
+  return s
+}
+
+// ---------- 药物管理 ----------
+router.get('/medications', (req, res) => {
+  const db = getDb()
+  const rows = db.prepare('SELECT * FROM medications ORDER BY id').all()
+  res.json(rows.map(r => ({ ...r, times: JSON.parse(r.times) })))
+})
+
+function syncMedReminders(db, med, enabled) {
+  const rule = { kind: 'daily', times: med.times }
+  const exist = db.prepare("SELECT id FROM reminders WHERE type = 'medication' AND ref_id = ?").get(med.id)
+  if (!enabled) {
+    if (exist) db.prepare('UPDATE reminders SET enabled = 0 WHERE id = ?').run(exist.id)
+    return
+  }
+  if (exist) {
+    db.prepare('UPDATE reminders SET title=?, rule=?, enabled=1 WHERE id=?').run(`吃药：${med.name}（${med.dose}）`, JSON.stringify(rule), exist.id)
+  } else {
+    db.prepare("INSERT INTO reminders(type, title, rule, lead_minutes, ref_type, ref_id) VALUES('medication', ?, ?, 0, 'medication', ?)")
+      .run(`吃药：${med.name}（${med.dose}）`, JSON.stringify(rule), med.id)
+  }
+}
+
+router.post('/medications', (req, res) => {
+  const db = getDb()
+  const { name, dose = '', times } = req.body || {}
+  if (!name || !Array.isArray(times) || !times.length) return res.status(400).json({ error: '药名与服药时间点必填' })
+  const s = loadSettings(db)
+  const info = db.prepare('INSERT INTO medications(name, dose, times) VALUES(?,?,?)').run(name, dose, JSON.stringify(times))
+  const med = { id: info.lastInsertRowid, name, dose, times }
+  syncMedReminders(db, med, !!s.medReminderOn)
+  res.json({ ok: true, id: info.lastInsertRowid })
+})
+
+router.put('/medications/:id', (req, res) => {
+  const db = getDb()
+  const cur = db.prepare('SELECT * FROM medications WHERE id = ?').get(req.params.id)
+  if (!cur) return res.status(404).json({ error: '药物不存在' })
+  const b = req.body || {}
+  const name = b.name ?? cur.name
+  const dose = b.dose ?? cur.dose
+  const times = b.times !== undefined ? JSON.stringify(b.times) : cur.times
+  db.prepare('UPDATE medications SET name=?, dose=?, times=? WHERE id=?').run(name, dose, times, cur.id)
+  syncMedReminders(db, { id: cur.id, name, dose, times: JSON.parse(times) }, !!loadSettings(db).medReminderOn)
+  res.json({ ok: true })
+})
+
+router.delete('/medications/:id', (req, res) => {
+  const db = getDb()
+  db.prepare('DELETE FROM medications WHERE id = ?').run(req.params.id)
+  db.prepare("DELETE FROM reminders WHERE type = 'medication' AND ref_id = ?").run(req.params.id)
+  res.json({ ok: true })
+})
+
+// ---------- 吃药记录 + 本周依从率 ----------
+router.get('/med-logs/week', (req, res) => {
+  const db = getDb()
+  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const today = todayStr(now)
+  const weekDates = []
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(now); d.setDate(d.getDate() - i)
+    weekDates.push(todayStr(d))
+  }
+  const meds = db.prepare('SELECT * FROM medications ORDER BY id').all().map(r => ({ ...r, times: JSON.parse(r.times) }))
+  const logs = db.prepare('SELECT * FROM med_logs WHERE date >= ? ORDER BY date').all(weekDates[0])
+  const todayLogs = logs.filter(l => l.date === today)
+  res.json({
+    today: today,
+    todayMeds: meds.map(m => ({
+      ...m,
+      slots: m.times.map(t => {
+        const log = todayLogs.find(l => l.med_id === m.id && l.time_label === t)
+        return { time: t, status: log?.status || 'pending' }
+      })
+    })),
+    compliance: medCompliance(meds, logs, weekDates, today)
+  })
+})
+
+// 点「已吃」确认（点了才消）
+router.post('/med-logs/take', (req, res) => {
+  const db = getDb()
+  const { med_id, date, time_label } = req.body || {}
+  if (!med_id || !date || !time_label) return res.status(400).json({ error: '参数不全' })
+  db.prepare('INSERT INTO med_logs(med_id, date, time_label, status) VALUES(?,?,?,?) ON CONFLICT(med_id, date, time_label) DO UPDATE SET status=excluded.status')
+    .run(med_id, date, time_label, 'taken')
+  res.json({ ok: true })
+})
+
+// ---------- 健康指标 ----------
+router.get('/metrics', (req, res) => {
+  const db = getDb()
+  const rows = db.prepare('SELECT * FROM health_metrics ORDER BY date, id').all()
+  res.json(rows.map(r => ({ ...r, abnormal: isAbnormal(r.kind, r.value), name: METRIC_NAMES[r.kind] || r.kind })))
+})
+
+router.post('/metrics', (req, res) => {
+  const db = getDb()
+  const { kind, value, date } = req.body || {}
+  if (!['bp_sys', 'bp_dia', 'sugar', 'heart'].includes(kind) || !(value > 0)) return res.status(400).json({ error: '指标类型或数值不合法' })
+  const info = db.prepare('INSERT INTO health_metrics(kind, value, date, created_at) VALUES(?,?,?,?)')
+    .run(kind, value, date || todayStr(), new Date().toISOString())
+  res.json({ ok: true, id: info.lastInsertRowid, abnormal: isAbnormal(kind, value) })
+})
+
+router.delete('/metrics/:id', (req, res) => {
+  getDb().prepare('DELETE FROM health_metrics WHERE id = ?').run(req.params.id)
+  res.json({ ok: true })
+})
+
+// ---------- 一键报平安 ----------
+router.post('/peace', (req, res) => {
+  const db = getDb()
+  const today = req.query.now ? todayStr(new Date(String(req.query.now))) : todayStr()
+  const note = req.body?.note || '妈今天很好'
+  db.prepare('INSERT INTO peace_records(date, note, created_at) VALUES(?,?,?) ON CONFLICT(date) DO UPDATE SET note=excluded.note')
+    .run(today, note, new Date().toISOString())
+  db.prepare('INSERT OR IGNORE INTO notification_log(reminder_id, type, title, trigger_key, fire_at, created_at) VALUES(NULL, ?, ?, ?, ?, ?)')
+    .run('peace', `妈妈已报平安：${note}`, `peace-${today}`, today, new Date().toISOString())
+  res.json({ ok: true, date: today, note })
+})
+
+router.get('/peace/today', (req, res) => {
+  const db = getDb()
+  const today = req.query.now ? todayStr(new Date(String(req.query.now))) : todayStr()
+  const row = db.prepare('SELECT * FROM peace_records WHERE date = ?').get(today)
+  res.json({ peace: !!row, note: row?.note || '', date: row?.date || null })
+})
+
+// ---------- 体检报告（base64 图片存档） ----------
+const CHECKUP_DIR = path.join(UPLOADS_DIR, 'checkup')
+fs.mkdirSync(CHECKUP_DIR, { recursive: true })
+
+router.get('/photos', (req, res) => {
+  res.json(getDb().prepare('SELECT * FROM checkup_photos ORDER BY id DESC').all())
+})
+
+router.post('/photos', (req, res) => {
+  const db = getDb()
+  const { dataUrl, note = '', date } = req.body || {}
+  const m = String(dataUrl || '').match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/)
+  if (!m) return res.status(400).json({ error: '请上传图片（png/jpg/webp）' })
+  const ext = m[1] === 'jpeg' ? 'jpg' : m[1]
+  const file = `checkup-${Date.now()}.${ext}`
+  fs.writeFileSync(path.join(CHECKUP_DIR, file), Buffer.from(m[2], 'base64'))
+  const info = db.prepare('INSERT INTO checkup_photos(file, note, date, created_at) VALUES(?,?,?,?)')
+    .run(`uploads/checkup/${file}`, note, date || todayStr(), new Date().toISOString())
+  res.json({ ok: true, id: info.lastInsertRowid })
+})
+
+router.delete('/photos/:id', (req, res) => {
+  const db = getDb()
+  const row = db.prepare('SELECT * FROM checkup_photos WHERE id = ?').get(req.params.id)
+  if (row) {
+    try { fs.unlinkSync(path.join(UPLOADS_DIR, row.file.replace(/^uploads\//, ''))) } catch { /* 文件可能已不存在 */ }
+    db.prepare('DELETE FROM checkup_photos WHERE id = ?').run(row.id)
+  }
+  res.json({ ok: true })
+})
+
+// ---------- 紧急联系人 ----------
+router.get('/contacts', (req, res) => {
+  res.json(getDb().prepare('SELECT * FROM emergency_contacts ORDER BY id').all())
+})
+
+router.post('/contacts', (req, res) => {
+  const db = getDb()
+  const { name, phone } = req.body || {}
+  if (!name || !phone) return res.status(400).json({ error: '姓名与电话必填' })
+  const info = db.prepare('INSERT INTO emergency_contacts(name, phone) VALUES(?,?)').run(name, phone)
+  res.json({ ok: true, id: info.lastInsertRowid })
+})
+
+router.delete('/contacts/:id', (req, res) => {
+  getDb().prepare('DELETE FROM emergency_contacts WHERE id = ?').run(req.params.id)
+  res.json({ ok: true })
+})
+
+// ---------- 步数 / 睡眠 ----------
+router.get('/steps', (req, res) => {
+  res.json(getDb().prepare('SELECT * FROM steps_sleep ORDER BY date DESC LIMIT 30').all())
+})
+
+router.post('/steps', (req, res) => {
+  const db = getDb()
+  const { date, steps, sleep_hours } = req.body || {}
+  const d = date || todayStr()
+  db.prepare(`INSERT INTO steps_sleep(date, steps, sleep_hours) VALUES(?,?,?)
+    ON CONFLICT(date) DO UPDATE SET steps=COALESCE(excluded.steps, steps_sleep.steps), sleep_hours=COALESCE(excluded.sleep_hours, steps_sleep.sleep_hours)`)
+    .run(d, steps ?? null, sleep_hours ?? null)
+  res.json({ ok: true })
+})
+
+export default router

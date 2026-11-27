@@ -1,0 +1,56 @@
+import { Router } from 'express'
+import { getDb, todayStr } from '../db/index.js'
+
+const router = Router()
+
+// 当天日记（一条，upsert）
+router.get('/today', (req, res) => {
+  const db = getDb()
+  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const row = db.prepare('SELECT * FROM diaries WHERE date = ?').get(todayStr(now))
+  res.json({ diary: row || null })
+})
+
+router.post('/', (req, res) => {
+  const db = getDb()
+  const { content = '', mood = 3, date } = req.body || {}
+  const d = date || todayStr()
+  db.prepare(`INSERT INTO diaries(date, content, mood, created_at) VALUES(?,?,?,?)
+    ON CONFLICT(date) DO UPDATE SET content=excluded.content, mood=excluded.mood`)
+    .run(d, content, Math.min(5, Math.max(1, Number(mood) || 3)), new Date().toISOString())
+  res.json({ ok: true, date: d })
+})
+
+router.get('/list', (req, res) => {
+  const db = getDb()
+  const limit = Math.min(100, Number(req.query.limit) || 30)
+  res.json(db.prepare('SELECT * FROM diaries ORDER BY date DESC LIMIT ?').all(limit))
+})
+
+// 近 30 天情绪曲线
+router.get('/mood-curve', (req, res) => {
+  const db = getDb()
+  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const p = n => String(n).padStart(2, '0')
+  const days = []
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(now); d.setDate(d.getDate() - i)
+    days.push(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`)
+  }
+  const rows = db.prepare('SELECT date, mood FROM diaries WHERE date >= ? ORDER BY date').all(days[0])
+  const map = Object.fromEntries(rows.map(r => [r.date, r.mood]))
+  res.json(days.map(d => ({ date: d, mood: map[d] ?? null })))
+})
+
+// 去年的今天
+router.get('/last-year', (req, res) => {
+  const db = getDb()
+  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const p = n => String(n).padStart(2, '0')
+  const today = todayStr(now)
+  const ly = `${now.getFullYear() - 1}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
+  const row = db.prepare('SELECT * FROM diaries WHERE date = ?').get(ly)
+  res.json({ date: ly, diary: row || null })
+})
+
+export default router

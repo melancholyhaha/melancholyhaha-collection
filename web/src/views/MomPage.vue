@@ -1,0 +1,360 @@
+<template>
+  <div class="mom-page">
+    <div class="page-title">
+      妈妈 · 健康关怀
+      <div class="big-font-switch">
+        <span class="bf-label">大字模式</span>
+        <el-switch v-model="bigFont" size="large" @change="v => settings.save({ bigFont: v })" />
+      </div>
+    </div>
+
+    <!-- 一键报平安 -->
+    <div class="peace-box">
+      <el-button type="success" size="large" class="peace-btn" :disabled="peace.peace" @click="reportPeace">
+        {{ peace.peace ? '✅ 今天已报平安' : '✅ 一键报平安' }}
+      </el-button>
+      <div class="peace-note" v-if="peace.peace">{{ peace.note }}</div>
+      <div class="peace-tip" v-else>按下按钮，记录今天一切安好</div>
+    </div>
+
+    <!-- 吃药 -->
+    <el-card shadow="never" class="sec-card">
+      <template #header><b>💊 今日吃药</b><span class="sec-sub">本周依从率 {{ medWeek.compliance?.rate ?? '-' }}% · 漏服 {{ medWeek.compliance?.missed ?? 0 }} 次</span></template>
+      <div v-if="!medWeek.todayMeds?.length" class="sec-empty">还没有设置药物，先添加一种药</div>
+      <div v-for="m in medWeek.todayMeds" :key="m.id" class="med-row">
+        <div class="med-name">{{ m.name }}<span class="med-dose">{{ m.dose }}</span></div>
+        <div v-for="s in m.slots" :key="s.time" class="med-slot" :class="s.status">
+          <span class="med-time">{{ s.time }}</span>
+          <el-tag size="small" :type="s.status === 'taken' ? 'success' : 'info'">{{ s.status === 'taken' ? '已吃' : '待吃' }}</el-tag>
+          <el-button v-if="s.status !== 'taken'" type="success" size="large" @click="takeMed(m, s)">已吃</el-button>
+        </div>
+        <el-button text type="danger" size="small" @click="delMed(m)">删除药</el-button>
+      </div>
+      <div class="med-add">
+        <el-input v-model="medForm.name" placeholder="药名" style="width: 160px" />
+        <el-input v-model="medForm.dose" placeholder="剂量（如 5mg）" style="width: 130px" />
+        <el-select v-model="medForm.times" multiple placeholder="时间点" style="width: 220px">
+          <el-option v-for="t in ['06:00','07:00','08:00','11:00','12:00','17:00','18:00','20:00','21:00']" :key="t" :label="t" :value="t" />
+        </el-select>
+        <el-button type="primary" @click="addMed">添加药物</el-button>
+      </div>
+    </el-card>
+
+    <!-- 健康指标 -->
+    <el-card shadow="never" class="sec-card">
+      <template #header><b>🩺 血压 / 血糖 / 心率</b><span class="sec-sub">支持语音：点麦克风说"135 85"</span></template>
+      <div class="vital-form">
+        <div class="vital-item">
+          <label>血压（收缩/舒张）</label>
+          <div class="vital-input">
+            <el-input v-model="vital.bp" placeholder="如 135/85" size="large" @focus="focusField = 'bp'" />
+            <VoiceInput circle @result="t => onVoice(t, 'bp')" />
+          </div>
+        </div>
+        <div class="vital-item">
+          <label>血糖（mmol/L）</label>
+          <div class="vital-input">
+            <el-input v-model="vital.sugar" placeholder="如 6.5" size="large" />
+            <VoiceInput circle @result="t => onVoice(t, 'sugar')" />
+          </div>
+        </div>
+        <div class="vital-item">
+          <label>心率（次/分）</label>
+          <div class="vital-input">
+            <el-input v-model="vital.heart" placeholder="如 76" size="large" />
+            <VoiceInput circle @result="t => onVoice(t, 'heart')" />
+          </div>
+        </div>
+        <el-date-picker v-model="vital.date" type="date" value-format="YYYY-MM-DD" size="large" style="width: 170px" />
+        <el-button type="primary" size="large" @click="saveVitals">保存记录</el-button>
+      </div>
+      <div ref="metricChartRef" class="metric-chart" />
+    </el-card>
+
+    <!-- 体检报告 -->
+    <el-card shadow="never" class="sec-card">
+      <template #header><b>📋 体检报告存档</b><span class="sec-sub">拍照保存，关键指标自动提取二期提供</span></template>
+      <div class="photo-add">
+        <input type="file" accept="image/*" @change="onPhotoFile" />
+        <el-input v-model="photoNote" placeholder="备注（如 2026 年度体检）" style="width: 220px" />
+        <el-button type="primary" :disabled="!photoDataUrl" @click="uploadPhoto">上传存档</el-button>
+      </div>
+      <div class="photo-list">
+        <div v-for="p in photos" :key="p.id" class="photo-item">
+          <img :src="`/${p.file}`" />
+          <div class="photo-note">{{ p.note }}<br />{{ p.date }}</div>
+          <el-button text type="danger" size="small" @click="delPhoto(p)">删除</el-button>
+        </div>
+        <div v-if="!photos.length" class="sec-empty">还没有体检报告</div>
+      </div>
+    </el-card>
+
+    <!-- 复诊/疫苗提醒 -->
+    <el-card shadow="never" class="sec-card">
+      <template #header><b>🏥 复诊 / 拿药 / 疫苗提醒</b></template>
+      <div class="med-add">
+        <el-input v-model="apptForm.title" placeholder="事项（如：心内科复诊）" style="width: 220px" />
+        <el-date-picker v-model="apptForm.at" type="datetime" value-format="YYYY-MM-DD HH:mm" format="YYYY-MM-DD HH:mm" placeholder="日期时间" style="width: 200px" />
+        <el-button type="primary" @click="addAppt">添加提醒</el-button>
+      </div>
+      <div v-for="a in appointments" :key="a.id" class="appt-row">
+        <span class="flex-1">{{ a.title }}</span>
+        <el-tag size="small">{{ a.rule?.times?.[0] || a.rule?.at || '' }}</el-tag>
+        <el-button text type="danger" size="small" @click="delAppt(a)">删除</el-button>
+      </div>
+    </el-card>
+
+    <!-- 紧急联系人 + 步数睡眠 -->
+    <el-row :gutter="14">
+      <el-col :span="12">
+        <el-card shadow="never" class="sec-card">
+          <template #header><b>📞 紧急联系人</b></template>
+          <div v-for="c in contacts" :key="c.id" class="appt-row">
+            <span class="flex-1">{{ c.name }}</span>
+            <a :href="`tel:${c.phone}`"><el-button type="danger" size="large" round>📞 拨打</el-button></a>
+            <el-button text type="danger" size="small" @click="delContact(c)">删除</el-button>
+          </div>
+          <div class="med-add">
+            <el-input v-model="contactForm.name" placeholder="姓名" style="width: 120px" />
+            <el-input v-model="contactForm.phone" placeholder="电话" style="width: 160px" />
+            <el-button type="primary" @click="addContact">添加</el-button>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :span="12">
+        <el-card shadow="never" class="sec-card">
+          <template #header><b>🚶 步数 / 睡眠（手动填也行）</b></template>
+          <div class="med-add">
+            <el-date-picker v-model="stepsForm.date" type="date" value-format="YYYY-MM-DD" style="width: 150px" />
+            <el-input-number v-model="stepsForm.steps" :min="0" :max="60000" :step="500" placeholder="步数" style="width: 140px" />
+            <el-input-number v-model="stepsForm.sleep_hours" :min="0" :max="16" :step="0.5" placeholder="睡眠h" style="width: 130px" />
+            <el-button type="primary" @click="saveSteps">保存</el-button>
+          </div>
+          <el-table :data="stepsRows" size="small" max-height="180">
+            <el-table-column prop="date" label="日期" width="110" />
+            <el-table-column prop="steps" label="步数" width="90" />
+            <el-table-column prop="sleep_hours" label="睡眠h" width="80" />
+          </el-table>
+        </el-card>
+      </el-col>
+    </el-row>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, onMounted, onUnmounted, nextTick } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import * as echarts from 'echarts'
+import { get, post, put, del } from '../api'
+import { useSettingsStore } from '../stores/settings'
+import { useNoticeStore } from '../stores/notice'
+import VoiceInput from '../components/VoiceInput.vue'
+
+const settings = useSettingsStore()
+const notice = useNoticeStore()
+const bigFont = ref(false)
+const peace = ref({ peace: false, note: '', date: null })
+const medWeek = ref({ todayMeds: [], compliance: {} })
+const medForm = reactive({ name: '', dose: '', times: [] })
+const vital = reactive({ bp: '', sugar: '', heart: '', date: new Date().toISOString().slice(0, 10) })
+const focusField = ref('bp')
+const photos = ref([])
+const photoDataUrl = ref('')
+const photoNote = ref('')
+const apptForm = reactive({ title: '', at: '' })
+const appointments = ref([])
+const contacts = ref([])
+const contactForm = reactive({ name: '', phone: '' })
+const stepsForm = reactive({ date: new Date().toISOString().slice(0, 10), steps: null, sleep_hours: null })
+const stepsRows = ref([])
+let chart = null
+const metricChartRef = ref(null)
+
+// 语音识别文本 → 填入对应字段
+function onVoice(text, field) {
+  import('../utils/voice-parse.js').then(({ extractBp, extractNumber }) => {
+    if (field === 'bp') {
+      const bp = extractBp(text)
+      if (bp) { vital.bp = `${bp.sys}/${bp.dia}`; return }
+    }
+    const n = extractNumber(text)
+    if (n != null) vital[field] = String(n)
+    else ElMessage.warning('没听清数字，请再说一遍')
+  })
+}
+
+async function loadAll() {
+  bigFont.value = settings.bigFont
+  peace.value = await get('/api/mom/peace/today')
+  medWeek.value = await get('/api/mom/med-logs/week')
+  photos.value = await get('/api/mom/photos')
+  appointments.value = (await get('/api/reminders')).filter(r => r.type === 'custom')
+  contacts.value = await get('/api/mom/contacts')
+  stepsRows.value = await get('/api/mom/steps')
+  await loadMetrics()
+}
+
+async function loadMetrics() {
+  const rows = await get('/api/mom/metrics')
+  await nextTick()
+  renderChart(rows)
+}
+
+function renderChart(rows) {
+  if (!metricChartRef.value) return
+  if (!chart) chart = echarts.init(metricChartRef.value)
+  const pick = kind => rows.filter(r => r.kind === kind).map(r => ({
+    value: r.value,
+    itemStyle: r.abnormal ? { color: '#F56C6C' } : undefined,
+    symbolSize: r.abnormal ? 11 : 6
+  }))
+  chart.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['收缩压', '舒张压', '血糖', '心率'] },
+    grid: { left: 50, right: 55, bottom: 30, top: 40 },
+    xAxis: { type: 'category', data: [...new Set(rows.map(r => r.date))].sort() },
+    yAxis: [
+      { type: 'value', name: '血压', scale: true },
+      { type: 'value', name: '血糖/心率', scale: true }
+    ],
+    series: [
+      { name: '收缩压', type: 'line', data: pick('bp_sys'), yAxisIndex: 0, smooth: true },
+      { name: '舒张压', type: 'line', data: pick('bp_dia'), yAxisIndex: 0, smooth: true },
+      { name: '血糖', type: 'line', data: pick('sugar'), yAxisIndex: 1, smooth: true },
+      { name: '心率', type: 'line', data: pick('heart'), yAxisIndex: 1, smooth: true }
+    ]
+  })
+}
+
+async function reportPeace() {
+  peace.value = await post('/api/mom/peace', { note: '妈今天很好' })
+  ElMessage.success('已记录：妈今天很好 ❤')
+  notice.poll()
+}
+
+async function takeMed(m, slot) {
+  await post('/api/mom/med-logs/take', { med_id: m.id, date: medWeek.value.today, time_label: slot.time })
+  for (const u of notice.unacked.filter(x => x.type === 'medication' && x.refId === m.id)) {
+    await notice.ack(u.logId)
+  }
+  ElMessage.success('已记录吃药')
+  medWeek.value = await get('/api/mom/med-logs/week')
+}
+
+async function addMed() {
+  if (!medForm.name || !medForm.times.length) return ElMessage.warning('药名和时间点必填')
+  await post('/api/mom/medications', { ...medForm })
+  medForm.name = ''; medForm.dose = ''; medForm.times = []
+  medWeek.value = await get('/api/mom/med-logs/week')
+}
+
+async function delMed(m) {
+  await ElMessageBox.confirm(`删除药物「${m.name}」及其提醒？`, '确认', { type: 'warning' })
+  await del(`/api/mom/medications/${m.id}`)
+  medWeek.value = await get('/api/mom/med-logs/week')
+}
+
+async function saveVitals() {
+  if (!vital.bp && !vital.sugar && !vital.heart) return ElMessage.warning('请填写至少一项数值')
+  const results = []
+  if (vital.bp) {
+    const parts = vital.bp.split(/[\/\s]+/).map(Number)
+    if (parts[0]) results.push(await post('/api/mom/metrics', { kind: 'bp_sys', value: parts[0], date: vital.date }))
+    if (parts[1]) results.push(await post('/api/mom/metrics', { kind: 'bp_dia', value: parts[1], date: vital.date }))
+  }
+  if (vital.sugar) results.push(await post('/api/mom/metrics', { kind: 'sugar', value: Number(vital.sugar), date: vital.date }))
+  if (vital.heart) results.push(await post('/api/mom/metrics', { kind: 'heart', value: Number(vital.heart), date: vital.date }))
+  if (results.some(r => r.abnormal)) ElMessage.warning('⚠ 有数值异常，请留意身体状态')
+  else ElMessage.success('已保存')
+  vital.bp = ''; vital.sugar = ''; vital.heart = ''
+  loadMetrics()
+}
+
+function onPhotoFile(ev) {
+  const file = ev.target.files?.[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = () => { photoDataUrl.value = reader.result }
+  reader.readAsDataURL(file)
+}
+
+async function uploadPhoto() {
+  if (!photoDataUrl.value) return ElMessage.warning('先选择体检报告照片')
+  await post('/api/mom/photos', { dataUrl: photoDataUrl.value, note: photoNote.value })
+  photoDataUrl.value = ''; photoNote.value = ''
+  photos.value = await get('/api/mom/photos')
+  ElMessage.success('已存档')
+}
+
+async function delPhoto(p) {
+  await ElMessageBox.confirm('删除这份体检报告？', '确认', { type: 'warning' })
+  await del(`/api/mom/photos/${p.id}`)
+  photos.value = await get('/api/mom/photos')
+}
+
+async function addAppt() {
+  if (!apptForm.title || !apptForm.at) return ElMessage.warning('事项与时间必填')
+  await post('/api/reminders', { type: 'custom', title: `提醒：${apptForm.title}`, rule: { kind: 'once', at: apptForm.at }, lead_minutes: 120 })
+  apptForm.title = ''; apptForm.at = ''
+  appointments.value = (await get('/api/reminders')).filter(r => r.type === 'custom')
+  ElMessage.success('提醒已设置')
+}
+
+async function delAppt(a) {
+  await del(`/api/reminders/${a.id}`)
+  appointments.value = (await get('/api/reminders')).filter(r => r.type === 'custom')
+}
+
+async function addContact() {
+  if (!contactForm.name || !contactForm.phone) return ElMessage.warning('姓名与电话必填')
+  await post('/api/mom/contacts', { ...contactForm })
+  contactForm.name = ''; contactForm.phone = ''
+  contacts.value = await get('/api/mom/contacts')
+}
+
+async function delContact(c) {
+  await del(`/api/mom/contacts/${c.id}`)
+  contacts.value = await get('/api/mom/contacts')
+}
+
+async function saveSteps() {
+  await post('/api/mom/steps', { ...stepsForm })
+  stepsRows.value = await get('/api/mom/steps')
+  ElMessage.success('已保存')
+}
+
+function onResize() { chart?.resize() }
+onMounted(() => { loadAll(); window.addEventListener('resize', onResize) })
+onUnmounted(() => { window.removeEventListener('resize', onResize); chart?.dispose() })
+</script>
+
+<style scoped>
+.big-font-switch { float: right; display: flex; align-items: center; gap: 8px; }
+.bf-label { font-size: 15px; font-weight: 600; }
+.peace-box { text-align: center; padding: 20px 0 24px; }
+.peace-btn { font-size: 22px !important; height: 64px !important; padding: 0 48px !important; border-radius: 14px !important; }
+.peace-note { margin-top: 10px; color: var(--el-color-success); font-weight: 600; font-size: 16px; }
+.peace-tip { margin-top: 10px; color: var(--el-text-color-secondary); }
+.sec-card { margin-bottom: 14px; }
+.sec-sub { margin-left: 12px; color: var(--el-text-color-secondary); font-size: 13px; }
+.sec-empty { color: var(--el-text-color-secondary); padding: 8px 0; }
+.med-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--el-border-color-lighter); flex-wrap: wrap; }
+.med-name { font-weight: 700; font-size: 16px; min-width: 120px; }
+.med-dose { color: var(--el-text-color-secondary); font-weight: 400; margin-left: 6px; font-size: 13px; }
+.med-slot { display: flex; align-items: center; gap: 8px; }
+.med-time { font-size: 16px; color: var(--el-text-color-secondary); }
+.med-slot.missed .med-time { color: var(--el-color-danger); }
+.med-add { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+.vital-form { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 16px; }
+.vital-item label { display: block; color: var(--el-text-color-secondary); font-size: 13px; margin-bottom: 4px; }
+.vital-input { display: flex; gap: 6px; align-items: center; }
+.vital-input .el-input { width: 150px; }
+.metric-chart { width: 100%; height: 280px; }
+.photo-add { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+.photo-list { display: flex; gap: 12px; flex-wrap: wrap; }
+.photo-item { width: 150px; border: 1px solid var(--el-border-color); border-radius: 8px; padding: 8px; text-align: center; }
+.photo-item img { width: 100%; height: 110px; object-fit: cover; border-radius: 6px; }
+.photo-note { font-size: 12px; color: var(--el-text-color-secondary); margin: 6px 0; }
+.appt-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--el-border-color-lighter); }
+.flex-1 { flex: 1; }
+</style>

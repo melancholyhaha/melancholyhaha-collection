@@ -1,0 +1,140 @@
+import { Router } from 'express'
+import { getDb, todayStr } from '../db/index.js'
+import { computeWeekNumber, filterWeekCourses } from '../services/timetable.js'
+import { dueInfo } from '../services/todo.js'
+import { budgetLevel, byCategory } from '../services/finance.js'
+import { calcGoals } from '../services/diet.js'
+import { PART_NAMES } from '../services/fitness.js'
+
+const router = Router()
+
+function loadSettings(db) {
+  const rows = db.prepare('SELECT key, value FROM settings').all()
+  const s = {}
+  for (const r of rows) { try { s[r.key] = JSON.parse(r.value) } catch { s[r.key] = r.value } }
+  return s
+}
+
+const toMin = t => { const [H, M] = String(t).split(':').map(Number); return H * 60 + M }
+
+// 首页一屏聚合（九卡 + 心情）
+router.get('/', (req, res) => {
+  const db = getDb()
+  const s = loadSettings(db)
+  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const today = todayStr(now)
+  const weekday = now.getDay() === 0 ? 7 : now.getDay()
+  const nowMinutes = now.getHours() * 60 + now.getMinutes()
+  const p = n => String(n).padStart(2, '0')
+
+  // 课程
+  const week = computeWeekNumber(s.semesterStart, now)
+  const allCourses = db.prepare('SELECT * FROM courses ORDER BY weekday, start_time').all()
+  const todayCourses = filterWeekCourses(allCourses, week).filter(c => Number(c.weekday) === weekday)
+    .sort((a, b) => toMin(a.start_time) - toMin(b.start_time))
+  const nextCourse = todayCourses.find(c => toMin(c.end_time) > nowMinutes)
+  const remainingToday = todayCourses.filter(c => toMin(c.end_time) > nowMinutes).length
+
+  // 待办（今天到期 + 逾期 + 3 天内）
+  const redHours = Number(s.ddlRedHours ?? 24)
+  const todos = db.prepare('SELECT * FROM todos WHERE done = 0 ORDER BY due_at IS NULL, due_at').all()
+    .map(t => ({ id: t.id, title: t.title, due_at: t.due_at, ...dueInfo(t.due_at, redHours, now) }))
+    .filter(t => t.level === 'red' || t.level === 'orange')
+
+  // 钱包
+  const month = today.slice(0, 7)
+  const budgets = db.prepare('SELECT * FROM budgets').all()
+  const expenses = db.prepare('SELECT * FROM expense_records').all().filter(r => r.date.startsWith(month))
+  const totalLimit = budgets.reduce((sum, b) => sum + b.monthly_limit, 0)
+  const totalSpent = Math.round(expenses.reduce((sum, e) => sum + e.amount, 0) * 100) / 100
+  const wallet = { limit: totalLimit, spent: totalSpent, remaining: Math.round((totalLimit - totalSpent) * 100) / 100, level: budgetLevel(totalSpent, totalLimit) }
+
+  // 训练
+  const planPart = db.prepare('SELECT part FROM workout_plan WHERE weekday = ?').get(weekday)?.part || 'rest'
+
+  // 饮食
+  const goal = db.prepare('SELECT * FROM nutrition_goals WHERE id = 1').get()
+  const foodRows = db.prepare('SELECT * FROM food_entries WHERE date = ?').all(today)
+  let targetCalories = 0
+  let targetProtein = 0
+  if (goal) {
+    targetCalories = goal.target_calories
+    targetProtein = goal.target_protein
+  } else {
+    const auto = calcGoals(s.dietMode || 'gain', s.weightKg || 60)
+    targetCalories = auto.target_calories
+    targetProtein = auto.target_protein
+  }
+  const diet = {
+    calories: Math.round(foodRows.reduce((x, r) => x + r.calories, 0) * 10) / 10,
+    protein: Math.round(foodRows.reduce((x, r) => x + r.protein, 0) * 10) / 10,
+    targetCalories,
+    targetProtein
+  }
+
+  // 习惯
+  const habits = db.prepare('SELECT * FROM habits WHERE archived = 0 ORDER BY id').all().map(h => ({
+    id: h.id, name: h.name,
+    checked: !!db.prepare('SELECT id FROM habit_checks WHERE habit_id = ? AND date = ?').get(h.id, today)
+  }))
+
+  // 妈妈：药 + 报平安 + 指标
+  const meds = db.prepare('SELECT * FROM medications ORDER BY id').all().map(r => ({ ...r, times: JSON.parse(r.times) }))
+  const todayLogs = db.prepare('SELECT * FROM med_logs WHERE date = ?').all(today)
+  let medStatus = 'none'
+  if (meds.length) {
+    const allSlots = meds.reduce((x, m) => x + m.times.length, 0)
+    const taken = todayLogs.filter(l => l.status === 'taken').length
+    const dueSlots = meds.reduce((x, m) => x + m.times.filter(t => toMin(t) <= nowMinutes).length, 0)
+    medStatus = taken >= allSlots ? 'done' : (taken > 0 || dueSlots > 0 ? 'partial' : 'none')
+  }
+  const peace = !!db.prepare('SELECT id FROM peace_records WHERE date = ?').get(today)
+  const metricsToday = db.prepare('SELECT COUNT(*) AS c FROM health_metrics WHERE date = ?').get(today).c
+  const mom = { medStatus, peace, metricsRecorded: metricsToday > 0 }
+
+  // 番茄钟
+  const pomos = db.prepare('SELECT * FROM pomodoros WHERE date = ?').all(today)
+  const pomodoro = { count: pomos.length, minutes: pomos.reduce((x, r) => x + r.minutes, 0) }
+
+  // 游戏预算
+  const played = db.prepare('SELECT COALESCE(SUM(minutes), 0) AS m FROM game_sessions WHERE date = ?').get(today).m
+  const gameBudget = Number(s.gameBudgetMinutes ?? 120)
+  const game = { played, budget: gameBudget, over: gameBudget > 0 && played >= gameBudget }
+
+  // 心情
+  const diary = db.prepare('SELECT * FROM diaries WHERE date = ?').get(today)
+
+  // 本月分类（钱包卡悬浮提示用）
+  const cats = byCategory(expenses).slice(0, 3)
+
+  res.json({
+    date: `${today} 星期${'日一二三四五六'[now.getDay()]}`,
+    week,
+    courses: { list: todayCourses, next: nextCourse ? { ...nextCourse, minutesLeft: toMin(nextCourse.start_time) - nowMinutes } : null, remainingToday },
+    todos,
+    wallet,
+    walletTopCategories: cats,
+    training: { part: planPart, partName: PART_NAMES[planPart] || planPart },
+    diet,
+    habits,
+    mom,
+    pomodoro,
+    game,
+    mood: diary ? { content: diary.content, mood: diary.mood } : null
+  })
+})
+
+// 心情一句话（写入当天日记，不改已有 mood）
+router.post('/mood', (req, res) => {
+  const db = getDb()
+  const today = req.query.now ? todayStr(new Date(String(req.query.now))) : todayStr()
+  const content = String(req.body?.content || '').slice(0, 200)
+  const cur = db.prepare('SELECT * FROM diaries WHERE date = ?').get(today)
+  const mood = req.body?.mood ?? cur?.mood ?? 3
+  db.prepare(`INSERT INTO diaries(date, content, mood, created_at) VALUES(?,?,?,?)
+    ON CONFLICT(date) DO UPDATE SET content=excluded.content, mood=excluded.mood`)
+    .run(today, content, mood, new Date().toISOString())
+  res.json({ ok: true })
+})
+
+export default router

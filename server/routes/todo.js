@@ -1,0 +1,156 @@
+import { Router } from 'express'
+import { getDb, todayStr } from '../db/index.js'
+import { dueInfo, habitStreak } from '../services/todo.js'
+
+const router = Router()
+
+function loadSettings(db) {
+  const rows = db.prepare('SELECT key, value FROM settings').all()
+  const s = {}
+  for (const r of rows) { try { s[r.key] = JSON.parse(r.value) } catch { s[r.key] = r.value } }
+  return s
+}
+
+// ---------- 待办 ----------
+router.get('/todos', (req, res) => {
+  const db = getDb()
+  const s = loadSettings(db)
+  const redHours = Number(s.ddlRedHours ?? 24)
+  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const rows = db.prepare('SELECT * FROM todos ORDER BY done, due_at IS NULL, due_at').all()
+  res.json(rows.map(t => ({ ...t, ...dueInfo(t.due_at, redHours, now) })))
+})
+
+router.post('/todos', (req, res) => {
+  const db = getDb()
+  const { title, due_at = null } = req.body || {}
+  if (!title) return res.status(400).json({ error: '标题必填' })
+  const info = db.prepare('INSERT INTO todos(title, due_at, created_at) VALUES(?,?,?)').run(title, due_at, new Date().toISOString())
+  res.json({ ok: true, id: info.lastInsertRowid })
+})
+
+router.put('/todos/:id', (req, res) => {
+  const db = getDb()
+  const cur = db.prepare('SELECT * FROM todos WHERE id = ?').get(req.params.id)
+  if (!cur) return res.status(404).json({ error: '待办不存在' })
+  const b = req.body || {}
+  const done = b.done === undefined ? cur.done : (b.done ? 1 : 0)
+  db.prepare('UPDATE todos SET title=?, due_at=?, done=?, done_at=? WHERE id=?').run(
+    b.title ?? cur.title,
+    b.due_at === undefined ? cur.due_at : b.due_at,
+    done,
+    done && !cur.done ? new Date().toISOString() : (done ? cur.done_at : null),
+    cur.id
+  )
+  res.json({ ok: true })
+})
+
+router.delete('/todos/:id', (req, res) => {
+  getDb().prepare('DELETE FROM todos WHERE id = ?').run(req.params.id)
+  res.json({ ok: true })
+})
+
+// ---------- 考试倒计时 ----------
+router.get('/exams', (req, res) => {
+  const db = getDb()
+  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  const rows = db.prepare('SELECT * FROM exams ORDER BY exam_date').all()
+  res.json(rows.map(e => {
+    const exam = new Date(`${e.exam_date}T00:00:00`)
+    const days = Math.round((startOfDay(exam) - startOfDay(now)) / 86400000)
+    return { ...e, days }
+  }))
+})
+
+router.post('/exams', (req, res) => {
+  const db = getDb()
+  const { name, exam_date } = req.body || {}
+  if (!name || !exam_date) return res.status(400).json({ error: '名称与日期必填' })
+  const info = db.prepare('INSERT INTO exams(name, exam_date, created_at) VALUES(?,?,?)').run(name, exam_date, new Date().toISOString())
+  res.json({ ok: true, id: info.lastInsertRowid })
+})
+
+router.delete('/exams/:id', (req, res) => {
+  getDb().prepare('DELETE FROM exams WHERE id = ?').run(req.params.id)
+  res.json({ ok: true })
+})
+
+// ---------- 习惯 ----------
+function daysBefore(n) {
+  const d = new Date()
+  d.setDate(d.getDate() - n)
+  return todayStr(d)
+}
+
+router.get('/habits', (req, res) => {
+  const db = getDb()
+  const today = todayStr()
+  const yesterday = daysBefore(1)
+  const habits = db.prepare('SELECT * FROM habits WHERE archived = 0 ORDER BY id').all()
+  const checks = db.prepare('SELECT habit_id, date FROM habit_checks').all()
+  const month = db.prepare("SELECT habit_id, date FROM habit_checks WHERE date >= ?").all(daysBefore(29))
+  res.json(habits.map(h => {
+    const dates = checks.filter(c => c.habit_id === h.id).map(c => c.date)
+    return {
+      ...h,
+      checkedToday: dates.includes(today),
+      streak: habitStreak(dates, today, yesterday),
+      monthDates: month.filter(m => m.habit_id === h.id).map(m => m.date)
+    }
+  }))
+})
+
+router.post('/habits', (req, res) => {
+  const db = getDb()
+  const { name } = req.body || {}
+  if (!name) return res.status(400).json({ error: '名称必填' })
+  const info = db.prepare('INSERT INTO habits(name, created_at) VALUES(?,?)').run(name, new Date().toISOString())
+  res.json({ ok: true, id: info.lastInsertRowid })
+})
+
+router.delete('/habits/:id', (req, res) => {
+  const db = getDb()
+  db.prepare('DELETE FROM habits WHERE id = ?').run(req.params.id)
+  db.prepare('DELETE FROM habit_checks WHERE habit_id = ?').run(req.params.id)
+  res.json({ ok: true })
+})
+
+router.post('/habits/:id/check', (req, res) => {
+  const db = getDb()
+  const today = req.query.now ? todayStr(new Date(String(req.query.now))) : todayStr()
+  const exist = db.prepare('SELECT id FROM habit_checks WHERE habit_id = ? AND date = ?').get(req.params.id, today)
+  if (exist) {
+    db.prepare('DELETE FROM habit_checks WHERE id = ?').run(exist.id)
+    return res.json({ ok: true, checked: false })
+  }
+  db.prepare('INSERT INTO habit_checks(habit_id, date) VALUES(?,?)').run(req.params.id, today)
+  res.json({ ok: true, checked: true })
+})
+
+// ---------- 番茄钟 ----------
+router.get('/pomodoros/today', (req, res) => {
+  const db = getDb()
+  const today = todayStr()
+  const rows = db.prepare('SELECT * FROM pomodoros WHERE date = ? ORDER BY id DESC').all(today)
+  res.json({ count: rows.length, totalMinutes: rows.reduce((s, r) => s + r.minutes, 0), records: rows })
+})
+
+router.post('/pomodoros', (req, res) => {
+  const db = getDb()
+  const minutes = Number(req.body?.minutes) || 25
+  const todo_id = req.body?.todo_id || null
+  const now = new Date()
+  const info = db.prepare('INSERT INTO pomodoros(date, minutes, todo_id, started_at, finished_at) VALUES(?,?,?,?,?)')
+    .run(todayStr(now), minutes, todo_id, new Date(now.getTime() - minutes * 60000).toISOString(), now.toISOString())
+  res.json({ ok: true, id: info.lastInsertRowid })
+})
+
+router.get('/pomodoros/week', (req, res) => {
+  const db = getDb()
+  const daysBefore = n => { const d = new Date(); d.setDate(d.getDate() - n); return todayStr(d) }
+  const rows = db.prepare('SELECT date, SUM(minutes) AS minutes FROM pomodoros WHERE date >= ? GROUP BY date ORDER BY date').all(daysBefore(6))
+  res.json(rows)
+})
+
+export default router

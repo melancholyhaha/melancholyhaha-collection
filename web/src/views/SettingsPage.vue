@@ -1,0 +1,218 @@
+<template>
+  <div>
+    <div class="page-title">设置</div>
+    <el-tabs v-model="tab" class="set-tabs">
+      <el-tab-pane label="AI 服务" name="ai">
+        <el-form label-width="150px" style="max-width: 640px">
+          <el-form-item label="接口地址">
+            <el-input v-model="f.aiBaseUrl" placeholder="https://open.bigmodel.cn/api/paas/v4" />
+          </el-form-item>
+          <el-form-item label="API Key">
+            <el-input v-model="f.aiKey" type="password" show-password placeholder="智谱 / 通义等 OpenAI 兼容 key" />
+          </el-form-item>
+          <el-form-item label="模型名">
+            <el-input v-model="f.aiModel" placeholder="glm-4v-flash" />
+          </el-form-item>
+          <el-form-item label="语音识别 Key">
+            <el-input v-model="f.asrKey" type="password" show-password placeholder="可选，讯飞/百度兜底通道" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :loading="testing" @click="onTest">测试连接</el-button>
+            <span v-if="testResult" :style="{ color: testResult.ok ? 'var(--el-color-success)' : 'var(--el-color-danger)', marginLeft: '12px' }">
+              {{ testResult.ok ? `连接成功：${testResult.reply || 'ok'}` : `失败：${testResult.error}` }}
+            </span>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="success" @click="save">保存</el-button>
+          </el-form-item>
+        </el-form>
+      </el-tab-pane>
+
+      <el-tab-pane label="学期" name="term">
+        <el-form label-width="150px" style="max-width: 640px">
+          <el-form-item label="学期开始日期">
+            <el-date-picker v-model="f.semesterStart" type="date" value-format="YYYY-MM-DD" placeholder="第 1 周周一的日期" />
+          </el-form-item>
+          <el-form-item><el-button type="success" @click="save">保存</el-button></el-form-item>
+        </el-form>
+      </el-tab-pane>
+
+      <el-tab-pane label="提醒" name="notify">
+        <el-form label-width="180px" style="max-width: 640px">
+          <el-form-item label="上课前提醒（分钟）">
+            <el-input-number v-model="f.leadMinutes" :min="0" :max="120" />
+          </el-form-item>
+          <el-form-item label="DDL 紧急阈值（小时）">
+            <el-input-number v-model="f.ddlRedHours" :min="1" :max="168" />
+          </el-form-item>
+          <el-form-item label="每日游戏预算（分钟）">
+            <el-input-number v-model="f.gameBudgetMinutes" :min="0" :max="600" />
+          </el-form-item>
+          <el-form-item label="吃药提醒开关">
+            <el-switch v-model="f.medReminderOn" />
+          </el-form-item>
+          <el-form-item><el-button type="success" @click="save">保存</el-button></el-form-item>
+        </el-form>
+      </el-tab-pane>
+
+      <el-tab-pane label="个人" name="me">
+        <el-form label-width="150px" style="max-width: 640px">
+          <el-form-item label="姓名"><el-input v-model="f.userName" /></el-form-item>
+          <el-form-item label="身高（cm）"><el-input-number v-model="f.heightCm" :min="100" :max="250" /></el-form-item>
+          <el-form-item label="体重（kg）"><el-input-number v-model="f.weightKg" :min="30" :max="200" /></el-form-item>
+          <el-form-item label="绩点制">
+            <el-radio-group v-model="f.gpaScale">
+              <el-radio value="4.0">4.0 制</el-radio>
+              <el-radio value="5.0">5.0 制</el-radio>
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item label="保研 GPA 目标线"><el-input-number v-model="f.gpaTarget" :min="0" :max="5" :step="0.01" /></el-form-item>
+          <el-form-item label="饮食模式">
+            <el-radio-group v-model="f.dietMode">
+              <el-radio value="gain">增肌</el-radio>
+              <el-radio value="loss">减脂</el-radio>
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item><el-button type="success" @click="save">保存</el-button></el-form-item>
+        </el-form>
+      </el-tab-pane>
+
+      <el-tab-pane label="妈妈信息" name="mom">
+        <el-form label-width="150px" style="max-width: 640px">
+          <el-form-item label="常去医院">
+            <el-input v-model="f.momHospitals" type="textarea" :rows="2" placeholder="每行一个" />
+          </el-form-item>
+          <el-form-item label="常用药清单">
+            <el-input v-model="f.momMeds" type="textarea" :rows="3" placeholder="每行一个：药名 用法" />
+          </el-form-item>
+          <el-form-item label="大字模式">
+            <el-switch v-model="f.bigFont" />
+            <span class="tip">（字号 ×1.5、按钮加大）</span>
+          </el-form-item>
+          <el-form-item><el-button type="success" @click="save">保存</el-button></el-form-item>
+        </el-form>
+      </el-tab-pane>
+
+      <el-tab-pane label="外观" name="ui">
+        <el-form label-width="150px" style="max-width: 640px">
+          <el-form-item label="主题">
+            <el-radio-group v-model="f.theme" @change="onTheme">
+              <el-radio value="dark">深色</el-radio>
+              <el-radio value="light">浅色</el-radio>
+            </el-radio-group>
+          </el-form-item>
+        </el-form>
+      </el-tab-pane>
+
+      <el-tab-pane label="数据" name="data">
+        <el-alert type="info" :closable="false" title="全部数据保存在本机，刷新、关闭浏览器、重启电脑均不丢失" description="备份文件包含完整数据库与全部图片附件（体检报告/发票/车票等）。建议定期备份并保存到非项目目录。" style="max-width: 680px; margin-bottom: 14px" />
+        <el-form label-width="120px" style="max-width: 680px">
+          <el-form-item label="数据位置">
+            <span class="mono">{{ info?.dataDir || '加载中…' }}</span>
+          </el-form-item>
+          <el-form-item label="一键备份">
+            <el-button type="primary" @click="doBackup">⬇ 导出备份文件（zip）</el-button>
+            <span class="tip">包含数据库 + 全部图片附件</span>
+          </el-form-item>
+          <el-form-item label="恢复导入">
+            <input type="file" accept=".zip" @change="onRestoreFile" />
+            <el-button type="warning" :disabled="!restoreFile" @click="doRestore">恢复</el-button>
+            <span class="tip">将覆盖当前全部数据</span>
+          </el-form-item>
+          <el-form-item label="清空数据">
+            <el-button type="danger" @click="doReset">清空全部数据</el-button>
+            <span class="tip">不可恢复，慎点</span>
+          </el-form-item>
+        </el-form>
+      </el-tab-pane>
+    </el-tabs>
+  </div>
+</template>
+
+<script setup>
+import { reactive, ref, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useSettingsStore } from '../stores/settings'
+import { get, post } from '../api'
+
+const store = useSettingsStore()
+const tab = ref('ai')
+const testing = ref(false)
+const testResult = ref(null)
+const f = reactive({ ...store.s })
+const info = ref(null)
+const restoreFile = ref(null)
+let restoreBase64 = null
+
+onMounted(async () => {
+  if (!store.loaded) await store.load()
+  Object.assign(f, store.s)
+  info.value = await get('/api/settings/info')
+})
+
+async function save() {
+  await store.save({ ...f })
+  ElMessage.success('已保存')
+}
+
+function onTheme(v) {
+  store.save({ theme: v })
+}
+
+async function onTest() {
+  testing.value = true
+  testResult.value = null
+  try {
+    testResult.value = await post('/api/ai/test', { aiBaseUrl: f.aiBaseUrl, aiKey: f.aiKey, aiModel: f.aiModel })
+  } catch (e) {
+    testResult.value = { ok: false, error: String(e.message || e) }
+  }
+  testing.value = false
+}
+
+function doBackup() {
+  const a = document.createElement('a')
+  a.href = '/api/settings/backup'
+  a.download = `life-backup-${new Date().toISOString().slice(0, 10)}.zip`
+  a.click()
+  ElMessage.success('备份已开始下载，请妥善保存')
+}
+
+function onRestoreFile(ev) {
+  const file = ev.target.files?.[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    restoreBase64 = null
+    const buf = new Uint8Array(reader.result)
+    let bin = ''
+    for (let i = 0; i < buf.length; i += 0x8000) {
+      bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000))
+    }
+    restoreBase64 = btoa(bin)
+    restoreFile.value = file.name
+  }
+  reader.readAsArrayBuffer(file)
+}
+
+async function doRestore() {
+  await ElMessageBox.confirm(`用「${restoreFile.value}」覆盖当前全部数据？此操作不可撤销。`, '恢复确认', { type: 'warning', confirmButtonText: '确认恢复' })
+  const r = await post('/api/settings/restore', { zipBase64: restoreBase64 })
+  ElMessage.success(r.message || '恢复完成')
+  setTimeout(() => location.reload(), 800)
+}
+
+async function doReset() {
+  await ElMessageBox.confirm('将清空全部数据（数据库 + 图片附件），不可恢复！', '危险操作', { type: 'error', confirmButtonText: '我确定要清空' })
+  await ElMessageBox.confirm('再次确认：真的要清空全部数据吗？建议先备份。', '最后确认', { type: 'error', confirmButtonText: '清空' })
+  await post('/api/settings/reset', {})
+  ElMessage.success('数据已清空')
+  setTimeout(() => location.reload(), 800)
+}
+</script>
+
+<style scoped>
+.tip { color: var(--el-text-color-secondary); font-size: 12px; margin-left: 8px; }
+.set-tabs { max-width: 720px; }
+.mono { font-family: Consolas, monospace; font-size: 13px; color: var(--el-text-color-regular); }
+</style>

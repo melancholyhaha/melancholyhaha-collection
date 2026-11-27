@@ -1,0 +1,75 @@
+import Database from 'better-sqlite3'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { SCHEMA_SQL, SCHEMA_VERSION } from './schema.js'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+export const ROOT = path.resolve(__dirname, '..', '..')
+export const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data')
+export const DB_PATH = path.join(DATA_DIR, 'app.db')
+export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads')
+
+let db = null
+
+export function getDb() {
+  if (db) return db
+  fs.mkdirSync(DATA_DIR, { recursive: true })
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true })
+  db = new Database(DB_PATH)
+  db.pragma('journal_mode = WAL')
+  db.pragma('foreign_keys = ON')
+  migrate(db)
+  return db
+}
+
+function migrate(db) {
+  const v = db.pragma('user_version', { simple: true })
+  if (v < SCHEMA_VERSION) {
+    db.exec(SCHEMA_SQL)
+    db.pragma(`user_version = ${SCHEMA_VERSION}`)
+  }
+  seed(db)
+}
+
+// 首次启动种子数据：默认动作库 + 推拉腿计划
+const SEED_EXERCISES = [
+  ['卧推', 'push'], ['上斜哑铃卧推', 'push'], ['双杠臂屈伸', 'push'], ['蝴蝶机夹胸', 'push'], ['绳索十字夹胸', 'push'],
+  ['引体向上', 'pull'], ['高位下拉', 'pull'], ['杠铃划船', 'pull'], ['坐姿划船', 'pull'], ['直臂下压', 'pull'],
+  ['深蹲', 'legs'], ['腿举', 'legs'], ['罗马尼亚硬拉', 'legs'], ['腿弯举', 'legs'], ['腿屈伸', 'legs'], ['站姿提踵', 'legs'],
+  ['坐姿推举', 'push'], ['哑铃侧平举', 'push'], ['面拉', 'pull'], ['反向飞鸟', 'pull'],
+  ['杠铃弯举', 'pull'], ['锤式弯举', 'pull'], ['绳索下压', 'push'], ['仰卧臂屈伸', 'push']
+]
+
+function seed(db) {
+  const count = db.prepare('SELECT COUNT(*) AS c FROM exercises').get().c
+  if (count === 0) {
+    const ins = db.prepare('INSERT INTO exercises(name, part, created_at) VALUES(?,?,?)')
+    const tx = db.transaction(() => {
+      for (const [name, part] of SEED_EXERCISES) ins.run(name, part, new Date().toISOString())
+      const plan = db.prepare('INSERT OR IGNORE INTO workout_plan(weekday, part) VALUES(?, ?)')
+      plan.run(1, 'push'); plan.run(2, 'rest'); plan.run(3, 'pull'); plan.run(4, 'rest')
+      plan.run(5, 'legs'); plan.run(6, 'rest'); plan.run(7, 'rest')
+    })
+    tx()
+  }
+  const tplCount = db.prepare('SELECT COUNT(*) AS c FROM travel_templates').get().c
+  if (tplCount === 0) {
+    const ins = db.prepare('INSERT INTO travel_templates(name, items) VALUES(?,?)')
+    const tx = db.transaction(() => {
+      ins.run('回家', JSON.stringify(['身份证', '学生证', '手机充电器', '充电宝', '零食和水', '耳塞']))
+      ins.run('旅行', JSON.stringify(['换洗衣物', '洗漱包', '身份证', '充电器', '常用药', '防晒霜']))
+      ins.run('露营', JSON.stringify(['帐篷', '睡袋', '防潮垫', '头灯', '炉具', '食物和水', '驱蚊液']))
+    })
+    tx()
+  }
+}
+
+export function closeDb() {
+  if (db) { db.close(); db = null }
+}
+
+export function todayStr(now = new Date()) {
+  const p = n => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
+}

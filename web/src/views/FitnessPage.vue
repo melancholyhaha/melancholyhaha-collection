@@ -1,0 +1,248 @@
+<template>
+  <div>
+    <div class="page-title">健身 <el-tag type="danger" size="large" style="margin-left: 10px">🔥 连续 {{ streak }} 天</el-tag></div>
+    <el-tabs v-model="tab">
+      <!-- 今日训练 -->
+      <el-tab-pane label="今日训练" name="today">
+        <div class="today-head">
+          <span class="today-part" :class="{ rest: today?.part === 'rest' }">{{ today?.partName || '...' }}</span>
+          <span class="today-tip" v-if="today?.part !== 'rest'">选动作、填组次重，快速记录</span>
+          <span class="today-tip" v-else>今天是休息日，好好恢复 💤</span>
+        </div>
+
+        <template v-if="today?.part !== 'rest'">
+          <div class="quick-log">
+            <el-select v-model="pick" placeholder="选择动作" style="width: 200px">
+              <el-option v-for="e in today.exercises" :key="e.id" :label="e.name" :value="e.id" />
+            </el-select>
+            <el-input-number v-model="q.sets" :min="1" :max="20" placeholder="组" style="width: 110px" />
+            <el-input-number v-model="q.reps" :min="1" :max="100" placeholder="次" style="width: 110px" />
+            <el-input-number v-model="q.weight" :min="0" :max="500" :step="2.5" placeholder="kg" style="width: 130px" />
+            <el-button type="primary" @click="logSet">记录</el-button>
+          </div>
+          <el-table :data="todaySets" size="small" style="margin-top: 12px">
+            <el-table-column prop="exercise_name" label="动作" width="140" />
+            <el-table-column label="组次重" width="150">
+              <template #default="{ row }">{{ row.sets }}组 × {{ row.reps }}次 × {{ row.weight }}kg</template>
+            </el-table-column>
+            <el-table-column prop="volume" label="容量" width="100">
+              <template #default="{ row }">{{ row.volume }} kg</template>
+            </el-table-column>
+            <el-table-column label="" width="70">
+              <template #default="{ row }">
+                <el-button text type="danger" size="small" @click="delSet(row)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </template>
+
+        <div class="log-box">
+          <div class="sim-title">训练日志：今天状态怎么样？哪里酸？</div>
+          <el-input v-model="logForm.feeling" placeholder="今天状态（如：睡眠足，力量不错）" />
+          <el-input v-model="logForm.soreness" placeholder="酸痛部位（如：胸、三角肌前束）" style="margin-top: 8px" />
+          <el-button type="success" style="margin-top: 10px" @click="saveLog">保存日志</el-button>
+        </div>
+      </el-tab-pane>
+
+      <!-- 计划 -->
+      <el-tab-pane label="训练计划" name="plan">
+        <div class="plan-grid">
+          <div v-for="d in 7" :key="d" class="plan-day">
+            <div class="plan-day-name">{{ ['周一','周二','周三','周四','周五','周六','周日'][d-1] }}</div>
+            <el-select v-model="planForm[d]" style="width: 100%">
+              <el-option v-for="(n, k) in partNames" :key="k" :label="n" :value="k" />
+            </el-select>
+          </div>
+        </div>
+        <div class="tip" style="margin-top: 10px">分化方案参考：推拉腿 = 周一推/周三拉/周五腿；上下肢 = 周一四上肢 / 周三五下肢</div>
+        <el-button type="primary" style="margin-top: 12px" @click="savePlan">保存计划</el-button>
+      </el-tab-pane>
+
+      <!-- 动作库与 PR -->
+      <el-tab-pane label="动作库 · PR" name="lib">
+        <div class="lib-bar">
+          <el-radio-group v-model="filterPart" @change="loadExercises">
+            <el-radio-button v-for="(n, k) in partNames" :key="k" :label="n" :value="k" />
+          </el-radio-group>
+          <div class="add-ex">
+            <el-input v-model="newExName" placeholder="新动作名" style="width: 160px" />
+            <el-button type="primary" @click="addExercise">添加动作</el-button>
+          </div>
+        </div>
+        <el-table :data="exercises" size="small" style="margin-top: 10px">
+          <el-table-column prop="name" label="动作" />
+          <el-table-column label="部位" width="160">
+            <template #default="{ row }">{{ partNames[row.part] }}</template>
+          </el-table-column>
+          <el-table-column label="" width="70">
+            <template #default="{ row }">
+              <el-button text type="danger" size="small" @click="delExercise(row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div class="list-head">PR 个人纪录</div>
+        <el-table :data="prs" size="small">
+          <el-table-column prop="exercise_name" label="动作" width="140" />
+          <el-table-column label="最好成绩" width="170">
+            <template #default="{ row }">{{ row.weight }}kg × {{ row.reps }}次</template>
+          </el-table-column>
+          <el-table-column prop="date" label="达成日期" width="120" />
+          <el-table-column label="部位" width="120">
+            <template #default="{ row }">{{ partNames[row.part] }}</template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+
+      <!-- 身体数据 -->
+      <el-tab-pane label="身体数据" name="body">
+        <div class="income-add">
+          <el-date-picker v-model="bodyForm.date" type="date" value-format="YYYY-MM-DD" style="width: 150px" />
+          <el-input-number v-model="bodyForm.weight" :min="30" :max="200" :step="0.1" placeholder="体重kg" style="width: 130px" />
+          <el-input-number v-model="bodyForm.bodyfat" :min="3" :max="60" :step="0.1" placeholder="体脂%" style="width: 130px" />
+          <el-button type="primary" @click="addBody">记录</el-button>
+        </div>
+        <div ref="bodyChartRef" class="body-chart" />
+        <el-table :data="bodies" size="small" style="max-width: 480px">
+          <el-table-column prop="date" label="日期" width="110" />
+          <el-table-column prop="weight" label="体重kg" width="100" />
+          <el-table-column prop="bodyfat" label="体脂%" width="100" />
+          <el-table-column label="" width="70">
+            <template #default="{ row }">
+              <el-button text type="danger" size="small" @click="delBody(row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+    </el-tabs>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, onMounted, onUnmounted, nextTick } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import * as echarts from 'echarts'
+import { get, post, put, del } from '../api'
+
+const partNames = { push: '推（胸肩三头）', pull: '拉（背二头）', legs: '腿', upper: '上肢', lower: '下肢', full: '全身', rest: '休息' }
+const tab = ref('today')
+const streak = ref(0)
+const today = ref(null)
+const todaySets = ref([])
+const pick = ref(null)
+const q = reactive({ sets: 5, reps: 5, weight: 40 })
+const logForm = reactive({ feeling: '', soreness: '' })
+const planForm = reactive({})
+const filterPart = ref('push')
+const exercises = ref([])
+const prs = ref([])
+const bodies = ref([])
+const newExName = ref('')
+const bodyForm = reactive({ date: new Date().toISOString().slice(0, 10), weight: null, bodyfat: null })
+let chart = null
+const bodyChartRef = ref(null)
+
+async function loadAll() {
+  streak.value = (await get('/api/fitness/streak')).streak
+  today.value = await get('/api/fitness/today')
+  todaySets.value = await get('/api/fitness/sets')
+  const plan = await get('/api/fitness/plan')
+  for (let i = 1; i <= 7; i++) planForm[i] = plan[i]
+  prs.value = await get('/api/fitness/prs')
+  bodies.value = await get('/api/fitness/body')
+  await loadExercises()
+  renderChart()
+}
+
+async function loadExercises() {
+  exercises.value = await get(`/api/fitness/exercises?part=${filterPart.value}`)
+}
+
+async function logSet() {
+  if (!pick.value) return ElMessage.warning('先选动作')
+  const r = await post('/api/fitness/sets', { exercise_id: pick.value, ...q })
+  if (r.newPr) ElMessage.success(`🔥 破 PR！${r.pr.weight}kg × ${r.pr.reps}次`)
+  todaySets.value = await get('/api/fitness/sets')
+  prs.value = await get('/api/fitness/prs')
+  streak.value = (await get('/api/fitness/streak')).streak
+}
+
+async function delSet(r) {
+  await del(`/api/fitness/sets/${r.id}`)
+  loadAll()
+}
+
+async function saveLog() {
+  await post('/api/fitness/logs', { ...logForm })
+  ElMessage.success('日志已保存')
+}
+
+async function savePlan() {
+  await put('/api/fitness/plan', { ...planForm })
+  ElMessage.success('计划已保存')
+  today.value = await get('/api/fitness/today')
+}
+
+async function addExercise() {
+  if (!newExName.value) return ElMessage.warning('填写动作名')
+  await post('/api/fitness/exercises', { name: newExName.value, part: filterPart.value })
+  newExName.value = ''
+  loadExercises()
+}
+
+async function delExercise(e) {
+  await ElMessageBox.confirm(`删除动作「${e.name}」？`, '确认', { type: 'warning' })
+  await del(`/api/fitness/exercises/${e.id}`)
+  loadExercises()
+}
+
+async function addBody() {
+  if (!bodyForm.weight && !bodyForm.bodyfat) return ElMessage.warning('填体重或体脂')
+  await post('/api/fitness/body', { ...bodyForm })
+  bodies.value = await get('/api/fitness/body')
+  renderChart()
+}
+
+async function delBody(b) {
+  await del(`/api/fitness/body/${b.id}`)
+  bodies.value = await get('/api/fitness/body')
+  renderChart()
+}
+
+function renderChart() {
+  if (!bodyChartRef.value) return
+  if (!chart) chart = echarts.init(bodyChartRef.value)
+  const rows = bodies.value
+  chart.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['体重kg', '体脂%'] },
+    xAxis: { type: 'category', data: rows.map(r => r.date) },
+    yAxis: { type: 'value', scale: true },
+    series: [
+      { name: '体重kg', type: 'line', smooth: true, data: rows.map(r => r.weight) },
+      { name: '体脂%', type: 'line', smooth: true, data: rows.map(r => r.bodyfat) }
+    ]
+  })
+}
+
+function onResize() { chart?.resize() }
+onMounted(() => { loadAll(); window.addEventListener('resize', onResize) })
+onUnmounted(() => { window.removeEventListener('resize', onResize); chart?.dispose() })
+</script>
+
+<style scoped>
+.today-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
+.today-part { font-size: 24px; font-weight: 800; color: var(--el-color-primary); }
+.today-part.rest { color: var(--el-text-color-secondary); }
+.today-tip { color: var(--el-text-color-secondary); }
+.quick-log { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.log-box { border: 1px dashed var(--el-border-color); border-radius: 10px; padding: 14px; margin-top: 18px; max-width: 520px; }
+.sim-title { font-weight: 600; margin-bottom: 10px; }
+.plan-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; max-width: 760px; }
+.plan-day-name { text-align: center; margin-bottom: 6px; font-weight: 600; }
+.lib-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.add-ex { display: flex; gap: 8px; }
+.list-head { font-weight: 600; margin: 16px 0 8px; }
+.body-chart { width: 560px; height: 280px; }
+.income-add { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+</style>
