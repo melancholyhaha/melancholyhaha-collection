@@ -8,7 +8,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lm-fix-'))
 process.env.DATA_DIR = tmp
 
 const { createApp } = await import('../server/index.js')
-const { closeDb } = await import('../server/db/index.js')
+const { closeDb, UPLOADS_DIR } = await import('../server/db/index.js')
 
 const server = createApp().listen(0)
 const base = `http://127.0.0.1:${server.address().port}`
@@ -130,4 +130,22 @@ test('M4: 健康指标数值范围校验', async () => {
   assert.equal(ok2.status, 200)
   const ok3 = await post('/api/mom/metrics', { kind: 'heart', value: 250 })
   assert.equal(ok3.status, 200)
+})
+test('M6: 饮食拍照留档（schema v2 photo 列 + 文件存储）', async () => {
+  // 新库 schema v2：food_entries 有 photo 列
+  const Database = (await import('better-sqlite3')).default
+  const cols = new Database(path.join(tmp, 'app.db'), { readonly: true }).prepare('PRAGMA table_info(food_entries)').all().map(c => c.name)
+  assert.ok(cols.includes('photo'), 'food_entries 应含 photo 列')
+  // POST 带 photoDataUrl → 文件创建 + photo 路径返回
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+  const e1 = await j(await post('/api/diet/entries', { meal: 'lunch', name: '红烧肉', calories: 450, protein: 12, photoDataUrl: png, date: '2027-03-05' }))
+  assert.ok(String(e1.photo).startsWith('uploads/food/'), 'photo 应指向 uploads/food')
+  assert.ok(fs.existsSync(path.join(UPLOADS_DIR, e1.photo.replace(/^uploads\//, ''))), '照片文件应存在')
+  // 后续项引用已有 photoPath → 不重复建文件
+  const e2 = await j(await post('/api/diet/entries', { meal: 'lunch', name: '米饭', calories: 230, protein: 5, photoPath: e1.photo, date: '2027-03-05' }))
+  assert.equal(e2.photo, e1.photo)
+  const files = fs.readdirSync(path.join(UPLOADS_DIR, 'food')).filter(f => f.startsWith('food-'))
+  assert.equal(files.length, 1)
+  const entries = await j(await fetch(`${base}/api/diet/entries?date=2027-03-05`))
+  assert.equal(entries.entries.filter(x => x.photo).length, 2)
 })

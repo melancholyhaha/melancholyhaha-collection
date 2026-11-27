@@ -25,9 +25,13 @@ export function getDb() {
 
 function migrate(db) {
   const v = db.pragma('user_version', { simple: true })
-  if (v < SCHEMA_VERSION) {
+  if (v < 1) {
     db.exec(SCHEMA_SQL)
-    db.pragma(`user_version = ${SCHEMA_VERSION}`)
+    db.pragma('user_version = 1')
+  }
+  if (v < 2) {
+    try { db.exec('ALTER TABLE food_entries ADD COLUMN photo TEXT') } catch { /* 新库已含该列 */ }
+    db.pragma('user_version = 2')
   }
   seed(db)
 }

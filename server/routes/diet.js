@@ -1,9 +1,14 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { Router } from 'express'
-import { getDb, todayStr } from '../db/index.js'
+import { getDb, todayStr, UPLOADS_DIR } from '../db/index.js'
 import { calcGoals, MEALS, MEAL_NAMES, COMMON_FOODS } from '../services/diet.js'
 import { askJson } from '../services/ai.js'
 
 const router = Router()
+
+const FOOD_DIR = path.join(UPLOADS_DIR, 'food')
+fs.mkdirSync(FOOD_DIR, { recursive: true })
 
 function loadSettings(db) {
   const rows = db.prepare('SELECT key, value FROM settings').all()
@@ -59,9 +64,21 @@ router.post('/entries', (req, res) => {
   const db = getDb()
   const { meal, name, calories = 0, protein = 0, date, source = 'manual' } = req.body || {}
   if (!MEALS.includes(meal) || !name) return res.status(400).json({ error: '餐次与食物名必填' })
-  const info = db.prepare('INSERT INTO food_entries(meal, name, calories, protein, date, source, created_at) VALUES(?,?,?,?,?,?,?)')
-    .run(meal, name, calories, protein, date || todayStr(), source, new Date().toISOString())
-  res.json({ ok: true, id: info.lastInsertRowid })
+  let photo = null
+  if (req.body?.photoDataUrl) {
+    const m = String(req.body.photoDataUrl).match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/)
+    if (m) {
+      const ext = m[1] === 'jpeg' ? 'jpg' : m[1]
+      const file = `food-${Date.now()}.${ext}`
+      fs.writeFileSync(path.join(FOOD_DIR, file), Buffer.from(m[2], 'base64'))
+      photo = `uploads/food/${file}`
+    }
+  } else if (req.body?.photoPath) {
+    photo = String(req.body.photoPath).slice(0, 120)
+  }
+  const info = db.prepare('INSERT INTO food_entries(meal, name, calories, protein, date, source, photo, created_at) VALUES(?,?,?,?,?,?,?,?)')
+    .run(meal, name, calories, protein, date || todayStr(), source, photo, new Date().toISOString())
+  res.json({ ok: true, id: info.lastInsertRowid, photo })
 })
 
 router.delete('/entries/:id', (req, res) => {

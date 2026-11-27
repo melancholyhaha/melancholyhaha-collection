@@ -45,6 +45,7 @@
                 </div>
               </template>
               <div v-for="e in day.byMeal?.[m.key] || []" :key="e.id" class="food-row">
+                <el-image v-if="e.photo" :src="`/${e.photo}`" :preview-src-list="[`/${e.photo}`]" preview-teleported style="width: 26px; height: 26px; border-radius: 4px; flex-shrink: 0" fit="cover" />
                 <span class="flex-1">{{ e.name }}<span class="food-src">（{{ e.source === 'ai' ? 'AI' : '手动' }}）</span></span>
                 <span class="food-cal">{{ e.calories }}kcal / {{ e.protein }}g</span>
                 <el-button text type="danger" size="small" @click="delEntry(e)">删</el-button>
@@ -215,8 +216,14 @@ async function recognize() {
 }
 
 async function saveAiFoods() {
+  let photoPath = ''
   for (const f of aiFoods.value) {
-    await post('/api/diet/entries', { meal: aiMeal.value, name: f.name, calories: f.calories, protein: f.protein, source: 'ai' })
+    const r = await post('/api/diet/entries', {
+      meal: aiMeal.value, name: f.name, calories: f.calories, protein: f.protein, source: 'ai',
+      photoDataUrl: photoPath ? undefined : shotDataUrl.value,
+      photoPath: photoPath || undefined
+    })
+    if (r.photo) photoPath = r.photo
   }
   ElMessage.success('已录入')
   aiFoods.value = []
