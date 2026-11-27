@@ -118,14 +118,16 @@ router.delete('/wishlist/:id', (req, res) => {
   res.json({ ok: true })
 })
 
-// ---------- 本周娱乐 vs 学习 ----------
+// ---------- 本周娱乐 vs 学习（自然周：周一为起点） ----------
 router.get('/week-compare', (req, res) => {
   const db = getDb()
   const now = req.query.now ? new Date(String(req.query.now)) : new Date()
-  const d6 = new Date(now); d6.setDate(d6.getDate() - 6)
   const p = n => String(n).padStart(2, '0')
   const fmt = d => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-  const start = fmt(d6)
+  const monday = new Date(now)
+  const day = monday.getDay() === 0 ? 7 : monday.getDay()
+  monday.setDate(monday.getDate() - (day - 1))
+  const start = fmt(monday)
   const play = db.prepare('SELECT COALESCE(SUM(minutes), 0) AS m FROM game_sessions WHERE date >= ?').get(start).m
   const study = db.prepare('SELECT COALESCE(SUM(minutes), 0) AS m FROM pomodoros WHERE date >= ?').get(start).m
   res.json({ playMinutes: play, studyMinutes: study, start })

@@ -141,15 +141,21 @@ router.post('/pomodoros', (req, res) => {
   const minutes = Number(req.body?.minutes) || 25
   const todo_id = req.body?.todo_id || null
   const now = new Date()
+  const date = req.body?.date || todayStr(now)
   const info = db.prepare('INSERT INTO pomodoros(date, minutes, todo_id, started_at, finished_at) VALUES(?,?,?,?,?)')
-    .run(todayStr(now), minutes, todo_id, new Date(now.getTime() - minutes * 60000).toISOString(), now.toISOString())
+    .run(date, minutes, todo_id, new Date(now.getTime() - minutes * 60000).toISOString(), now.toISOString())
   res.json({ ok: true, id: info.lastInsertRowid })
 })
 
 router.get('/pomodoros/week', (req, res) => {
   const db = getDb()
-  const daysBefore = n => { const d = new Date(); d.setDate(d.getDate() - n); return todayStr(d) }
-  const rows = db.prepare('SELECT date, SUM(minutes) AS minutes FROM pomodoros WHERE date >= ? GROUP BY date ORDER BY date').all(daysBefore(6))
+  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const p = n => String(n).padStart(2, '0')
+  const monday = new Date(now)
+  const day = monday.getDay() === 0 ? 7 : monday.getDay()
+  monday.setDate(monday.getDate() - (day - 1))
+  const start = `${monday.getFullYear()}-${p(monday.getMonth() + 1)}-${p(monday.getDate())}`
+  const rows = db.prepare('SELECT date, SUM(minutes) AS minutes FROM pomodoros WHERE date >= ? GROUP BY date ORDER BY date').all(start)
   res.json(rows)
 })
 
