@@ -400,3 +400,10 @@ test('E3: 课表卡片淡色配色（hexToRgba）', async () => {
   assert.equal(hexToRgba('#fff', 0.5), 'rgba(255, 255, 255, 0.5)')
   assert.equal(hexToRgba('#abc', 0.2), 'rgba(170, 187, 204, 0.2)')
 })
+test('D4: 财务行视觉与普通菜单项一致（隐藏折叠箭头）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/components/AppSidebar.vue', 'utf8')
+  const m = src.match(/\.sub-fin > \.el-sub-menu__title \.el-sub-menu__icon-arrow[^}]*\}/)
+  assert.ok(m, '应定位财务行的折叠箭头规则')
+  assert.ok(m[0].includes('display: none'), '折叠箭头应 display none 隐藏')
+})
