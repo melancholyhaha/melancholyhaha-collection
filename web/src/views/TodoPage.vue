@@ -78,6 +78,10 @@
               <el-option v-for="t in openTodos" :key="t.id" :label="t.title" :value="t.id" />
             </el-select>
           </div>
+          <div class="focus-dur">
+            ⏱ 自定义时长：专注 <el-input-number v-model="durations.focusMin" :min="5" :max="120" :step="5" size="small" @change="applyDurations" /> 分钟 ·
+            休息 <el-input-number v-model="durations.breakMin" :min="1" :max="30" size="small" @change="applyDurations" /> 分钟
+          </div>
           <div class="focus-stat">
             今日专注 <b>{{ todayFocus.count }}</b> 段 · 累计 <b>{{ todayFocus.totalMinutes }}</b> 分钟
           </div>
@@ -283,6 +287,36 @@ const running = ref(false)
 const linkTodo = ref(null)
 let timer = null
 const POMO_KEY = 'lm-pomodoro'
+const DUR_KEY = 'lm-pomo-durations'
+const durations = reactive({ focusMin: 25, breakMin: 5 })
+
+function saveDurations() {
+  try { localStorage.setItem(DUR_KEY, JSON.stringify({ focusMin: durations.focusMin, breakMin: durations.breakMin })) } catch { /* ignore */ }
+}
+function loadDurations() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DUR_KEY) || 'null')
+    if (saved?.focusMin) durations.focusMin = Math.min(120, Math.max(5, Number(saved.focusMin)))
+    if (saved?.breakMin) durations.breakMin = Math.min(30, Math.max(1, Number(saved.breakMin)))
+  } catch { /* ignore */ }
+}
+function resetFocus() {
+  mode.value = 'focus'
+  totalSeconds.value = durations.focusMin * 60
+  secondsLeft.value = durations.focusMin * 60
+}
+function resetBreak() {
+  mode.value = 'break'
+  totalSeconds.value = durations.breakMin * 60
+  secondsLeft.value = durations.breakMin * 60
+}
+function applyDurations() {
+  saveDurations()
+  if (!running.value) {
+    if (mode.value === 'focus') resetFocus()
+    else resetBreak()
+  }
+}
 
 function savePomoState() {
   try { localStorage.setItem(POMO_KEY, JSON.stringify({ mode: mode.value, secondsLeft: secondsLeft.value, totalSeconds: totalSeconds.value, running: running.value, savedAt: Date.now() })) } catch { /* ignore */ }
@@ -332,20 +366,16 @@ async function tick() {
     try {
       await post('/api/todo/pomodoros', { minutes: Math.round(totalSeconds.value / 60), todo_id: linkTodo.value })
     } catch { /* 离线容错 */ }
-    ElMessage.success('专注完成！休息 5 分钟 🍅')
+    ElMessage.success(`专注完成！休息 ${durations.breakMin} 分钟 🍅`)
     clearPomoState()
-    mode.value = 'break'
-    totalSeconds.value = 300
-    secondsLeft.value = 300
+    resetBreak()
     running.value = true
     timer = setInterval(tick, 1000)
     savePomoState()
   } else {
     ElMessage.success('休息结束，开始下一轮专注')
     clearPomoState()
-    mode.value = 'focus'
-    totalSeconds.value = 1500
-    secondsLeft.value = 1500
+    resetFocus()
   }
   loadAll()
 }
@@ -357,14 +387,12 @@ async function giveUp() {
     const doneMin = Math.round((totalSeconds.value - secondsLeft.value) / 60)
     if (doneMin >= 5) await post('/api/todo/pomodoros', { minutes: doneMin, todo_id: linkTodo.value })
   }
-  mode.value = 'focus'
-  totalSeconds.value = 1500
-  secondsLeft.value = 1500
+  resetFocus()
   loadAll()
 }
 
 onUnmounted(() => clearInterval(timer))
-onMounted(loadAll)
+onMounted(() => { loadDurations(); loadAll() })
 </script>
 
 <style scoped>
@@ -405,5 +433,6 @@ onMounted(loadAll)
 .clock-mode { color: var(--el-text-color-secondary); }
 .focus-btns { display: flex; gap: 14px; }
 .focus-stat { color: var(--el-text-color-secondary); }
+.focus-dur { color: var(--el-text-color-secondary); display: flex; align-items: center; gap: 6px; }
 .focus-stat b { color: var(--el-color-primary); }
 </style>
