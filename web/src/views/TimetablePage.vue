@@ -43,33 +43,30 @@
     </div>
 
     <!-- 课程编辑 -->
-    <el-dialog v-model="editOpen" :title="form.id ? '编辑课程' : '添加课程'" width="480px">
+    <el-dialog v-model="editOpen" :title="form.id ? '编辑课程' : '添加课程'" width="640px">
       <el-form label-width="90px">
         <el-form-item label="课程名"><el-input v-model="form.name" /></el-form-item>
-        <el-form-item label="星期">
-          <el-select v-model="form.weekday" style="width: 120px">
-            <el-option v-for="(n, i) in ['周一','周二','周三','周四','周五','周六','周日']" :key="i" :label="n" :value="i + 1" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="时间">
-          <el-time-picker v-model="form.startTime" format="HH:mm" value-format="HH:mm" placeholder="开始" style="width: 110px" />
-          <span style="margin: 0 6px">至</span>
-          <el-time-picker v-model="form.endTime" format="HH:mm" value-format="HH:mm" placeholder="结束" style="width: 110px" />
-        </el-form-item>
-        <el-form-item label="周次类型">
-          <el-radio-group v-model="form.weekType">
-            <el-radio value="all">每周</el-radio>
-            <el-radio value="odd">单周</el-radio>
-            <el-radio value="even">双周</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="周次范围">
-          第 <el-input-number v-model="form.weekStart" :min="1" :max="25" size="small" /> -
-          <el-input-number v-model="form.weekEnd" :min="1" :max="25" size="small" /> 周
-        </el-form-item>
         <el-form-item label="教室"><el-input v-model="form.classroom" /></el-form-item>
         <el-form-item label="教师"><el-input v-model="form.teacher" /></el-form-item>
         <el-form-item label="颜色"><el-color-picker v-model="form.color" /></el-form-item>
+        <el-form-item label="节次时间">
+          <div class="sec-rows">
+            <div v-for="(s, i) in form.sections" :key="i" class="sec-row">
+              <el-select v-model="s.weekday" style="width: 88px" size="small">
+                <el-option v-for="(n, di) in ['周一','周二','周三','周四','周五','周六','周日']" :key="di" :label="n" :value="di + 1" />
+              </el-select>
+              <el-time-picker v-model="s.startTime" format="HH:mm" value-format="HH:mm" placeholder="开始" size="small" style="width: 96px" />
+              <el-time-picker v-model="s.endTime" format="HH:mm" value-format="HH:mm" placeholder="结束" size="small" style="width: 96px" />
+              <el-select v-model="s.weekType" size="small" style="width: 78px">
+                <el-option label="每周" value="all" /><el-option label="单周" value="odd" /><el-option label="双周" value="even" />
+              </el-select>
+              <span class="sec-wk">第 <el-input-number v-model="s.weekStart" :min="1" :max="25" size="small" controls-position="right" style="width: 84px" /> -
+                <el-input-number v-model="s.weekEnd" :min="1" :max="25" size="small" controls-position="right" style="width: 84px" /> 周</span>
+              <el-button text type="danger" size="small" :disabled="form.sections.length <= 1" @click="form.sections.splice(i, 1)">删</el-button>
+            </div>
+            <el-button size="small" @click="form.sections.push(newSection(1))">＋ 添加节次（不同星期/周次区间可各配各的）</el-button>
+          </div>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button v-if="form.id" type="danger" @click="removeCourse">删除</el-button>
@@ -162,18 +159,24 @@ function byDay(d) {
 
 // ---- 课程编辑 ----
 const editOpen = ref(false)
-const form = reactive({ id: null, name: '', weekday: 1, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20, classroom: '', teacher: '', color: '#409EFF' })
+const form = reactive({ id: null, name: '', classroom: '', teacher: '', color: '#409EFF', sections: [{ weekday: 1, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20 }] })
+
+function newSection(weekday = 1) {
+  return { weekday, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20 }
+}
 
 function openAdd() {
-  Object.assign(form, { id: null, name: '', weekday: view.value.weekday || 1, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20, classroom: '', teacher: '', color: '#409EFF' })
+  Object.assign(form, { id: null, name: '', classroom: '', teacher: '', color: '#409EFF', sections: [newSection(view.value.weekday || 1)] })
   editOpen.value = true
 }
 
 function openEdit(c) {
+  const secs = Array.isArray(c.sections) && c.sections.length
+    ? c.sections
+    : [{ weekday: Number(c.weekday), start_time: c.start_time, end_time: c.end_time, week_type: c.week_type, week_start: Number(c.week_start), week_end: Number(c.week_end) }]
   Object.assign(form, {
-    id: c.id, name: c.name, weekday: Number(c.weekday), startTime: c.start_time, endTime: c.end_time,
-    weekType: c.week_type, weekStart: Number(c.week_start), weekEnd: Number(c.week_end),
-    classroom: c.classroom, teacher: c.teacher, color: c.color
+    id: c.id, name: c.name, classroom: c.classroom, teacher: c.teacher, color: c.color,
+    sections: secs.map(s => ({ weekday: Number(s.weekday), startTime: s.start_time, endTime: s.end_time, weekType: s.week_type, weekStart: Number(s.week_start), weekEnd: Number(s.week_end) }))
   })
   editOpen.value = true
 }
@@ -289,6 +292,10 @@ onMounted(loadWeek)
 .c-meta { font-size: 12px; opacity: .92; }
 .wk-tag { margin-top: 4px; }
 .tt-empty { text-align: center; color: var(--el-text-color-secondary); }
+.sec-rows { width: 100%; }
+.sec-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.sec-wk { font-size: 12px; color: var(--el-text-color-secondary); white-space: nowrap; }
+.sec-row .el-button--small { margin-left: 2px; }
 .shot-preview img { max-width: 100%; max-height: 200px; border-radius: 6px; margin-top: 8px; }
 .tip { color: var(--el-text-color-secondary); font-size: 12px; margin-top: 6px; }
 </style>

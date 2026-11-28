@@ -149,3 +149,49 @@ test('M6: 饮食拍照留档（schema v2 photo 列 + 文件存储）', async () 
   const entries = await j(await fetch(`${base}/api/diet/entries?date=2027-03-05`))
   assert.equal(entries.entries.filter(x => x.photo).length, 2)
 })
+test('K1: 课表单行内嵌多区间（sections 多节次）', async () => {
+  await put('/api/settings', { semesterStart: '2027-03-01' })
+  const c = await j(await post('/api/timetable/courses', {
+    name: '高等数学', teacher: '张老师', color: '#409EFF',
+    sections: [
+      { weekday: 1, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 8 },
+      { weekday: 1, startTime: '10:00', endTime: '11:40', weekType: 'all', weekStart: 9, weekEnd: 16 }
+    ]
+  }))
+  assert.ok(c.id > 0)
+  assert.equal(c.sections.length, 2)
+  const list = await j(await fetch(`${base}/api/timetable/courses`))
+  const row = list.find(x => x.id === c.id)
+  assert.equal(row.sections.length, 2)
+  // 第 5 周（03-29 周一）：第一节 08:00
+  const w5 = await j(await fetch(`${base}/api/timetable/week?date=2027-03-29`))
+  const n5 = w5.courses.filter(x => x.name === '高等数学')
+  assert.equal(n5.length, 1)
+  assert.equal(n5[0].start_time, '08:00')
+  // 第 10 周（05-03 周一）：第二节 10:00
+  const w10 = await j(await fetch(`${base}/api/timetable/week?date=2027-05-03`))
+  const n10 = w10.courses.filter(x => x.name === '高等数学')
+  assert.equal(n10.length, 1)
+  assert.equal(n10[0].start_time, '10:00')
+  // PUT 更新第二节时间
+  await put(`/api/timetable/courses/${c.id}`, {
+    sections: [
+      { weekday: 1, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 8 },
+      { weekday: 1, startTime: '10:20', endTime: '12:00', weekType: 'all', weekStart: 9, weekEnd: 16 }
+    ]
+  })
+  const w10b = await j(await fetch(`${base}/api/timetable/week?date=2027-05-03`))
+  assert.equal(w10b.courses.find(x => x.name === '高等数学').start_time, '10:20')
+  // 第 17 周（06-21）：结课无课
+  const w17 = await j(await fetch(`${base}/api/timetable/week?date=2027-06-21`))
+  assert.equal(w17.courses.filter(x => x.name === '高等数学').length, 0)
+  // 提醒规则数 = 节次数
+  const reminders = await j(await fetch(`${base}/api/reminders`))
+  assert.equal(reminders.filter(r => r.type === 'course' && r.ref_id === c.id).length, 2)
+  // 冲突：另一课节次撞第 9-16 周的 10:20
+  const bad = await post('/api/timetable/courses', { name: '线代', sections: [{ weekday: 1, startTime: '10:30', endTime: '12:00', weekType: 'all', weekStart: 9, weekEnd: 16 }] })
+  assert.equal(bad.status, 409)
+  await del(`/api/timetable/courses/${c.id}`)
+  const remindersAfter = await j(await fetch(`${base}/api/reminders`))
+  assert.equal(remindersAfter.filter(r => r.ref_id === c.id && r.type === 'course').length, 0)
+})

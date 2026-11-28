@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { getDb, todayStr } from '../db/index.js'
-import { parseTimetableText, normalizeDraft, findConflictsFor, computeWeekNumber, filterWeekCourses, totalPeriods } from '../services/timetable.js'
+import { parseTimetableText, normalizeDraft, findConflictsFor, computeWeekNumber, filterWeekCourses, totalPeriods, expandCourse } from '../services/timetable.js'
 import { askJson } from '../services/ai.js'
 
 const router = Router()
@@ -12,40 +12,71 @@ function loadSettings(db) {
   return s
 }
 
-function allCourses(db) {
-  return db.prepare('SELECT * FROM courses ORDER BY weekday, start_time').all()
+function allCourseRows(db) {
+  return db.prepare('SELECT * FROM courses ORDER BY id').all()
 }
 
-// 课程保存后同步注册/更新上课提醒规则
-function syncCourseReminder(db, course, settings) {
+function expandAll(db) {
+  return allCourseRows(db).flatMap(expandCourse)
+}
+
+// 输入（前端/AI/草稿）→ sections 数组：支持新格式 sections 数组，兼容旧单节字段
+function normalizeCourseSections(b, cur = null) {
+  if (Array.isArray(b.sections) && b.sections.length) {
+    return b.sections.map(s => normalizeDraft({
+      ...s,
+      name: b.name ?? cur?.name,
+      classroom: b.classroom ?? cur?.classroom,
+      teacher: b.teacher ?? cur?.teacher,
+      color: b.color ?? cur?.color
+    }))
+  }
+  return [normalizeDraft({ ...cur, ...b })]
+}
+
+function cleanSection(s) {
+  return { weekday: s.weekday, start_time: s.start_time, end_time: s.end_time, week_type: s.week_type, week_start: s.week_start, week_end: s.week_end }
+}
+
+// 课程保存后同步上课提醒规则：每个节次一条
+function syncCourseReminders(db, course, settings) {
   const lead = Number(settings.leadMinutes ?? 15)
-  const rule = { kind: 'weekly', weekdays: [course.weekday], time: course.start_time }
-  const exist = db.prepare("SELECT id FROM reminders WHERE type = 'course' AND ref_id = ?").get(course.id)
-  if (exist) {
-    db.prepare('UPDATE reminders SET title=?, rule=?, lead_minutes=? WHERE id=?')
-      .run(`上课：${course.name}`, JSON.stringify(rule), lead, exist.id)
-  } else {
-    db.prepare("INSERT INTO reminders(type, title, rule, lead_minutes, ref_type, ref_id) VALUES('course', ?, ?, ?, 'course', ?)")
-      .run(`上课：${course.name}`, JSON.stringify(rule), lead, course.id)
+  db.prepare("DELETE FROM reminders WHERE type = 'course' AND ref_id = ?").run(course.id)
+  const ins = db.prepare("INSERT INTO reminders(type, title, rule, lead_minutes, ref_type, ref_id) VALUES('course', ?, ?, ?, 'course', ?)")
+  for (const s of course.sections) {
+    ins.run(
+      `上课：${course.name}`,
+      JSON.stringify({ kind: 'weekly', weekdays: [s.weekday], time: s.start_time }),
+      lead, course.id
+    )
   }
 }
 
 router.get('/courses', (req, res) => {
-  res.json(allCourses(getDb()))
+  res.json(allCourseRows(getDb()).map(r => {
+    let sections = null
+    try { sections = JSON.parse(r.sections || 'null') } catch { sections = null }
+    return { ...r, sections: Array.isArray(sections) ? sections : null }
+  }))
 })
 
 router.post('/courses', (req, res) => {
   const db = getDb()
   const b = req.body || {}
-  const c = normalizeDraft(b)
-  const conflicts = findConflictsFor(c, allCourses(db))
+  const secs = normalizeCourseSections(b)
+  const expandedExisting = expandAll(db)
+  const conflicts = []
+  secs.forEach((s, sectionIndex) => {
+    for (const c of findConflictsFor(s, expandedExisting)) conflicts.push({ sectionIndex, ...c })
+  })
   if (conflicts.length && !b.force) return res.status(409).json({ conflicts })
+  const first = secs[0]
   const info = db.prepare(
-    'INSERT INTO courses(name, classroom, teacher, weekday, start_time, end_time, week_type, week_start, week_end, color, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)'
-  ).run(c.name, c.classroom, c.teacher, c.weekday, c.start_time, c.end_time, c.week_type, c.week_start, c.week_end, c.color, new Date().toISOString())
+    'INSERT INTO courses(name, classroom, teacher, weekday, start_time, end_time, week_type, week_start, week_end, color, sections, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)'
+  ).run(first.name, first.classroom, first.teacher, first.weekday, first.start_time, first.end_time, first.week_type, first.week_start, first.week_end, first.color, JSON.stringify(secs.map(cleanSection)), new Date().toISOString())
   const saved = db.prepare('SELECT * FROM courses WHERE id = ?').get(info.lastInsertRowid)
-  syncCourseReminder(db, saved, loadSettings(db))
-  res.json({ ok: true, id: info.lastInsertRowid })
+  syncCourseReminders(db, { id: saved.id, name: saved.name, sections: JSON.parse(saved.sections) }, loadSettings(db))
+  res.json({ ok: true, id: info.lastInsertRowid, sections: JSON.parse(saved.sections) })
 })
 
 router.put('/courses/:id', (req, res) => {
@@ -53,15 +84,20 @@ router.put('/courses/:id', (req, res) => {
   const cur = db.prepare('SELECT * FROM courses WHERE id = ?').get(req.params.id)
   if (!cur) return res.status(404).json({ error: '课程不存在' })
   const b = req.body || {}
-  const c = normalizeDraft({ ...cur, ...b, id: cur.id })
-  const conflicts = findConflictsFor(c, allCourses(db))
+  const secs = normalizeCourseSections(b, cur)
+  const expandedExisting = expandAll(db).filter(x => x.id !== cur.id)
+  const conflicts = []
+  secs.forEach((s, sectionIndex) => {
+    for (const c of findConflictsFor(s, expandedExisting)) conflicts.push({ sectionIndex, ...c })
+  })
   if (conflicts.length && !b.force) return res.status(409).json({ conflicts })
+  const first = secs[0]
   db.prepare(
-    'UPDATE courses SET name=?, classroom=?, teacher=?, weekday=?, start_time=?, end_time=?, week_type=?, week_start=?, week_end=?, color=? WHERE id=?'
-  ).run(c.name, c.classroom, c.teacher, c.weekday, c.start_time, c.end_time, c.week_type, c.week_start, c.week_end, c.color, cur.id)
+    'UPDATE courses SET name=?, classroom=?, teacher=?, weekday=?, start_time=?, end_time=?, week_type=?, week_start=?, week_end=?, color=?, sections=? WHERE id=?'
+  ).run(first.name, first.classroom, first.teacher, first.weekday, first.start_time, first.end_time, first.week_type, first.week_start, first.week_end, first.color, JSON.stringify(secs.map(cleanSection)), cur.id)
   const saved = db.prepare('SELECT * FROM courses WHERE id = ?').get(cur.id)
-  syncCourseReminder(db, saved, loadSettings(db))
-  res.json({ ok: true })
+  syncCourseReminders(db, { id: saved.id, name: saved.name, sections: JSON.parse(saved.sections) }, loadSettings(db))
+  res.json({ ok: true, sections: JSON.parse(saved.sections) })
 })
 
 router.delete('/courses/:id', (req, res) => {
@@ -75,7 +111,7 @@ router.delete('/courses/:id', (req, res) => {
 router.post('/parse-text', (req, res) => {
   const db = getDb()
   const drafts = parseTimetableText(req.body?.text || '')
-  const courses = allCourses(db)
+  const courses = expandAll(db)
   res.json(drafts.map(d => ({ ...d, conflicts: findConflictsFor(d, courses) })))
 })
 
@@ -93,31 +129,41 @@ name(课程名), weekday(1-7，1=周一), startTime(HH:MM), endTime(HH:MM), week
     const data = await askJson(s, prompt, [image], { temperature: 0.1 })
     const arr = Array.isArray(data) ? data : (Array.isArray(data?.courses) ? data.courses : null)
     if (!arr) return res.status(422).json({ error: 'AI 未能解析出课程，请尝试文字粘贴导入', raw: null })
-    const courses = allCourses(db)
+    const courses = expandAll(db)
     res.json(arr.map(d => { const n = normalizeDraft(d); return { ...n, conflicts: findConflictsFor(n, courses) } }))
   } catch (e) {
     res.status(502).json({ error: String(e.message || e) })
   }
 })
 
-// 草稿批量入库（前端已勾选确认）
+// 草稿批量入库（前端已勾选确认）：同名同教师的多行草稿合并为一门课的多个节次
 router.post('/import-drafts', (req, res) => {
   const db = getDb()
   const drafts = req.body?.drafts || []
   const force = !!req.body?.force
   const settings = loadSettings(db)
-  const insert = db.prepare(
-    'INSERT INTO courses(name, classroom, teacher, weekday, start_time, end_time, week_type, week_start, week_end, color, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)'
-  )
+  const expandedExisting = expandAll(db)
+  const groups = []
+  for (const raw of drafts) {
+    const sec = normalizeDraft(raw)
+    const key = `${sec.name}||${sec.teacher}`
+    const g = groups.find(x => x.key === key)
+    if (g) g.sections.push(sec)
+    else groups.push({ key, name: sec.name, classroom: sec.classroom, teacher: sec.teacher, color: sec.color, sections: [sec] })
+  }
   let imported = 0
   const skipped = []
-  for (const raw of drafts) {
-    const c = normalizeDraft(raw)
-    const conflicts = findConflictsFor(c, allCourses(db))
-    if (conflicts.length && !force) { skipped.push({ draft: c, conflicts }); continue }
-    const info = insert.run(c.name, c.classroom, c.teacher, c.weekday, c.start_time, c.end_time, c.week_type, c.week_start, c.week_end, c.color, new Date().toISOString())
+  const insert = db.prepare(
+    'INSERT INTO courses(name, classroom, teacher, weekday, start_time, end_time, week_type, week_start, week_end, color, sections, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)'
+  )
+  for (const g of groups) {
+    const conflicts = []
+    for (const s of g.sections) for (const c of findConflictsFor(s, expandedExisting)) conflicts.push(c)
+    if (conflicts.length && !force) { skipped.push({ draft: { name: g.name, conflicts }, conflicts }); continue }
+    const first = g.sections[0]
+    const info = insert.run(g.name, g.classroom, g.teacher, first.weekday, first.start_time, first.end_time, first.week_type, first.week_start, first.week_end, g.color, JSON.stringify(g.sections.map(cleanSection)), new Date().toISOString())
     const saved = db.prepare('SELECT * FROM courses WHERE id = ?').get(info.lastInsertRowid)
-    syncCourseReminder(db, saved, settings)
+    syncCourseReminders(db, { id: saved.id, name: saved.name, sections: JSON.parse(saved.sections) }, settings)
     imported++
   }
   res.json({ ok: true, imported, skipped })
@@ -129,7 +175,7 @@ router.get('/week', (req, res) => {
   const s = loadSettings(db)
   const date = req.query.date ? new Date(String(req.query.date)) : new Date()
   const week = computeWeekNumber(s.semesterStart, date)
-  const courses = allCourses(db)
+  const courses = expandAll(db)
   const shown = filterWeekCourses(courses, week)
   const todayWeekday = date.getDay() === 0 ? 7 : date.getDay()
   const nowMinutes = date.getHours() * 60 + date.getMinutes()

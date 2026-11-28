@@ -79,6 +79,24 @@ export function parseTimetableText(text) {
   return drafts
 }
 
+// 把一门课（含 sections JSON 列）展开为节次行——每行代表该课在某个时间段上的每周课
+export function expandCourse(c) {
+  let sections = null
+  try { sections = c.sections ? JSON.parse(c.sections) : null } catch { sections = null }
+  if (!Array.isArray(sections) || !sections.length) {
+    return [{
+      id: c.id, sectionIndex: 0, name: c.name, classroom: c.classroom || '', teacher: c.teacher || '', color: c.color || '#409EFF',
+      weekday: Number(c.weekday) || 1, start_time: c.start_time, end_time: c.end_time,
+      week_type: c.week_type || 'all', week_start: Number(c.week_start ?? 1), week_end: Number(c.week_end ?? 20)
+    }]
+  }
+  return sections.map((s, i) => ({
+    id: c.id, sectionIndex: i, name: c.name, classroom: c.classroom || '', teacher: c.teacher || '', color: c.color || '#409EFF',
+    weekday: Number(s.weekday) || 1, start_time: s.start_time, end_time: s.end_time,
+    week_type: s.week_type || 'all', week_start: Number(s.week_start ?? 1), week_end: Number(s.week_end ?? 20)
+  }))
+}
+
 // 规范化 AI 返回或草稿 → 数据库字段
 export function normalizeDraft(d) {
   const weekday = Math.min(7, Math.max(1, Number(d.weekday) || 1))

@@ -33,6 +33,24 @@ function migrate(db) {
     try { db.exec('ALTER TABLE food_entries ADD COLUMN photo TEXT') } catch { /* 新库已含该列 */ }
     db.pragma('user_version = 2')
   }
+  if (v < 3) {
+    try { db.exec('ALTER TABLE courses ADD COLUMN sections TEXT') } catch { /* 新库已含该列 */ }
+    const p = n => String(n).padStart(2, '0')
+    const legacy = db.prepare('SELECT id, weekday, start_time, end_time, week_type, week_start, week_end FROM courses WHERE sections IS NULL').all()
+    const upd = db.prepare('UPDATE courses SET sections = ? WHERE id = ?')
+    for (const r of legacy) {
+      upd.run(JSON.stringify([{
+        weekday: r.weekday,
+        start_time: r.start_time,
+        end_time: r.end_time,
+        week_type: r.week_type || 'all',
+        week_start: r.week_start ?? 1,
+        week_end: r.week_end ?? 20
+      }]), r.id)
+    }
+    void p
+    db.pragma('user_version = 3')
+  }
   seed(db)
 }
 

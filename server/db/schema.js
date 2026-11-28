@@ -1,5 +1,5 @@
 // 全量建表 SQL（幂等，各业务阶段随实现启用）
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS settings (
@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS courses (
   week_start INTEGER DEFAULT 1,
   week_end INTEGER DEFAULT 20,
   color TEXT DEFAULT '#409EFF',
+  sections TEXT,
   created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS todos (
