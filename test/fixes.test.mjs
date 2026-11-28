@@ -240,3 +240,27 @@ test('K2: 习惯打卡频率设置与连击适配', async () => {
   assert.equal(row3.checkedToday, false)   // 真实今天不是 2027-03-08
   assert.ok(Number.isInteger(row3.streak))
 })
+test('A1: 作息表默认 11 节 + 自定义后解析适配', async () => {
+  // 默认 periods：11 节，settings GET 合并默认值
+  const s0 = await j(await fetch(`${base}/api/settings`))
+  assert.ok(Array.isArray(s0.periods))
+  assert.equal(s0.periods.length, 11)
+  assert.deepEqual(s0.periods[0], { start: '08:00', end: '08:45' })
+  assert.deepEqual(s0.periods[10], { start: '19:50', end: '20:35' })
+  // periods 端点
+  const per = await j(await fetch(`${base}/api/timetable/periods`))
+  assert.equal(per.periods.length, 11)
+  // 默认解析：第1-2节 → 08:00-09:40
+  const d1 = await j(await post('/api/timetable/parse-text', { text: '高等数学; 周一; 第1-2节; 1-16周' }))
+  assert.equal(d1[0].startTime, '08:00')
+  assert.equal(d1[0].endTime, '09:40')
+  // 自定义作息表（第 1 节改 08:30-09:15）→ 解析自动适配
+  const custom = s0.periods.map((p, i) => i === 0 ? { start: '08:30', end: '09:15' } : p)
+  await put('/api/settings', { periods: custom })
+  const d2 = await j(await post('/api/timetable/parse-text', { text: '高等数学; 周一; 第1-2节; 1-16周' }))
+  assert.equal(d2[0].startTime, '08:30')
+  assert.equal(d2[0].endTime, '09:40')
+  const per2 = await j(await fetch(`${base}/api/timetable/periods`))
+  assert.equal(per2.periods[0].start, '08:30')
+  await put('/api/settings', { periods: s0.periods })
+})

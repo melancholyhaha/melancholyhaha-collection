@@ -52,6 +52,9 @@
         <el-form-item label="节次时间">
           <div class="sec-rows">
             <div v-for="(s, i) in form.sections" :key="i" class="sec-row">
+              <el-select :model-value="periodIndex(s)" size="small" style="width: 92px" placeholder="节次" @change="onPeriodPick(s, $event)">
+                <el-option v-for="(pp, pi) in periodsList" :key="pi" :label="`第${pi + 1}节`" :value="pi" />
+              </el-select>
               <el-select v-model="s.weekday" style="width: 88px" size="small">
                 <el-option v-for="(n, di) in ['周一','周二','周三','周四','周五','周六','周日']" :key="di" :label="n" :value="di + 1" />
               </el-select>
@@ -272,7 +275,22 @@ async function doImport() {
   } finally { importing.value = false }
 }
 
-onMounted(loadWeek)
+const periodsList = ref([])
+
+function periodIndex(s) {
+  const i = periodsList.value.findIndex(pp => pp.start === s.startTime)
+  return i >= 0 ? i : undefined
+}
+
+function onPeriodPick(s, idx) {
+  const p = periodsList.value[idx]
+  if (p) { s.startTime = p.start; s.endTime = p.end }
+}
+
+onMounted(() => {
+  loadWeek()
+  get('/api/timetable/periods').then(r => { periodsList.value = r.periods }).catch(() => {})
+})
 </script>
 
 <style scoped>

@@ -4,8 +4,8 @@ const pad = n => String(n).padStart(2, '0')
 
 export const PERIODS = [
   ['08:00', '08:45'], ['08:55', '09:40'], ['10:00', '10:45'], ['10:55', '11:40'],
-  ['12:00', '12:45'], ['13:55', '14:40'], ['14:50', '15:35'], ['15:45', '16:30'],
-  ['18:00', '18:45'], ['18:55', '19:40']
+  ['14:00', '14:45'], ['14:55', '15:40'], ['15:50', '16:35'], ['16:45', '17:30'],
+  ['18:00', '18:45'], ['18:55', '19:40'], ['19:50', '20:35']
 ]
 
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
@@ -18,11 +18,11 @@ function matchWeekday(f) {
   return 0
 }
 
-function matchTimeRange(f) {
+function matchTimeRange(f, periods) {
   let m = f.match(/第?\s*(\d{1,2})\s*[-~至到]\s*(\d{1,2})\s*节/)
   if (m) {
-    const s = PERIODS[+m[1] - 1]
-    const e = PERIODS[+m[2] - 1]
+    const s = periods[+m[1] - 1]
+    const e = periods[+m[2] - 1]
     if (s && e) return [s[0], e[1]]
   }
   m = f.match(/(\d{1,2})[:：](\d{2})\s*[-~至到]\s*(\d{1,2})[:：](\d{2})/)
@@ -48,26 +48,28 @@ function matchWeeks(f) {
 }
 
 // 解析教务系统课表粘贴文字 → 课程草稿数组
-export function parseTimetableText(text) {
+// 解析教务系统课表粘贴文字 → 课程草稿数组（periods 可传自定义作息表，缺省用默认）
+export function parseTimetableText(text, periods = PERIODS) {
+  const per = Array.isArray(periods) && periods.length ? periods : PERIODS
   const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean)
   const drafts = []
   for (const line of lines) {
     const fields = line.split(/[;；|｜\t]+| {2,}/).map(s => s.trim()).filter(Boolean)
     const fields2 = fields.length >= 2 ? fields : line.split(/\s+/).map(s => s.trim()).filter(Boolean)
-    if (!fields.length) continue
+    if (!fields2.length) continue
     const draft = { name: '', weekday: 0, startTime: '', endTime: '', weekType: 'all', weekStart: 1, weekEnd: 20, classroom: '', teacher: '', raw: line }
     const rest = []
     for (const f of fields2) {
       const wd = matchWeekday(f)
       if (wd) { draft.weekday = wd; continue }
-      const tm = matchTimeRange(f)
+      const tm = matchTimeRange(f, per)
       if (tm) { draft.startTime = tm[0]; draft.endTime = tm[1]; continue }
       const wk = matchWeeks(f)
       if (wk) { draft.weekStart = wk[0]; draft.weekEnd = wk[1]; draft.weekType = wk[2]; continue }
       rest.push(f)
     }
     if (!draft.weekday || !rest.length) continue
-    if (!draft.startTime) { draft.startTime = PERIODS[0][0]; draft.endTime = PERIODS[0][1] }
+    if (!draft.startTime) { draft.startTime = per[0][0]; draft.endTime = per[0][1] }
     draft.name = rest[0]
     for (const f of rest.slice(1)) {
       if (!draft.classroom && !/老师|教授|讲师/.test(f) && (/(楼|室|区|栋|馆|层)/.test(f) || /^[A-Za-z\u4e00-\u9fa5]{1,4}-?\d{3,4}$/.test(f))) draft.classroom = f

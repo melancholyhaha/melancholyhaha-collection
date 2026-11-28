@@ -104,6 +104,17 @@
         </el-form>
       </el-tab-pane>
 
+      <el-tab-pane label="作息表" name="periods">
+        <el-alert type="info" :closable="false" title="节次-时间对照表（按上传的作息时间表）" description="添加课程选节次、文字粘贴导入时都按这里的起止时间自动适配；如与学校作息不符可直接修改。" style="max-width: 680px; margin-bottom: 14px" />
+        <div v-for="(p, i) in f.periods" :key="i" class="period-row">
+          <span class="period-label">第 {{ i + 1 }} 节</span>
+          <el-time-picker v-model="p.start" format="HH:mm" value-format="HH:mm" size="small" style="width: 110px" />
+          <span>-</span>
+          <el-time-picker v-model="p.end" format="HH:mm" value-format="HH:mm" size="small" style="width: 110px" />
+        </div>
+        <el-button type="success" style="margin-top: 12px" @click="save">保存作息表</el-button>
+      </el-tab-pane>
+
       <el-tab-pane label="数据" name="data">
         <el-alert type="info" :closable="false" title="全部数据保存在本机，刷新、关闭浏览器、重启电脑均不丢失" description="备份文件包含完整数据库与全部图片附件（体检报告/发票/车票等）。建议定期备份并保存到非项目目录。" style="max-width: 680px; margin-bottom: 14px" />
         <el-form label-width="120px" style="max-width: 680px">
@@ -215,4 +226,6 @@ async function doReset() {
 .tip { color: var(--el-text-color-secondary); font-size: 12px; margin-left: 8px; }
 .set-tabs { max-width: 720px; }
 .mono { font-family: Consolas, monospace; font-size: 13px; color: var(--el-text-color-regular); }
+.period-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.period-label { width: 70px; color: var(--el-text-color-regular); font-size: 14px; }
 </style>

@@ -107,10 +107,23 @@ router.delete('/courses/:id', (req, res) => {
   res.json({ ok: true })
 })
 
-// 文字粘贴解析：返回草稿 + 每条与库内课程的冲突标记
+// 作息表（节次-时间映射）：供前端节次选择与网格轴使用
+router.get('/periods', (req, res) => {
+  const s = loadSettings(getDb())
+  const periods = Array.isArray(s.periods) && s.periods.length ? s.periods : null
+  res.json({ periods: periods || [
+    { start: '08:00', end: '08:45' }, { start: '08:55', end: '09:40' }, { start: '10:00', end: '10:45' }, { start: '10:55', end: '11:40' },
+    { start: '14:00', end: '14:45' }, { start: '14:55', end: '15:40' }, { start: '15:50', end: '16:35' }, { start: '16:45', end: '17:30' },
+    { start: '18:00', end: '18:45' }, { start: '18:55', end: '19:40' }, { start: '19:50', end: '20:35' }
+  ] })
+})
+
+// 文字粘贴解析：返回草稿 + 每条与库内课程的冲突标记（解析用自定义作息表，缺省默认）
 router.post('/parse-text', (req, res) => {
   const db = getDb()
-  const drafts = parseTimetableText(req.body?.text || '')
+  const s = loadSettings(db)
+  const periods = Array.isArray(s.periods) && s.periods.length ? s.periods.map(p => [p.start, p.end]) : null
+  const drafts = parseTimetableText(req.body?.text || '', periods)
   const courses = expandAll(db)
   res.json(drafts.map(d => ({ ...d, conflicts: findConflictsFor(d, courses) })))
 })

@@ -17,6 +17,11 @@ export const SETTINGS_DEFAULTS = {
   gameBudgetMinutes: 120,
   medReminderOn: true,
   dietUiMode: 'fitness',
+  periods: [
+    { start: '08:00', end: '08:45' }, { start: '08:55', end: '09:40' }, { start: '10:00', end: '10:45' }, { start: '10:55', end: '11:40' },
+    { start: '14:00', end: '14:45' }, { start: '14:55', end: '15:40' }, { start: '15:50', end: '16:35' }, { start: '16:45', end: '17:30' },
+    { start: '18:00', end: '18:45' }, { start: '18:55', end: '19:40' }, { start: '19:50', end: '20:35' }
+  ],
   userName: '',
   heightCm: 170,
   weightKg: 60,
