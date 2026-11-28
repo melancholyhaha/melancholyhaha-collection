@@ -9,10 +9,22 @@
         <el-icon><component :is="GROUP_ICONS[g] || Icons.Menu" /></el-icon>
         <span>{{ g }}</span>
       </template>
-      <el-menu-item v-for="i in items" :key="i.path" :index="i.path">
-        <el-icon><component :is="Icons[i.icon] || Icons.Menu" /></el-icon>
-        <span>{{ i.name }}</span>
-      </el-menu-item>
+      <template v-for="i in items" :key="i.path">
+        <el-sub-menu v-if="i.children && i.children.length" :index="'sub-' + i.path">
+          <template #title>
+            <el-icon><component :is="Icons[i.icon] || Icons.Menu" /></el-icon>
+            <span>{{ i.name }}</span>
+          </template>
+          <el-menu-item v-for="c in i.children" :key="c.path" :index="c.path">
+            <el-icon><component :is="Icons[c.icon] || Icons.Menu" /></el-icon>
+            <span>{{ c.name }}</span>
+          </el-menu-item>
+        </el-sub-menu>
+        <el-menu-item v-else :index="i.path">
+          <el-icon><component :is="Icons[i.icon] || Icons.Menu" /></el-icon>
+          <span>{{ i.name }}</span>
+        </el-menu-item>
+      </template>
     </el-sub-menu>
     <el-menu-item index="/settings">
       <el-icon><component :is="Icons.Setting" /></el-icon>

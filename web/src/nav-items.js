@@ -6,11 +6,13 @@ export const NAV_ITEMS = [
   { path: '/todo', name: '待办', icon: 'List', group: '工作' },
   { path: '/focus', name: '番茄钟', icon: 'Timer', group: '工作' },
   { path: '/habits', name: '习惯打卡', icon: 'AlarmClock', group: '工作' },
-  { path: '/finance', name: '财务', icon: 'Wallet', group: '生活' },
-  { path: '/finance-income', name: '收入', icon: 'Money', group: '生活' },
-  { path: '/finance-aa', name: 'AA分账', icon: 'Coin', group: '生活' },
-  { path: '/finance-sub', name: '订阅管理', icon: 'Bell', group: '生活' },
-  { path: '/finance-report', name: '月度报表', icon: 'PieChart', group: '生活' },
+  { path: '/finance', name: '财务', icon: 'Wallet', group: '生活', children: [
+    { path: '/finance', name: '财务总账', icon: 'Wallet' },
+    { path: '/finance-income', name: '收入', icon: 'Money' },
+    { path: '/finance-aa', name: 'AA分账', icon: 'Coin' },
+    { path: '/finance-sub', name: '订阅管理', icon: 'Bell' },
+    { path: '/finance-report', name: '月度报表', icon: 'PieChart' }
+  ] },
   { path: '/fitness', name: '健身', icon: 'Basketball', group: '生活' },
   { path: '/diet', name: '饮食', icon: 'Apple', group: '生活' },
   { path: '/game', name: '游戏·娱乐', icon: 'VideoPlay', group: '生活' },
