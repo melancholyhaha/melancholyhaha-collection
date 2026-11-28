@@ -318,8 +318,8 @@ test('C1: 待办/番茄钟/习惯打卡移入工作分组', async () => {
 test('C2: 收入/AA/订阅/月报作为财务的下一级子菜单', async () => {
   const { NAV_ITEMS } = await import('../web/src/nav-items.js')
   const fin = NAV_ITEMS.find(i => i.path === '/finance')
-  assert.ok(fin && Array.isArray(fin.children) && fin.children.length === 4)
-  assert.deepEqual(fin.children.map(c => c.name), ['收入', 'AA分账', '订阅管理', '月度报表'])
+  assert.ok(fin && Array.isArray(fin.children) && fin.children.length === 5)
+  assert.deepEqual(fin.children.map(c => c.name), ['财务总账', '收入', 'AA分账', '订阅管理', '月度报表'])
   assert.equal(fin.children[0].path, '/finance')   // 第一项为财务总账
   // 子项不再作为顶层导航（避免重复渲染）
   const topPaths = NAV_ITEMS.filter(i => !i.children).map(i => i.path)
