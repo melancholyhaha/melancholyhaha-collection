@@ -36,8 +36,10 @@ router.get('/budgets', (req, res) => {
   const month = monthOf(todayStr(now))
   const budgets = db.prepare('SELECT * FROM budgets').all()
   const expenses = db.prepare('SELECT * FROM expense_records').all().filter(r => monthOf(r.date) === month)
+  const incomes = db.prepare('SELECT * FROM income_records').all().filter(r => monthOf(r.date) === month)
   const totalLimit = budgets.reduce((s, b) => s + b.monthly_limit, 0)
-  const totalSpent = expenses.reduce((s, e) => s + e.amount, 0)
+  const totalSpent = Math.round(expenses.reduce((s, e) => s + e.amount, 0) * 100) / 100
+  const totalIncome = Math.round(incomes.reduce((s, e) => s + e.amount, 0) * 100) / 100
   const cats = CATEGORIES.map(c => {
     const limit = budgets.find(b => b.category === c)?.monthly_limit || 0
     const spent = Math.round(expenses.filter(e => e.category === c).reduce((s, e) => s + e.amount, 0) * 100) / 100
@@ -46,9 +48,17 @@ router.get('/budgets', (req, res) => {
   res.json({
     month,
     categories: cats,
-    total: { limit: totalLimit, spent: Math.round(totalSpent * 100) / 100, level: budgetLevel(totalSpent, totalLimit), remaining: Math.round((totalLimit - totalSpent) * 100) / 100 }
+    total: {
+      limit: totalLimit,
+      spent: Math.round(totalSpent * 100) / 100,
+      level: budgetLevel(totalSpent, totalLimit),
+      remaining: Math.round((totalLimit - totalSpent) * 100) / 100,
+      totalIncome,
+      balance: Math.round((totalIncome - totalSpent) * 100) / 100
+    }
   })
 })
+
 
 router.put('/budgets', (req, res) => {
   const db = getDb()

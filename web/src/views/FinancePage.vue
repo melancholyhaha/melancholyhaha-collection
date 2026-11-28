@@ -11,6 +11,10 @@
           剩 <b>{{ budget?.total?.remaining ?? '-' }}</b> / {{ budget?.total?.limit ?? 0 }}
         </div>
         <el-progress :percentage="percentUsed" :color="totalColor" :stroke-width="12" style="margin-top: 6px" />
+        <div class="income-line">
+          本月收入 <b class="pos">¥{{ budget?.total?.totalIncome ?? 0 }}</b> ·
+          结余 <b :class="(budget?.total?.balance ?? 0) >= 0 ? 'pos' : 'neg'">¥{{ budget?.total?.balance ?? 0 }}</b>
+        </div>
         <el-tag v-if="budget?.total?.level === 'red'" type="danger" style="margin-top: 6px">⚠ 预算剩余不足 10%！</el-tag>
         <el-tag v-else-if="budget?.total?.level === 'orange'" type="warning" style="margin-top: 6px">剩余不足 20%</el-tag>
       </div>
