@@ -25,7 +25,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import * as Icons from '@element-plus/icons-vue'
-import { NAV_ITEMS } from '../router'
+import { NAV_ITEMS } from '../nav-items.js'
 
 const GROUP_ICONS = { 学业: 'Medal', 生活: 'Basketball', 家人: 'User', 杂项: 'Box' }
 

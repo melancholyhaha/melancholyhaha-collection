@@ -304,3 +304,14 @@ test('A3: 课程拖拽换节次（时长保持、目标格对齐）', async () =
   assert.equal(r3[1].start_time, '18:00')
   assert.equal(r3[1].end_time, '18:45')
 })
+test('C1: 待办/番茄钟/习惯打卡移入工作分组', async () => {
+  const { NAV_ITEMS } = await import('../web/src/nav-items.js')
+  const work = NAV_ITEMS.filter(i => i.group === '工作').map(i => i.name)
+  assert.deepEqual(work, ['待办', '番茄钟', '习惯打卡'])
+  const study = NAV_ITEMS.filter(i => i.group === '学业').map(i => i.name)
+  assert.deepEqual(study, ['课表', '学业与成长'])
+  // 路由仍保留三个页面的路径
+  for (const p of ['/todo', '/focus', '/habits']) {
+    assert.ok(NAV_ITEMS.some(i => i.path === p), `${p} 应存在于导航`)
+  }
+})
