@@ -1,6 +1,12 @@
 <template>
   <div>
-    <div class="page-title">饮食</div>
+    <div class="page-title">
+      饮食
+      <el-radio-group v-model="uiMode" size="small" style="margin-left: 14px" @change="saveUiMode">
+        <el-radio-button value="fitness">健身版</el-radio-button>
+        <el-radio-button value="plain">普通版</el-radio-button>
+      </el-radio-group>
+    </div>
     <el-tabs v-model="tab">
       <!-- 今日三餐 -->
       <el-tab-pane label="今日三餐" name="today">
@@ -17,8 +23,7 @@
               <span class="tip">kg</span>
             </div>
             <div class="goal-detail">
-              目标热量 <b>{{ goals?.target_calories }}</b> kcal · 蛋白质 <b>{{ goals?.target_protein }}</b> g
-              <span class="tip">（增肌蛋白 1.6g/kg / 减脂缺口 -400）</span>
+              目标热量 <b>{{ goals?.target_calories }}</b> kcal<template v-if="dietUi === 'fitness'"> · 蛋白质 <b>{{ goals?.target_protein }}</b> g<span class="tip">（增肌蛋白 1.6g/kg / 减脂缺口 -400）</span></template>
             </div>
           </div>
           <el-progress type="dashboard" :percentage="calPct" :color="calColor" :width="170" :stroke-width="14">
@@ -27,7 +32,7 @@
               <div class="ring-label">已摄入 / {{ goals?.target_calories }} kcal</div>
             </template>
           </el-progress>
-          <div class="protein-box">
+          <div class="protein-box" v-if="dietUi === 'fitness'">
             <div class="ring-num">{{ totals.protein }}g</div>
             <div class="ring-label">蛋白质 / {{ goals?.target_protein }}g</div>
             <el-progress :percentage="proPct" :color="proColor" :stroke-width="12" style="width: 180px; margin-top: 8px" />
@@ -41,15 +46,16 @@
               <template #header>
                 <div class="meal-head">
                   <b>{{ m.name }}</b>
-                  <span class="meal-sum">{{ mealSum(m.key).calories }} kcal · {{ mealSum(m.key).protein }}g</span>
+                  <span class="meal-sum">{{ mealSum(m.key).calories }} kcal<template v-if="dietUi === 'fitness'"> · {{ mealSum(m.key).protein }}g</template></span>
                 </div>
               </template>
               <div v-for="e in day.byMeal?.[m.key] || []" :key="e.id" class="food-row">
                 <el-image v-if="e.photo" :src="`/${e.photo}`" :preview-src-list="[`/${e.photo}`]" preview-teleported style="width: 26px; height: 26px; border-radius: 4px; flex-shrink: 0" fit="cover" />
                 <span class="flex-1">{{ e.name }}<span class="food-src">（{{ e.source === 'ai' ? 'AI' : '手动' }}）</span></span>
-                <span class="food-cal">{{ e.calories }}kcal / {{ e.protein }}g</span>
+                <span class="food-cal">{{ e.calories }}kcal<template v-if="dietUi === 'fitness'"> / {{ e.protein }}g</template></span>
                 <el-button text type="danger" size="small" @click="delEntry(e)">删</el-button>
               </div>
+
               <div v-if="!(day.byMeal?.[m.key] || []).length" class="meal-empty">还没记录</div>
               <div class="meal-actions">
                 <el-select v-model="m.pick" filterable placeholder="从食物库选" size="small" style="flex: 1" @change="onPick(m.key, $event)">
@@ -118,8 +124,14 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { get, post, put, del } from '../api'
+import { useSettingsStore } from '../stores/settings'
 
 const tab = ref('today')
+const settings = useSettingsStore()
+const dietUi = computed(() => (settings.s.dietUiMode === 'plain' ? 'plain' : 'fitness'))
+function saveUiMode(v) {
+  settings.save({ dietUiMode: v })
+}
 const goals = ref(null)
 const goalForm = reactive({ mode: 'gain', weight: 60 })
 const day = ref({ byMeal: {}, totals: { calories: 0, protein: 0 } })

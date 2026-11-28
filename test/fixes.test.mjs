@@ -131,6 +131,26 @@ test('M4: 健康指标数值范围校验', async () => {
   const ok3 = await post('/api/mom/metrics', { kind: 'heart', value: 250 })
   assert.equal(ok3.status, 200)
 })
+test('K4: 财务总览纳入本月收入与结余', async () => {
+  await post('/api/finance/incomes', { amount: 1500, kind: '家里打钱', date: '2027-04-01' })
+  await post('/api/finance/expenses', { amount: 300, category: '吃饭', date: '2027-04-02' })
+  await put('/api/finance/budgets', { '吃饭': 1000 })
+  const b = await j(await fetch(`${base}/api/finance/budgets?now=2027-04-02T12:00:00`))
+  assert.equal(b.total.totalIncome, 1500)
+  assert.equal(b.total.spent, 300)
+  assert.equal(b.total.balance, 1200)
+  assert.equal(b.total.limit, 1000)
+})
+
+test('K5: 饮食界面普通/健身版本切换', async () => {
+  // settings.dietUiMode 默认 fitness（健身完整版）；plain（普通版）时前端隐藏蛋白/克重细节
+  await put('/api/settings', { dietUiMode: 'plain' })
+  const s = await j(await fetch(`${base}/api/settings`))
+  assert.equal(s.dietUiMode, 'plain')
+  await put('/api/settings', { dietUiMode: 'fitness' })
+  const s2 = await j(await fetch(`${base}/api/settings`))
+  assert.equal(s2.dietUiMode, 'fitness')
+})
 test('M6: 饮食拍照留档（schema v2 photo 列 + 文件存储）', async () => {
   // 新库 schema v2：food_entries 有 photo 列
   const Database = (await import('better-sqlite3')).default

@@ -16,6 +16,7 @@ export const SETTINGS_DEFAULTS = {
   ddlRedHours: 24,
   gameBudgetMinutes: 120,
   medReminderOn: true,
+  dietUiMode: 'fitness',
   userName: '',
   heightCm: 170,
   weightKg: 60,
