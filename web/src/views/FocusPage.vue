@@ -1,0 +1,171 @@
+<template>
+  <div>
+    <div class="page-title">番茄钟</div>
+    <div class="focus-box">
+      <el-progress type="dashboard" :percentage="percent" :color="mode === 'focus' ? '#409EFF' : '#67C23A'" :width="220" :stroke-width="14">
+        <template #default>
+          <div class="clock-num">{{ mmss }}</div>
+          <div class="clock-mode">{{ mode === 'focus' ? '专注中' : '休息中' }}</div>
+        </template>
+      </el-progress>
+      <div class="focus-btns">
+        <el-button v-if="!running" type="primary" size="large" round @click="startTimer">{{ secondsLeft < totalSeconds ? '继续' : '开始专注' }}</el-button>
+        <el-button v-else type="warning" size="large" round @click="pauseTimer">暂停</el-button>
+        <el-button size="large" round @click="giveUp">放弃</el-button>
+      </div>
+      <div class="focus-link">
+        <el-select v-model="linkTodo" clearable placeholder="关联待办（可选）" style="width: 260px">
+          <el-option v-for="t in openTodos" :key="t.id" :label="t.title" :value="t.id" />
+        </el-select>
+      </div>
+      <div class="focus-dur">
+        ⏱ 自定义时长：专注 <el-input-number v-model="durations.focusMin" :min="5" :max="120" :step="5" size="small" @change="applyDurations" /> 分钟 ·
+        休息 <el-input-number v-model="durations.breakMin" :min="1" :max="30" size="small" @change="applyDurations" /> 分钟
+      </div>
+      <div class="focus-stat">
+        今日专注 <b>{{ todayFocus.count }}</b> 段 · 累计 <b>{{ todayFocus.totalMinutes }}</b> 分钟
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { ElMessage } from 'element-plus'
+import { get, post } from '../api'
+import { restorePomodoro } from '../utils/timer-restore'
+
+const todayFocus = ref({ count: 0, totalMinutes: 0 })
+const todos = ref([])
+const openTodos = computed(() => todos.value.filter(t => !t.done && t.level !== 'none'))
+
+const mode = ref('focus')
+const secondsLeft = ref(1500)
+const totalSeconds = ref(1500)
+const running = ref(false)
+const linkTodo = ref(null)
+let timer = null
+const POMO_KEY = 'lm-pomodoro'
+const DUR_KEY = 'lm-pomo-durations'
+const durations = reactive({ focusMin: 25, breakMin: 5 })
+
+const mmss = computed(() => `${String(Math.floor(secondsLeft.value / 60)).padStart(2, '0')}:${String(secondsLeft.value % 60).padStart(2, '0')}`)
+const percent = computed(() => Math.round((1 - secondsLeft.value / totalSeconds.value) * 100))
+
+function savePomoState() {
+  try { localStorage.setItem(POMO_KEY, JSON.stringify({ mode: mode.value, secondsLeft: secondsLeft.value, totalSeconds: totalSeconds.value, running: running.value, savedAt: Date.now() })) } catch { /* ignore */ }
+}
+function clearPomoState() {
+  try { localStorage.removeItem(POMO_KEY) } catch { /* ignore */ }
+}
+function restorePomo() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(POMO_KEY) || 'null')
+    const r = restorePomodoro(saved)
+    if (r) {
+      mode.value = r.mode
+      secondsLeft.value = r.secondsLeft
+      totalSeconds.value = r.totalSeconds
+      if (r.running) startTimer()
+      ElMessage.info(`已恢复上次的${r.mode === 'focus' ? '专注' : '休息'}计时`)
+    } else if (saved) {
+      clearPomoState()
+    }
+  } catch { /* ignore */ }
+}
+
+function saveDurations() {
+  try { localStorage.setItem(DUR_KEY, JSON.stringify({ focusMin: durations.focusMin, breakMin: durations.breakMin })) } catch { /* ignore */ }
+}
+function loadDurations() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DUR_KEY) || 'null')
+    if (saved?.focusMin) durations.focusMin = Math.min(120, Math.max(5, Number(saved.focusMin)))
+    if (saved?.breakMin) durations.breakMin = Math.min(30, Math.max(1, Number(saved.breakMin)))
+  } catch { /* ignore */ }
+}
+function resetFocus() {
+  mode.value = 'focus'
+  totalSeconds.value = durations.focusMin * 60
+  secondsLeft.value = durations.focusMin * 60
+}
+function resetBreak() {
+  mode.value = 'break'
+  totalSeconds.value = durations.breakMin * 60
+  secondsLeft.value = durations.breakMin * 60
+}
+function applyDurations() {
+  saveDurations()
+  if (!running.value) {
+    if (mode.value === 'focus') resetFocus()
+    else resetBreak()
+  }
+}
+
+async function startTimer() {
+  if (running.value) return
+  running.value = true
+  timer = setInterval(tick, 1000)
+  savePomoState()
+}
+
+function pauseTimer() {
+  running.value = false
+  clearInterval(timer)
+  savePomoState()
+}
+
+async function tick() {
+  secondsLeft.value--
+  savePomoState()
+  if (secondsLeft.value > 0) return
+  clearInterval(timer)
+  running.value = false
+  if (mode.value === 'focus') {
+    try {
+      await post('/api/todo/pomodoros', { minutes: Math.round(totalSeconds.value / 60), todo_id: linkTodo.value })
+    } catch { /* 离线容错 */ }
+    ElMessage.success(`专注完成！休息 ${durations.breakMin} 分钟 🍅`)
+    clearPomoState()
+    resetBreak()
+    running.value = true
+    timer = setInterval(tick, 1000)
+    savePomoState()
+  } else {
+    ElMessage.success('休息结束，开始下一轮专注')
+    clearPomoState()
+    resetFocus()
+  }
+  loadPage()
+}
+
+async function giveUp() {
+  pauseTimer()
+  clearPomoState()
+  if (mode.value === 'focus' && secondsLeft.value < totalSeconds.value) {
+    const doneMin = Math.round((totalSeconds.value - secondsLeft.value) / 60)
+    if (doneMin >= 5) await post('/api/todo/pomodoros', { minutes: doneMin, todo_id: linkTodo.value })
+  }
+  resetFocus()
+  loadPage()
+}
+
+async function loadPage() {
+  todayFocus.value = await get('/api/todo/pomodoros/today')
+  todos.value = await get('/api/todo/todos')
+}
+
+onUnmounted(() => clearInterval(timer))
+onMounted(() => { loadDurations(); loadPage(); restorePomo() })
+</script>
+
+<style scoped>
+.focus-box { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 30px 0; }
+.clock-num { font-size: 42px; font-weight: 700; }
+.clock-mode { color: var(--el-text-color-secondary); }
+.focus-btns { display: flex; gap: 14px; }
+.focus-link { display: flex; gap: 10px; align-items: center; }
+.focus-dur { color: var(--el-text-color-secondary); display: flex; align-items: center; gap: 6px; }
+.focus-stat { color: var(--el-text-color-secondary); }
+.focus-stat b { color: var(--el-color-primary); }
+</style>
