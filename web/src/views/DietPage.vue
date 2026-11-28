@@ -9,7 +9,12 @@
     </div>
     <el-tabs v-model="tab">
       <!-- 今日三餐 -->
-      <el-tab-pane label="今日三餐" name="today">
+      <el-tab-pane label="三餐记录" name="today">
+        <div class="diet-date-bar">
+          <el-button size="small" @click="dayDate = todayStr(); loadEntries()">回到今天</el-button>
+          <el-date-picker v-model="dayDate" type="date" value-format="YYYY-MM-DD" :clearable="false" size="small" style="width: 150px" @change="loadEntries" />
+          <span class="tip">选择日期可查看任意一天的摄入情况（历史记录）</span>
+        </div>
         <div class="diet-top">
           <div class="goal-box">
             <div class="goal-title">今日目标</div>
@@ -130,6 +135,8 @@ import DropUpload from '../components/DropUpload.vue'
 const tab = ref('today')
 const settings = useSettingsStore()
 const dietUi = computed(() => (settings.s.dietUiMode === 'plain' ? 'plain' : 'fitness'))
+const dayDate = ref(new Date().toISOString().slice(0, 10))
+const isToday = computed(() => dayDate.value === new Date().toISOString().slice(0, 10))
 function saveUiMode(v) {
   settings.save({ dietUiMode: v })
 }
@@ -194,8 +201,17 @@ function onPick(mealKey, foodName) {
   })
 }
 
+function todayStr() {
+  return new Date().toISOString().slice(0, 10)
+}
+
+async function loadEntries() {
+  day.value = await get(`/api/diet/entries?date=${dayDate.value}`)
+}
+
 async function loadToday() {
-  day.value = await get('/api/diet/entries')
+  dayDate.value = todayStr()
+  await loadEntries()
 }
 
 async function delEntry(e) {
