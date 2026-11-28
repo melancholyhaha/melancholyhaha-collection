@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { getDb, todayStr } from '../db/index.js'
-import { dueInfo, habitStreak } from '../services/todo.js'
+import { dueInfo, habitStreak, habitStreakScheduled } from '../services/todo.js'
 
 const router = Router()
 
@@ -92,10 +92,13 @@ router.get('/habits', (req, res) => {
   const month = db.prepare("SELECT habit_id, date FROM habit_checks WHERE date >= ?").all(daysBefore(29))
   res.json(habits.map(h => {
     const dates = checks.filter(c => c.habit_id === h.id).map(c => c.date)
+    let schedule = null
+    try { schedule = h.schedule ? JSON.parse(h.schedule) : null } catch { schedule = null }
     return {
       ...h,
+      schedule: Array.isArray(schedule) ? schedule : [],
       checkedToday: dates.includes(today),
-      streak: habitStreak(dates, today, yesterday),
+      streak: habitStreakScheduled(dates, schedule, new Date(`${today}T00:00:00`)),
       monthDates: month.filter(m => m.habit_id === h.id).map(m => m.date)
     }
   }))
@@ -103,10 +106,24 @@ router.get('/habits', (req, res) => {
 
 router.post('/habits', (req, res) => {
   const db = getDb()
-  const { name } = req.body || {}
+  const { name, schedule = [] } = req.body || {}
   if (!name) return res.status(400).json({ error: '名称必填' })
-  const info = db.prepare('INSERT INTO habits(name, created_at) VALUES(?,?)').run(name, new Date().toISOString())
+  const sched = Array.isArray(schedule) && schedule.length ? JSON.stringify(schedule.map(Number)) : null
+  const info = db.prepare('INSERT INTO habits(name, schedule, created_at) VALUES(?,?,?)').run(name, sched, new Date().toISOString())
   res.json({ ok: true, id: info.lastInsertRowid })
+})
+
+router.put('/habits/:id', (req, res) => {
+  const db = getDb()
+  const cur = db.prepare('SELECT * FROM habits WHERE id = ?').get(req.params.id)
+  if (!cur) return res.status(404).json({ error: '习惯不存在' })
+  const b = req.body || {}
+  const name = b.name ?? cur.name
+  const sched = b.schedule !== undefined
+    ? (Array.isArray(b.schedule) && b.schedule.length ? JSON.stringify(b.schedule.map(Number)) : null)
+    : cur.schedule
+  db.prepare('UPDATE habits SET name=?, schedule=? WHERE id=?').run(name, sched, cur.id)
+  res.json({ ok: true })
 })
 
 router.delete('/habits/:id', (req, res) => {

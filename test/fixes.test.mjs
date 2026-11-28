@@ -195,3 +195,28 @@ test('K1: 课表单行内嵌多区间（sections 多节次）', async () => {
   const remindersAfter = await j(await fetch(`${base}/api/reminders`))
   assert.equal(remindersAfter.filter(r => r.ref_id === c.id && r.type === 'course').length, 0)
 })
+test('K2: 习惯打卡频率设置与连击适配', async () => {
+  const { habitStreakScheduled } = await import('../server/services/todo.js')
+  // 纯函数：每周一三五，01/03/05/08 四个计划日都打了 → 连击 4
+  const dates = ['2027-03-01', '2027-03-03', '2027-03-05', '2027-03-08']
+  assert.equal(habitStreakScheduled(dates, [1, 3, 5], new Date('2027-03-08T00:00:00')), 4)
+  // 03-03 缺勤 → 断链：03-08、03-05 连 2
+  const d2 = ['2027-03-01', '2027-03-05', '2027-03-08']
+  assert.equal(habitStreakScheduled(d2, [1, 3, 5], new Date('2027-03-08T00:00:00')), 2)
+  // 每天（无 schedule）：03-07/03-06 没打 → 只连今天 1
+  assert.equal(habitStreakScheduled(['2027-03-08'], null, new Date('2027-03-08T00:00:00')), 1)
+  // API：创建带频率习惯 → schedule 返回 → PUT 修改
+  const h = await j(await post('/api/todo/habits', { name: '跑步', schedule: [1, 3, 5] }))
+  const list = await j(await fetch(`${base}/api/todo/habits`))
+  const row = list.find(x => x.id === h.id)
+  assert.deepEqual(row.schedule, [1, 3, 5])
+  await put(`/api/todo/habits/${h.id}`, { schedule: [1, 3, 5, 7] })
+  const list2 = await j(await fetch(`${base}/api/todo/habits`))
+  assert.deepEqual(list2.find(x => x.id === h.id).schedule, [1, 3, 5, 7])
+  // 计划日打卡（2027-03-08 周一）
+  await post(`/api/todo/habits/${h.id}/check?now=2027-03-08T09:00:00`, {})
+  const list3 = await j(await fetch(`${base}/api/todo/habits`))
+  const row3 = list3.find(x => x.id === h.id)
+  assert.equal(row3.checkedToday, false)   // 真实今天不是 2027-03-08
+  assert.ok(Number.isInteger(row3.streak))
+})

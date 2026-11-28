@@ -1,5 +1,5 @@
 // 全量建表 SQL（幂等，各业务阶段随实现启用）
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS settings (
@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS habits (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
   created_at TEXT,
+  schedule TEXT,
   archived INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS habit_checks (

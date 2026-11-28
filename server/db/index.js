@@ -51,6 +51,10 @@ function migrate(db) {
     void p
     db.pragma('user_version = 3')
   }
+  if (v < 4) {
+    try { db.exec('ALTER TABLE habits ADD COLUMN schedule TEXT') } catch { /* 新库已含该列 */ }
+    db.pragma('user_version = 4')
+  }
   seed(db)
 }
 
