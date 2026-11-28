@@ -21,24 +21,40 @@
       <el-tag type="info">本周 {{ view.stats?.weekCount ?? 0 }} 节 · 学期总课时 {{ view.stats?.totalPeriods ?? 0 }}</el-tag>
     </div>
 
-    <div class="tt-grid">
-      <div v-for="d in 7" :key="d" class="tt-day" :class="{ today: d === view.weekday && isCurrentWeek }">
-        <div class="tt-day-head">{{ ['周一', '周二', '周三', '周四', '周五', '周六', '周日'][d - 1] }}</div>
-        <div
-          v-for="c in byDay(d)"
-          :key="c.id"
-          class="course-block"
-          :style="{ background: c.color, borderColor: c.color }"
-          @click="openEdit(c)"
-        >
-          <div class="c-name">{{ c.name }}</div>
-          <div class="c-meta">{{ c.start_time }}-{{ c.end_time }}</div>
-          <div class="c-meta">{{ c.classroom || '待定' }}<template v-if="c.teacher"> · {{ c.teacher }}</template></div>
-          <el-tag v-if="c.week_type === 'odd'" size="small" class="wk-tag">单周</el-tag>
-          <el-tag v-else-if="c.week_type === 'even'" size="small" class="wk-tag">双周</el-tag>
-          <el-tag v-else-if="c.week_start > 1 || c.week_end < 20" size="small" class="wk-tag">{{ c.week_start }}-{{ c.week_end }}周</el-tag>
+    <div class="tt-grid-wrap">
+      <div class="tt-axis">
+        <div class="axis-month">&nbsp;</div>
+        <div v-for="(p, i) in periodsList" :key="i" class="axis-cell" :style="{ height: rowH + 'px' }">
+          <span class="axis-num">{{ i + 1 }}</span>
+          <span class="axis-time">{{ p.start }}</span>
         </div>
-        <div v-if="!byDay(d).length" class="tt-empty">—</div>
+      </div>
+      <div class="tt-days-grid">
+        <div class="tt-date-row">
+          <div class="date-month">{{ monthLabel }}</div>
+          <div v-for="(wd, di) in weekDates" :key="di" class="date-cell" :class="{ today: di + 1 === view.weekday && isCurrentWeek }">
+            <div class="date-dow">{{ ['一','二','三','四','五','六','日'][di] }}</div>
+            <div class="date-num">{{ wd.dateNum }}</div>
+          </div>
+        </div>
+        <div class="tt-cols" :style="{ height: periodsList.length * rowH + 'px' }">
+          <div v-for="d in 7" :key="d" class="tt-col" :class="{ today: d === view.weekday && isCurrentWeek }">
+            <div
+              v-for="c in positionedByDay(d)"
+              :key="c.id + '-' + c.sectionIndex"
+              class="course-card"
+              :style="{ top: c.top + 'px', height: c.height + 'px', background: c.color, borderColor: c.color }"
+              @click="openEdit(c)"
+            >
+              <div class="c-name">{{ c.name }}</div>
+              <div class="c-meta">{{ c.start_time }}-{{ c.end_time }}</div>
+              <div class="c-meta">{{ c.classroom || '待定' }}<template v-if="c.teacher"> · {{ c.teacher }}</template></div>
+              <el-tag v-if="c.week_type === 'odd'" size="small" class="wk-tag">单周</el-tag>
+              <el-tag v-else-if="c.week_type === 'even'" size="small" class="wk-tag">双周</el-tag>
+              <el-tag v-else-if="c.week_start > 1 || c.week_end < 20" size="small" class="wk-tag">{{ c.week_start }}-{{ c.week_end }}周</el-tag>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -130,6 +146,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, ArrowRight, Plus } from '@element-plus/icons-vue'
 import { get, post, put } from '../api'
+import { gridLayout } from '../utils/grid-layout'
 
 const offsetDays = ref(0)
 const view = ref({ week: null, weekday: 1, courses: [], stats: {} })
@@ -159,6 +176,29 @@ function goToday() {
 function byDay(d) {
   return view.value.courses.filter(c => Number(c.weekday) === d)
 }
+
+const rowH = 64
+const periodsRows = computed(() => periodsList.value.map(p => [p.start, p.end]))
+
+function positionedByDay(d) {
+  return gridLayout(byDay(d), periodsRows.value, rowH)
+}
+
+const weekDates = computed(() => {
+  const base = new Date(`${dateParam()}T00:00:00`)
+  const day = base.getDay() === 0 ? 7 : base.getDay()
+  const monday = new Date(base)
+  monday.setDate(base.getDate() - (day - 1))
+  const out = []
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday)
+    d.setDate(monday.getDate() + i)
+    out.push({ dateNum: d.getDate(), month: d.getMonth() + 1 })
+  }
+  return out
+})
+
+const monthLabel = computed(() => (weekDates.value.length ? `${weekDates.value[0].month}月` : ''))
 
 // ---- 课程编辑 ----
 const editOpen = ref(false)

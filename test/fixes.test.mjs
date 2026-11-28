@@ -264,3 +264,19 @@ test('A1: 作息表默认 11 节 + 自定义后解析适配', async () => {
   assert.equal(per2.periods[0].start, '08:30')
   await put('/api/settings', { periods: s0.periods })
 })
+test('A2: 课表网格定位（节次→top/height）', async () => {
+  const { gridLayout } = await import('../web/src/utils/grid-layout.js')
+  const { PERIODS } = await import('../server/services/timetable.js')
+  // 第1-2节（08:00-09:40）：top=0、height=2×64=128
+  const r1 = gridLayout([{ weekday: 1, start_time: '08:00', end_time: '09:40' }], PERIODS, 64)[0]
+  assert.equal(r1.top, 0)
+  assert.equal(r1.height, 128)
+  // 第5节（14:00-14:45）：top=4×64=256、height=64
+  const r2 = gridLayout([{ weekday: 1, start_time: '14:00', end_time: '14:45' }], PERIODS, 64)[0]
+  assert.equal(r2.top, 256)
+  assert.equal(r2.height, 64)
+  // 起始时间落在节次中间（08:30 起）→ 对齐第 1 节
+  const r3 = gridLayout([{ weekday: 1, start_time: '08:30', end_time: '09:40' }], PERIODS, 64)[0]
+  assert.equal(r3.top, 0)
+  assert.equal(r3.height, 128)
+})
