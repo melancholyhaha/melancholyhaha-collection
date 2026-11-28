@@ -64,4 +64,8 @@ const openGroups = computed(() => Object.keys(groups.value))
 .sidebar-menu :deep(.sub-fin .el-menu-item) {
   font-size: 14px;
 }
+/* 财务行隐藏折叠箭头：视觉与健身/饮食/游戏·娱乐完全一致（点击行仍可展开子菜单） */
+.sidebar-menu :deep(.sub-fin > .el-sub-menu__title .el-sub-menu__icon-arrow) {
+  display: none;
+}
 </style>
