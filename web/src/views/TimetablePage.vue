@@ -388,18 +388,33 @@ onMounted(() => {
 .week-label { font-size: 17px; font-weight: 600; min-width: 150px; text-align: center; }
 .spacer { flex: 1; }
 .tt-stats { margin-bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
-.tt-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-.tt-day { background: var(--el-fill-color-light); border-radius: 6px; padding: 6px; min-height: 380px; }
-.tt-day.today { outline: 2px solid var(--el-color-primary); }
-.tt-day-head { text-align: center; font-weight: 600; margin-bottom: 8px; }
-.course-block {
-  color: #fff; border-radius: 6px; padding: 8px; margin-bottom: 6px; cursor: pointer;
-  text-shadow: 0 1px 2px rgba(0,0,0,.35);
+.tt-grid-wrap { display: flex; gap: 8px; align-items: flex-start; }
+.tt-axis { width: 64px; flex-shrink: 0; }
+.axis-month { height: 56px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; font-weight: 700; font-size: 13px; padding-bottom: 6px; }
+.axis-cell { height: 64px; box-sizing: border-box; border-top: 1px solid var(--el-border-color-lighter); text-align: center; padding-top: 5px; }
+.axis-num { display: block; font-weight: 600; font-size: 13px; }
+.axis-time { display: block; font-size: 11px; color: var(--el-text-color-secondary); }
+.tt-days-grid { flex: 1; min-width: 0; }
+.tt-date-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 4px; height: 56px; align-items: end; }
+.date-month { font-weight: 700; font-size: 13px; padding-bottom: 4px; }
+.date-cell { text-align: center; padding: 4px 0 6px; border-radius: 6px; }
+.date-cell.today { background: var(--el-color-primary); color: #fff; }
+.date-dow { font-size: 12px; font-weight: 600; }
+.date-num { font-size: 15px; font-weight: 700; }
+.tt-cols { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.tt-col { position: relative; border-left: 1px solid var(--el-border-color-lighter); }
+.tt-col:last-child { border-right: 1px solid var(--el-border-color-lighter); }
+.tt-col.today { background: var(--el-color-primary-light-9); }
+.tt-col.drop-ok { outline: 2px dashed var(--el-color-primary); outline-offset: -2px; }
+.course-card {
+  position: absolute; left: 2px; right: 2px; border: 1px solid; border-radius: 6px;
+  padding: 4px 6px; color: #fff; overflow: hidden; cursor: pointer; box-sizing: border-box;
+  text-shadow: 0 1px 2px rgba(0,0,0,.35); transition: transform .12s; z-index: 1;
 }
-.c-name { font-weight: 600; font-size: 14px; }
-.c-meta { font-size: 12px; opacity: .92; }
-.wk-tag { margin-top: 4px; }
-.tt-empty { text-align: center; color: var(--el-text-color-secondary); }
+.course-card:hover { transform: scale(1.02); z-index: 5; }
+.c-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-meta { font-size: 11px; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-tag { margin-top: 2px; transform: scale(.85); transform-origin: left center; }
 .sec-rows { width: 100%; }
 .sec-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
 .sec-wk { font-size: 12px; color: var(--el-text-color-secondary); white-space: nowrap; }
