@@ -3,11 +3,7 @@
     <div class="page-title">习惯打卡</div>
 
     <div class="quick-add">
-      <el-input v-model="newHabit" placeholder="新习惯名（如：背单词）" style="width: 300px" @keyup.enter="addHabit" />
-      <el-button type="primary" @click="addHabit">添加</el-button>
-      <span class="preset" v-for="p in ['早起','跑步','背单词','不熬夜']" :key="p">
-        <el-button size="small" round @click="newHabit = p; addHabit()">{{ p }}</el-button>
-      </span>
+      <el-button type="primary" @click="openAddHabit">＋ 添加习惯</el-button>
     </div>
 
     <div v-for="h in habits" :key="h.id" class="habit-row">
@@ -26,9 +22,14 @@
       <el-button text type="danger" size="small" @click="delHabit(h)">删除</el-button>
     </div>
 
-    <el-dialog v-model="habitEditOpen" title="习惯详细设置" width="420px">
+    <el-dialog v-model="habitEditOpen" :title="habitEditForm.id ? '习惯详细设置' : '新建习惯'" width="420px">
       <el-form label-width="90px">
-        <el-form-item label="名称"><el-input v-model="habitEditForm.name" /></el-form-item>
+        <el-form-item label="名称">
+          <el-input v-model="habitEditForm.name" placeholder="如：背单词" />
+          <span v-for="p in ['早起','跑步','背单词','不熬夜']" :key="p">
+            <el-button size="small" round style="margin-right: 6px" @click="habitEditForm.name = p">{{ p }}</el-button>
+          </span>
+        </el-form-item>
         <el-form-item label="打卡频率">
           <el-checkbox-group v-model="habitEditForm.schedule">
             <el-checkbox v-for="(n, i) in ['周一','周二','周三','周四','周五','周六','周日']" :key="i" :value="i + 1">{{ n }}</el-checkbox>
@@ -47,10 +48,9 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { get, post, del } from '../api'
+import { get, post, put, del } from '../api'
 
 const habits = ref([])
-const newHabit = ref('')
 const habitEditOpen = ref(false)
 const habitEditForm = reactive({ id: null, name: '', schedule: [] })
 
@@ -58,11 +58,9 @@ async function loadPage() {
   habits.value = await get('/api/todo/habits')
 }
 
-async function addHabit() {
-  if (!newHabit.value.trim()) return ElMessage.warning('请填写习惯名')
-  await post('/api/todo/habits', { name: newHabit.value })
-  newHabit.value = ''
-  loadPage()
+function openAddHabit() {
+  Object.assign(habitEditForm, { id: null, name: '', schedule: [] })
+  habitEditOpen.value = true
 }
 
 async function toggleHabit(h) {
@@ -97,7 +95,11 @@ function editHabit(h) {
 
 async function saveHabitEdit() {
   if (!habitEditForm.name) return ElMessage.warning('名称必填')
-  await put(`/api/todo/habits/${habitEditForm.id}`, { name: habitEditForm.name, schedule: habitEditForm.schedule })
+  if (habitEditForm.id) {
+    await put(`/api/todo/habits/${habitEditForm.id}`, { name: habitEditForm.name, schedule: habitEditForm.schedule })
+  } else {
+    await post('/api/todo/habits', { name: habitEditForm.name, schedule: habitEditForm.schedule })
+  }
   habitEditOpen.value = false
   ElMessage.success('已保存')
   loadPage()

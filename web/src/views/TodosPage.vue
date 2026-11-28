@@ -3,9 +3,7 @@
     <div class="page-title">待办与 DDL</div>
 
     <div class="quick-add">
-      <el-input v-model="newTitle" placeholder="要做什么" style="width: 300px" @keyup.enter="addTodo" />
-      <el-date-picker v-model="newDue" type="datetime" value-format="YYYY-MM-DD HH:mm" format="YYYY-MM-DD HH:mm" placeholder="截止时间" style="width: 200px" />
-      <el-button type="primary" @click="addTodo">添加</el-button>
+      <el-button type="primary" @click="openAddTodo">＋ 添加待办</el-button>
     </div>
 
     <div class="exam-row">
@@ -30,7 +28,7 @@
       </div>
     </div>
 
-    <el-dialog v-model="todoEditOpen" title="编辑待办" width="380px">
+    <el-dialog v-model="todoEditOpen" :title="todoEditForm.id ? '编辑待办' : '添加待办'" width="380px">
       <el-form label-width="80px">
         <el-form-item label="标题"><el-input v-model="todoEditForm.title" /></el-form-item>
         <el-form-item label="截止时间">
@@ -63,8 +61,7 @@ import { get, post, put, del } from '../api'
 
 const todos = ref([])
 const exams = ref([])
-const newTitle = ref('')
-const newDue = ref('')
+
 const examOpen = ref(false)
 const examForm = reactive({ name: '', exam_date: '' })
 const todoEditOpen = ref(false)
@@ -91,10 +88,16 @@ async function loadPage() {
   exams.value = await get('/api/todo/exams')
 }
 
+function openAddTodo() {
+  Object.assign(todoEditForm, { id: null, title: '', due_at: '' })
+  todoEditOpen.value = true
+}
+
 async function addTodo() {
-  if (!newTitle.value.trim()) return ElMessage.warning('请填写标题')
-  await post('/api/todo/todos', { title: newTitle.value, due_at: newDue.value || null })
-  newTitle.value = ''; newDue.value = ''
+  if (!todoEditForm.title.trim()) return ElMessage.warning('请填写标题')
+  await post('/api/todo/todos', { title: todoEditForm.title, due_at: todoEditForm.due_at || null })
+  todoEditOpen.value = false
+  ElMessage.success('已添加')
   loadPage()
 }
 
@@ -116,7 +119,11 @@ function editTodo(t) {
 
 async function saveTodoEdit() {
   if (!todoEditForm.title) return ElMessage.warning('标题必填')
-  await put(`/api/todo/todos/${todoEditForm.id}`, { title: todoEditForm.title, due_at: todoEditForm.due_at || null })
+  if (todoEditForm.id) {
+    await put(`/api/todo/todos/${todoEditForm.id}`, { title: todoEditForm.title, due_at: todoEditForm.due_at || null })
+  } else {
+    await post('/api/todo/todos', { title: todoEditForm.title, due_at: todoEditForm.due_at || null })
+  }
   todoEditOpen.value = false
   ElMessage.success('已保存')
   loadPage()
