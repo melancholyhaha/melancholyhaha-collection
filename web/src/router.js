@@ -12,10 +12,13 @@ import FitnessPage from './views/FitnessPage.vue'
 import DietPage from './views/DietPage.vue'
 import GamePage from './views/GamePage.vue'
 import MomPage from './views/MomPage.vue'
-import StuffPage from './views/StuffPage.vue'
+import StuffDocsPage from './views/StuffDocsPage.vue'
+import StuffItemsPage from './views/StuffItemsPage.vue'
+import StuffCardPage from './views/StuffCardPage.vue'
+import StuffTravelPage from './views/StuffTravelPage.vue'
 import DiaryPage from './views/DiaryPage.vue'
 
-const VIEWS = { '/timetable': TimetablePage, '/todo': TodosPage, '/habits': HabitsPage, '/focus': FocusPage, '/finance': FinancePage, '/study': StudyPage, '/fitness': FitnessPage, '/diet': DietPage, '/game': GamePage, '/mom': MomPage, '/stuff': StuffPage, '/diary': DiaryPage }
+const VIEWS = { '/timetable': TimetablePage, '/todo': TodosPage, '/habits': HabitsPage, '/focus': FocusPage, '/finance': FinancePage, '/study': StudyPage, '/fitness': FitnessPage, '/diet': DietPage, '/game': GamePage, '/mom': MomPage, '/stuff-docs': StuffDocsPage, '/stuff-items': StuffItemsPage, '/stuff-card': StuffCardPage, '/stuff-travel': StuffTravelPage, '/diary': DiaryPage }
 
 export const NAV_ITEMS = [
   { path: '/', name: '首页', icon: 'HomeFilled', group: '今天' },
@@ -29,7 +32,10 @@ export const NAV_ITEMS = [
   { path: '/diet', name: '饮食', icon: 'Apple', group: '生活' },
   { path: '/game', name: '游戏·娱乐', icon: 'VideoPlay', group: '生活' },
   { path: '/mom', name: '妈妈', icon: 'User', group: '家人' },
-  { path: '/stuff', name: '物品·证件·出行', icon: 'Box', group: '杂项' },
+  { path: '/stuff-docs', name: '证件', icon: 'Postcard', group: '杂项' },
+  { path: '/stuff-items', name: '物品清单', icon: 'Box', group: '杂项' },
+  { path: '/stuff-card', name: '校园卡', icon: 'CreditCard', group: '杂项' },
+  { path: '/stuff-travel', name: '出行清单', icon: 'Suitcase', group: '杂项' },
   { path: '/diary', name: '日记', icon: 'Notebook', group: '杂项' }
 ]
 

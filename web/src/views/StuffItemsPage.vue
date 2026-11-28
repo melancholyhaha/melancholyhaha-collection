@@ -1,0 +1,68 @@
+<template>
+  <div>
+    <div class="page-title">物品清单</div>
+    <div class="list-head">
+      <span>共 {{ items.length }} 件</span>
+      <el-button type="primary" size="small" @click="itemOpen = true">添加物品</el-button>
+    </div>
+    <el-table :data="items" size="small">
+      <el-table-column prop="name" label="物品" width="140" />
+      <el-table-column prop="location" label="位置" width="140" />
+      <el-table-column prop="warranty_until" label="保修到期" width="120" />
+      <el-table-column prop="note" label="备注" />
+      <el-table-column label="" width="70">
+        <template #default="{ row }">
+          <el-button text type="danger" size="small" @click="delItem(row)">删除</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+    <el-empty v-if="!items.length" description="还没有物品，点击右上角添加" />
+
+    <el-dialog v-model="itemOpen" title="添加物品" width="420px">
+      <el-form label-width="90px">
+        <el-form-item label="物品名"><el-input v-model="itemForm.name" /></el-form-item>
+        <el-form-item label="位置"><el-input v-model="itemForm.location" placeholder="宿舍 / 家" /></el-form-item>
+        <el-form-item label="保修到期"><el-date-picker v-model="itemForm.warranty_until" type="date" value-format="YYYY-MM-DD" /></el-form-item>
+        <el-form-item label="备注"><el-input v-model="itemForm.note" placeholder="发票信息等" /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="itemOpen = false">取消</el-button>
+        <el-button type="primary" @click="addItem">添加</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { get, post, del } from '../api'
+
+const items = ref([])
+const itemOpen = ref(false)
+const itemForm = reactive({ name: '', location: '', warranty_until: '', note: '' })
+
+async function loadItems() {
+  items.value = await get('/api/stuff/items')
+}
+
+async function addItem() {
+  if (!itemForm.name) return ElMessage.warning('填写物品名')
+  await post('/api/stuff/items', { ...itemForm })
+  itemOpen.value = false
+  itemForm.name = ''; itemForm.location = ''; itemForm.warranty_until = ''; itemForm.note = ''
+  loadItems()
+}
+
+async function delItem(i) {
+  await ElMessageBox.confirm(`删除物品「${i.name}」？`, '确认', { type: 'warning' })
+  await del(`/api/stuff/items/${i.id}`)
+  loadItems()
+}
+
+onMounted(loadItems)
+</script>
+
+<style scoped>
+.list-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-weight: 600; }
+</style>
