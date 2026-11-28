@@ -375,3 +375,13 @@ test('D3: 财务四子页功能完整（文件、关键逻辑与路由接线在�
   const fin = NAV_ITEMS.find(i => i.path === '/finance')
   assert.deepEqual(fin.children.map(c => c.path), ['/finance', '/finance-income', '/finance-aa', '/finance-sub', '/finance-report'])
 })
+test('E1: 财务子页路由生成（含 children 路径，点击子菜单可导航）', async () => {
+  const { collectRoutePaths } = await import('../web/src/nav-items.js')
+  const paths = collectRoutePaths()
+  for (const p of ['/finance', '/finance-income', '/finance-aa', '/finance-sub', '/finance-report']) {
+    assert.ok(paths.includes(p), `路由路径应包含 ${p}`)
+  }
+  // 父项在前、子项去重
+  assert.ok(paths.indexOf('/finance') < paths.indexOf('/finance-income'))
+  assert.equal(paths.filter(p => p === '/finance-income').length, 1)
+})

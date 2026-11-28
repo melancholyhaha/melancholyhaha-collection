@@ -31,3 +31,15 @@ export const GROUP_ICONS = {
   家人: 'User',
   杂项: 'Box'
 }
+// 从导航树收集全部路由路径（含子菜单项，父项在前，去重）
+export function collectRoutePaths(items = NAV_ITEMS) {
+  const out = []
+  const seen = new Set()
+  for (const i of items) {
+    if (i.path !== '/' && !seen.has(i.path)) { seen.add(i.path); out.push(i.path) }
+    for (const c of i.children || []) {
+      if (!seen.has(c.path)) { seen.add(c.path); out.push(c.path) }
+    }
+  }
+  return out
+}

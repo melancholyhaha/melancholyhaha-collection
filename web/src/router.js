@@ -21,7 +21,7 @@ import StuffItemsPage from './views/StuffItemsPage.vue'
 import StuffCardPage from './views/StuffCardPage.vue'
 import StuffTravelPage from './views/StuffTravelPage.vue'
 import DiaryPage from './views/DiaryPage.vue'
-import { NAV_ITEMS } from './nav-items.js'
+import { NAV_ITEMS, collectRoutePaths } from './nav-items.js'
 
 const VIEWS = { '/timetable': TimetablePage, '/todo': TodosPage, '/habits': HabitsPage, '/focus': FocusPage, '/finance': FinancePage, '/finance-income': FinanceIncomePage, '/finance-aa': FinanceAaPage, '/finance-sub': FinanceSubPage, '/finance-report': FinanceReportPage, '/study': StudyPage, '/fitness': FitnessPage, '/diet': DietPage, '/game': GamePage, '/mom': MomPage, '/stuff-docs': StuffDocsPage, '/stuff-items': StuffItemsPage, '/stuff-card': StuffCardPage, '/stuff-travel': StuffTravelPage, '/diary': DiaryPage }
 
@@ -30,10 +30,10 @@ const router = createRouter({
   routes: [
     { path: '/', component: HomePage },
     { path: '/settings', component: SettingsPage },
-    ...NAV_ITEMS.filter(i => i.path !== '/').map(i => ({
-      path: i.path,
-      component: VIEWS[i.path] || Placeholder,
-      props: { name: i.name }
+    ...collectRoutePaths(NAV_ITEMS).map(p => ({
+      path: p,
+      component: VIEWS[p] || Placeholder,
+      props: { name: p }
     })),
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ]
