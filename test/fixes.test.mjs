@@ -328,3 +328,16 @@ test('C2: 收入/AA/订阅/月报作为财务的下一级子菜单', async () =>
   const life = NAV_ITEMS.filter(i => i.group === '生活').map(i => i.name)
   assert.deepEqual(life, ['财务', '健身', '饮食', '游戏·娱乐'])
 })
+test('D1: 每个导航分组都有独立图标定义', async () => {
+  const { NAV_ITEMS, GROUP_ICONS } = await import('../web/src/nav-items.js')
+  // 渲染的分组（排除首页所在"今天"组——首页为顶层菜单项）
+  const rendered = [...new Set(NAV_ITEMS.filter(i => i.path !== '/').map(i => i.group))]
+  for (const g of rendered) {
+    assert.ok(GROUP_ICONS[g], `分组 ${g} 缺少图标定义`)
+  }
+  // 工作分组的图标不与其他分组/首页重复
+  const icons = rendered.map(g => GROUP_ICONS[g])
+  assert.equal(new Set(icons).size, icons.length, '分组图标应互不相同')
+  assert.equal(GROUP_ICONS.工作, 'Briefcase')
+  assert.notEqual(GROUP_ICONS.工作, 'HomeFilled')
+})

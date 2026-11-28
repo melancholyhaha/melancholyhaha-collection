@@ -37,14 +37,12 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import * as Icons from '@element-plus/icons-vue'
-import { NAV_ITEMS } from '../nav-items.js'
-
-const GROUP_ICONS = { 学业: 'Medal', 生活: 'Basketball', 家人: 'User', 杂项: 'Box' }
+import { NAV_ITEMS, GROUP_ICONS } from '../nav-items.js'
 
 const route = useRoute()
 const groups = computed(() => {
   const g = {}
-  for (const i of NAV_ITEMS) (g[i.group] = g[i.group] || []).push(i)
+  for (const i of NAV_ITEMS.filter(x => x.path !== '/')) (g[i.group] = g[i.group] || []).push(i)
   return g
 })
 

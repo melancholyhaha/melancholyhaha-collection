@@ -23,3 +23,11 @@ export const NAV_ITEMS = [
   { path: '/stuff-travel', name: '出行清单', icon: 'Suitcase', group: '杂项' },
   { path: '/diary', name: '日记', icon: 'Notebook', group: '杂项' }
 ]
+// 每个分组的图标（"今天"组不渲染分组——首页为顶层菜单项）
+export const GROUP_ICONS = {
+  学业: 'Medal',
+  工作: 'Briefcase',
+  生活: 'Basketball',
+  家人: 'User',
+  杂项: 'Box'
+}
