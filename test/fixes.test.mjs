@@ -341,3 +341,15 @@ test('D1: 每个导航分组都有独立图标定义', async () => {
   assert.equal(GROUP_ICONS.工作, 'Briefcase')
   assert.notEqual(GROUP_ICONS.工作, 'HomeFilled')
 })
+test('D2: 导航层级样式区分（组标题 vs 财务子菜单=菜单项风格）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/components/AppSidebar.vue', 'utf8')
+  // 组级与财务子菜单分别标注 class
+  assert.ok(src.includes('class="group-sub"'), '组级 sub-menu 应标注 group-sub')
+  assert.ok(src.includes('class="sub-fin"'), '财务子菜单应标注 sub-fin')
+  // 两层样式分别定义，不再共用一条规则
+  assert.ok(src.includes('.group-sub > .el-sub-menu__title'), '组标题应有专属样式')
+  assert.ok(src.includes('.sub-fin > .el-sub-menu__title'), '财务子标题应有专属样式')
+  // 全局统一的旧规则已移除（不再对所有 sub-menu title 生效）
+  assert.ok(!src.includes('.sidebar-menu :deep(.el-sub-menu__title) {'), '不应存在全局 sub-menu title 样式')
+})

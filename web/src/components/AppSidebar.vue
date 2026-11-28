@@ -4,13 +4,13 @@
       <el-icon><component :is="Icons.HomeFilled" /></el-icon>
       <span>首页</span>
     </el-menu-item>
-    <el-sub-menu v-for="(items, g) in groups" :key="g" :index="g">
+    <el-sub-menu v-for="(items, g) in groups" :key="g" :index="g" class="group-sub">
       <template #title>
         <el-icon><component :is="GROUP_ICONS[g] || Icons.Menu" /></el-icon>
         <span>{{ g }}</span>
       </template>
       <template v-for="i in items" :key="i.path">
-        <el-sub-menu v-if="i.children && i.children.length" :index="'sub-' + i.path">
+        <el-sub-menu v-if="i.children && i.children.length" :index="'sub-' + i.path" class="sub-fin">
           <template #title>
             <el-icon><component :is="Icons[i.icon] || Icons.Menu" /></el-icon>
             <span>{{ i.name }}</span>
@@ -51,7 +51,16 @@ const openGroups = computed(() => Object.keys(groups.value))
 
 <style scoped>
 .sidebar-menu { border-right: none; height: 100vh; }
-.sidebar-menu :deep(.el-sub-menu__title) {
+/* 组级标题（学业/工作/生活/家人/杂项）：分组小字风格 */
+.sidebar-menu :deep(.group-sub > .el-sub-menu__title) {
   font-size: 12px; color: var(--el-text-color-secondary); letter-spacing: 2px;
+}
+/* 带子级的页面项（如财务）：与健身/饮食等同级的菜单项风格 */
+.sidebar-menu :deep(.sub-fin > .el-sub-menu__title) {
+  font-size: 14px; color: var(--el-text-color-regular); letter-spacing: normal;
+}
+/* 子级页面项缩进与父级对齐 */
+.sidebar-menu :deep(.sub-fin .el-menu-item) {
+  font-size: 14px;
 }
 </style>
