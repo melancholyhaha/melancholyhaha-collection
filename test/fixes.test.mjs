@@ -353,3 +353,25 @@ test('D2: 导航层级样式区分（组标题 vs 财务子菜单=菜单项风�
   // 全局统一的旧规则已移除（不再对所有 sub-menu title 生效）
   assert.ok(!src.includes('.sidebar-menu :deep(.el-sub-menu__title) {'), '不应存在全局 sub-menu title 样式')
 })
+test('D3: 财务四子页功能完整（文件、关键逻辑与路由接线在位）', async () => {
+  const fs = await import('node:fs')
+  const checks = [
+    ['web/src/views/FinanceIncomePage.vue', ['addIncome', 'incomeKinds', '记一笔收入', '/api/finance/incomes']],
+    ['web/src/views/FinanceAaPage.vue', ['calcAA', 'aaResult', '历史分账', '/api/finance/aa']],
+    ['web/src/views/FinanceSubPage.vue', ['addSub', 'daysUntilCharge', '添加订阅', '/api/finance/subscriptions']],
+    ['web/src/views/FinanceReportPage.vue', ['renderPie', 'report-sum', '月度报表', '/api/finance/report']]
+  ]
+  for (const [file, keys] of checks) {
+    assert.ok(fs.existsSync(file), `${file} 应存在`)
+    const src = fs.readFileSync(file, 'utf8')
+    for (const k of keys) assert.ok(src.includes(k), `${file} 缺少 ${k}`)
+  }
+  // 路由与导航接线
+  const routerSrc = fs.readFileSync('web/src/router.js', 'utf8')
+  for (const p of ['/finance-income', '/finance-aa', '/finance-sub', '/finance-report']) {
+    assert.ok(routerSrc.includes(`'${p}':`), `router 应接线 ${p}`)
+  }
+  const { NAV_ITEMS } = await import('../web/src/nav-items.js')
+  const fin = NAV_ITEMS.find(i => i.path === '/finance')
+  assert.deepEqual(fin.children.map(c => c.path), ['/finance', '/finance-income', '/finance-aa', '/finance-sub', '/finance-report'])
+})
