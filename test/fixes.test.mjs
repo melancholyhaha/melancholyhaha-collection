@@ -394,3 +394,9 @@ test('E2: 财务子菜单标题样式对齐菜单项（健身/饮食风格）', 
     assert.ok(m[0].includes(k), `sub-fin 样式应含 ${k}`)
   }
 })
+test('E3: 课表卡片淡色配色（hexToRgba）', async () => {
+  const { hexToRgba } = await import('../web/src/utils/grid-layout.js')
+  assert.equal(hexToRgba('#409EFF', 0.16), 'rgba(64, 158, 255, 0.16)')
+  assert.equal(hexToRgba('#fff', 0.5), 'rgba(255, 255, 255, 0.5)')
+  assert.equal(hexToRgba('#abc', 0.2), 'rgba(170, 187, 204, 0.2)')
+})

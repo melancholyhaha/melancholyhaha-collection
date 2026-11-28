@@ -45,7 +45,7 @@
               :key="c.id + '-' + c.sectionIndex"
               class="course-card"
               draggable="true"
-              :style="{ top: c.top + 'px', height: c.height + 'px', background: c.color, borderColor: c.color }"
+              :style="{ top: c.top + 'px', height: c.height + 'px', background: cardBg(c.color), borderColor: cardBorder(c.color) }"
               @dragstart="onDragStart(c, $event)"
               @dragend="onDragEnd"
               @click="openEdit(c)"
@@ -150,7 +150,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, ArrowRight, Plus } from '@element-plus/icons-vue'
 import { get, post, put } from '../api'
-import { gridLayout, moveSection } from '../utils/grid-layout'
+import { gridLayout, moveSection, hexToRgba } from '../utils/grid-layout'
 import DropUpload from '../components/DropUpload.vue'
 
 const offsetDays = ref(0)
@@ -227,7 +227,10 @@ async function onDropCol(d, e) {
   dropWeekday.value = null
 }
 
-const rowH = 64
+const rowH = 84
+
+function cardBg(color) { return hexToRgba(color, 0.16) }
+function cardBorder(color) { return hexToRgba(color, 0.4) }
 const periodsRows = computed(() => periodsList.value.map(p => [p.start, p.end]))
 
 function positionedByDay(d) {
@@ -407,13 +410,13 @@ onMounted(() => {
 .tt-col.today { background: var(--el-color-primary-light-9); }
 .tt-col.drop-ok { outline: 2px dashed var(--el-color-primary); outline-offset: -2px; }
 .course-card {
-  position: absolute; left: 2px; right: 2px; border: 1px solid; border-radius: 6px;
-  padding: 4px 6px; color: #fff; overflow: hidden; cursor: pointer; box-sizing: border-box;
-  text-shadow: 0 1px 2px rgba(0,0,0,.35); transition: transform .12s; z-index: 1;
+  position: absolute; left: 3px; right: 3px; border: 1px solid; border-radius: 8px;
+  padding: 6px 8px; color: var(--el-text-color-primary); overflow: hidden; cursor: pointer; box-sizing: border-box;
+  transition: transform .12s; z-index: 1;
 }
 .course-card:hover { transform: scale(1.02); z-index: 5; }
 .c-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.c-meta { font-size: 11px; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-meta { font-size: 11px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wk-tag { margin-top: 2px; transform: scale(.85); transform-origin: left center; }
 .sec-rows { width: 100%; }
 .sec-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }

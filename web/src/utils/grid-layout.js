@@ -41,3 +41,11 @@ export function moveSection(sections, sectionIndex, targetWeekday, targetPeriodI
     ? { ...s, weekday: targetWeekday, start_time: fmt(newStart), end_time: fmt(newEnd) }
     : s)
 }
+// hex 颜色 → rgba（课表卡片淡色底用）
+export function hexToRgba(hex, a) {
+  let m = String(hex || '#409EFF').replace('#', '').trim()
+  if (m.length === 3) m = m.split('').map(x => x + x).join('')
+  const n = parseInt(m, 16)
+  if (Number.isNaN(n)) return `rgba(64, 158, 255, ${a})`
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`
+}
