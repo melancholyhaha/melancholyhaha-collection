@@ -38,12 +38,16 @@
           </div>
         </div>
         <div class="tt-cols" :style="{ height: periodsList.length * rowH + 'px' }">
-          <div v-for="d in 7" :key="d" class="tt-col" :class="{ today: d === view.weekday && isCurrentWeek }">
+          <div v-for="d in 7" :key="d" class="tt-col" :class="{ today: d === view.weekday && isCurrentWeek, 'drop-ok': dropWeekday === d }"
+            @dragover.prevent="dropWeekday = d" @dragleave="dropWeekday === d && (dropWeekday = null)" @drop.prevent="onDropCol(d, $event)">
             <div
               v-for="c in positionedByDay(d)"
               :key="c.id + '-' + c.sectionIndex"
               class="course-card"
+              draggable="true"
               :style="{ top: c.top + 'px', height: c.height + 'px', background: c.color, borderColor: c.color }"
+              @dragstart="onDragStart(c, $event)"
+              @dragend="onDragEnd"
               @click="openEdit(c)"
             >
               <div class="c-name">{{ c.name }}</div>
@@ -146,7 +150,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, ArrowRight, Plus } from '@element-plus/icons-vue'
 import { get, post, put } from '../api'
-import { gridLayout } from '../utils/grid-layout'
+import { gridLayout, moveSection } from '../utils/grid-layout'
 
 const offsetDays = ref(0)
 const view = ref({ week: null, weekday: 1, courses: [], stats: {} })
@@ -175,6 +179,51 @@ function goToday() {
 
 function byDay(d) {
   return view.value.courses.filter(c => Number(c.weekday) === d)
+}
+
+const coursesRaw = ref([])
+async function loadCoursesRaw() {
+  coursesRaw.value = await get('/api/timetable/courses')
+}
+
+const dragging = reactive({ courseId: null, sectionIndex: -1 })
+const dropWeekday = ref(null)
+
+function onDragStart(c, e) {
+  dragging.courseId = c.id
+  dragging.sectionIndex = c.sectionIndex
+  e.dataTransfer.effectAllowed = 'move'
+  try { e.dataTransfer.setData('text/plain', String(c.id)) } catch { /* ignore */ }
+}
+
+function onDragEnd() {
+  dragging.courseId = null
+  dragging.sectionIndex = -1
+  dropWeekday.value = null
+}
+
+async function onDropCol(d, e) {
+  if (dragging.courseId == null || dragging.sectionIndex < 0) return
+  const raw = coursesRaw.value.find(x => x.id === dragging.courseId)
+  if (!raw) return
+  const rect = e.currentTarget.getBoundingClientRect()
+  const offsetY = Math.max(0, e.clientY - rect.top)
+  const idx = Math.max(0, Math.min(periodsList.value.length - 1, Math.floor(offsetY / rowH)))
+  const secs = Array.isArray(raw.sections) && raw.sections.length
+    ? JSON.parse(JSON.stringify(raw.sections))
+    : [{ weekday: raw.weekday, start_time: raw.start_time, end_time: raw.end_time, week_type: raw.week_type, week_start: raw.week_start, week_end: raw.week_end }]
+  const newSecs = moveSection(secs, dragging.sectionIndex, d, idx, periodsRows.value)
+  try {
+    await put(`/api/timetable/courses/${dragging.courseId}`, { sections: newSecs })
+    ElMessage.success(`已移动到 周${['一','二','三','四','五','六','日'][d - 1]} 第${idx + 1}节`)
+    loadWeek()
+    loadCoursesRaw()
+  } catch (err) {
+    ElMessage.warning('该时段已有课程，移动取消')
+  }
+  dragging.courseId = null
+  dragging.sectionIndex = -1
+  dropWeekday.value = null
 }
 
 const rowH = 64
@@ -329,6 +378,7 @@ function onPeriodPick(s, idx) {
 
 onMounted(() => {
   loadWeek()
+  loadCoursesRaw()
   get('/api/timetable/periods').then(r => { periodsList.value = r.periods }).catch(() => {})
 })
 </script>

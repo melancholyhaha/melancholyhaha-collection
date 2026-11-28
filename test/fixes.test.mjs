@@ -280,3 +280,27 @@ test('A2: 课表网格定位（节次→top/height）', async () => {
   assert.equal(r3.top, 0)
   assert.equal(r3.height, 128)
 })
+test('A3: 课程拖拽换节次（时长保持、目标格对齐）', async () => {
+  const { moveSection } = await import('../web/src/utils/grid-layout.js')
+  const per = [['08:00', '08:45'], ['08:55', '09:40'], ['10:00', '10:45'], ['14:00', '14:45'], ['14:55', '15:40'], ['18:00', '18:45']]
+  const secs = [{ weekday: 1, start_time: '08:00', end_time: '09:40' }]
+  // 拖到第 4 节（14:00）→ 14:00-15:40（时长 100 分钟保持）
+  const r1 = moveSection(secs, 0, 1, 3, per)
+  assert.equal(r1[0].weekday, 1)
+  assert.equal(r1[0].start_time, '14:00')
+  assert.equal(r1[0].end_time, '15:40')
+  // 拖到周六同节次 → weekday 改、时间不变
+  const r2 = moveSection(secs, 0, 5, 0, per)
+  assert.equal(r2[0].weekday, 5)
+  assert.equal(r2[0].start_time, '08:00')
+  assert.equal(r2[0].end_time, '09:40')
+  // 原数组不可变
+  assert.equal(secs[0].start_time, '08:00')
+  // 多节次：只动目标节次
+  const multi = [{ weekday: 1, start_time: '08:00', end_time: '09:40' }, { weekday: 3, start_time: '10:00', end_time: '10:45' }]
+  const r3 = moveSection(multi, 1, 1, 5, per)
+  assert.equal(r3[0].start_time, '08:00')
+  assert.equal(r3[1].weekday, 1)
+  assert.equal(r3[1].start_time, '18:00')
+  assert.equal(r3[1].end_time, '18:45')
+})

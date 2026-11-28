@@ -28,3 +28,16 @@ export function gridLayout(rows, periods, rowH = 64) {
     return { ...r, top: a * rowH, height: (b - a) * rowH }
   })
 }
+// 拖拽移动节次：时长保持，起始时间对齐目标节次的开始
+export function moveSection(sections, sectionIndex, targetWeekday, targetPeriodIdx, periods) {
+  const per = Array.isArray(periods) && periods.length ? periods : [['08:00', '08:45']]
+  const sec = sections[sectionIndex]
+  if (!sec) return sections
+  const durationMin = toMinutes(sec.end_time) - toMinutes(sec.start_time)
+  const newStart = toMinutes(per[targetPeriodIdx]?.[0] || per[0][0])
+  const newEnd = newStart + Math.max(5, durationMin)
+  const fmt = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+  return sections.map((s, i) => i === sectionIndex
+    ? { ...s, weekday: targetWeekday, start_time: fmt(newStart), end_time: fmt(newEnd) }
+    : s)
+}
