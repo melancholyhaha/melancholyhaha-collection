@@ -75,7 +75,7 @@
     <el-card shadow="never" class="sec-card">
       <template #header><b>📋 体检报告存档</b><span class="sec-sub">拍照保存，关键指标自动提取二期提供</span></template>
       <div class="photo-add">
-        <input type="file" accept="image/*" @change="onPhotoFile" />
+        <DropUpload accept="image/*" @file="onPhotoFile" style="min-width: 260px" />
         <el-input v-model="photoNote" placeholder="备注（如 2026 年度体检）" style="width: 220px" />
         <el-button type="primary" :disabled="!photoDataUrl" @click="uploadPhoto">上传存档</el-button>
       </div>
@@ -150,6 +150,7 @@ import { get, post, put, del } from '../api'
 import { useSettingsStore } from '../stores/settings'
 import { useNoticeStore } from '../stores/notice'
 import VoiceInput from '../components/VoiceInput.vue'
+import DropUpload from '../components/DropUpload.vue'
 
 const settings = useSettingsStore()
 const notice = useNoticeStore()
@@ -275,8 +276,7 @@ async function saveVitals() {
   }
 }
 
-function onPhotoFile(ev) {
-  const file = ev.target.files?.[0]
+function onPhotoFile(file) {
   if (!file) return
   const reader = new FileReader()
   reader.onload = () => { photoDataUrl.value = reader.result }

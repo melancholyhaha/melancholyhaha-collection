@@ -111,10 +111,10 @@
       </div>
 
       <div v-else>
-        <input type="file" accept="image/*" @change="onFile" />
+        <DropUpload accept="image/*" @file="onFile" />
         <div v-if="shotPreview" class="shot-preview"><img :src="shotPreview" /></div>
         <el-button type="primary" style="margin-top: 10px" :loading="parsing" :disabled="!shotDataUrl" @click="parseImage">AI 解析</el-button>
-        <div class="tip">需要已在设置中填写 AI key</div>
+        <div class="tip">需要已在设置中填写 AI key；支持将截图拖到上方区域直接上传</div>
       </div>
 
       <div v-if="drafts.length" style="margin-top: 14px">
@@ -151,6 +151,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, ArrowRight, Plus } from '@element-plus/icons-vue'
 import { get, post, put } from '../api'
 import { gridLayout, moveSection } from '../utils/grid-layout'
+import DropUpload from '../components/DropUpload.vue'
 
 const offsetDays = ref(0)
 const view = ref({ week: null, weekday: 1, courses: [], stats: {} })
@@ -333,8 +334,7 @@ async function parseText() {
   } finally { parsing.value = false }
 }
 
-function onFile(ev) {
-  const file = ev.target.files?.[0]
+function onFile(file) {
   if (!file) return
   const reader = new FileReader()
   reader.onload = () => {

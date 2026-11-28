@@ -115,7 +115,7 @@
           </el-select>
           <el-input v-model="ticketForm.info" placeholder="车次/航班、时间、座位" style="width: 280px" />
           <el-date-picker v-model="ticketForm.date" type="date" value-format="YYYY-MM-DD" style="width: 140px" />
-          <input type="file" accept="image/*" @change="onTicketFile" />
+          <DropUpload accept="image/*" @file="onTicketFile" style="min-width: 180px" />
           <el-button type="primary" @click="addTicket">归档</el-button>
         </div>
         <el-table :data="tickets" size="small">
@@ -162,6 +162,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
+import DropUpload from '../components/DropUpload.vue'
 
 const tab = ref('docs')
 const docs = ref([])
@@ -243,8 +244,7 @@ async function delPack(p) {
   loadAll()
 }
 
-function onTicketFile(ev) {
-  const file = ev.target.files?.[0]
+function onTicketFile(file) {
   if (!file) return
   const reader = new FileReader()
   reader.onload = () => { ticketDataUrl = reader.result }

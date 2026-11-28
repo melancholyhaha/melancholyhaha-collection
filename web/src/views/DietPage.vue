@@ -72,7 +72,7 @@
         <div class="ai-box">
           <div class="ai-title">📸 AI 拍照识别</div>
           <div class="ai-flow">
-            <input type="file" accept="image/*" @change="onFile" />
+            <DropUpload accept="image/*" @file="onFile" style="min-width: 220px" />
             <div v-if="shotPreview" class="shot-preview"><img :src="shotPreview" /></div>
             <el-button type="primary" :loading="recognizing" :disabled="!shotDataUrl" @click="recognize">AI 识别营养</el-button>
           </div>
@@ -125,6 +125,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { get, post, put, del } from '../api'
 import { useSettingsStore } from '../stores/settings'
+import DropUpload from '../components/DropUpload.vue'
 
 const tab = ref('today')
 const settings = useSettingsStore()
@@ -202,8 +203,7 @@ async function delEntry(e) {
   loadToday()
 }
 
-function onFile(ev) {
-  const file = ev.target.files?.[0]
+function onFile(file) {
   if (!file) return
   const reader = new FileReader()
   reader.onload = () => {
