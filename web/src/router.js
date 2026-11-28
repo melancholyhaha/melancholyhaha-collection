@@ -7,6 +7,10 @@ import TodosPage from './views/TodosPage.vue'
 import HabitsPage from './views/HabitsPage.vue'
 import FocusPage from './views/FocusPage.vue'
 import FinancePage from './views/FinancePage.vue'
+import FinanceIncomePage from './views/FinanceIncomePage.vue'
+import FinanceAaPage from './views/FinanceAaPage.vue'
+import FinanceSubPage from './views/FinanceSubPage.vue'
+import FinanceReportPage from './views/FinanceReportPage.vue'
 import StudyPage from './views/StudyPage.vue'
 import FitnessPage from './views/FitnessPage.vue'
 import DietPage from './views/DietPage.vue'
@@ -18,7 +22,7 @@ import StuffCardPage from './views/StuffCardPage.vue'
 import StuffTravelPage from './views/StuffTravelPage.vue'
 import DiaryPage from './views/DiaryPage.vue'
 
-const VIEWS = { '/timetable': TimetablePage, '/todo': TodosPage, '/habits': HabitsPage, '/focus': FocusPage, '/finance': FinancePage, '/study': StudyPage, '/fitness': FitnessPage, '/diet': DietPage, '/game': GamePage, '/mom': MomPage, '/stuff-docs': StuffDocsPage, '/stuff-items': StuffItemsPage, '/stuff-card': StuffCardPage, '/stuff-travel': StuffTravelPage, '/diary': DiaryPage }
+const VIEWS = { '/timetable': TimetablePage, '/todo': TodosPage, '/habits': HabitsPage, '/focus': FocusPage, '/finance': FinancePage, '/finance-income': FinanceIncomePage, '/finance-aa': FinanceAaPage, '/finance-sub': FinanceSubPage, '/finance-report': FinanceReportPage, '/study': StudyPage, '/fitness': FitnessPage, '/diet': DietPage, '/game': GamePage, '/mom': MomPage, '/stuff-docs': StuffDocsPage, '/stuff-items': StuffItemsPage, '/stuff-card': StuffCardPage, '/stuff-travel': StuffTravelPage, '/diary': DiaryPage }
 
 export const NAV_ITEMS = [
   { path: '/', name: '首页', icon: 'HomeFilled', group: '今天' },
@@ -28,6 +32,10 @@ export const NAV_ITEMS = [
   { path: '/focus', name: '番茄钟', icon: 'Timer', group: '学业' },
   { path: '/study', name: '学业与成长', icon: 'Medal', group: '学业' },
   { path: '/finance', name: '财务', icon: 'Wallet', group: '生活' },
+  { path: '/finance-income', name: '收入', icon: 'Money', group: '生活' },
+  { path: '/finance-aa', name: 'AA分账', icon: 'Coin', group: '生活' },
+  { path: '/finance-sub', name: '订阅管理', icon: 'Bell', group: '生活' },
+  { path: '/finance-report', name: '月度报表', icon: 'PieChart', group: '生活' },
   { path: '/fitness', name: '健身', icon: 'Basketball', group: '生活' },
   { path: '/diet', name: '饮食', icon: 'Apple', group: '生活' },
   { path: '/game', name: '游戏·娱乐', icon: 'VideoPlay', group: '生活' },
