@@ -385,3 +385,12 @@ test('E1: 财务子页路由生成（含 children 路径，点击子菜单可导
   assert.ok(paths.indexOf('/finance') < paths.indexOf('/finance-income'))
   assert.equal(paths.filter(p => p === '/finance-income').length, 1)
 })
+test('E2: 财务子菜单标题样式对齐菜单项（健身/饮食风格）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/components/AppSidebar.vue', 'utf8')
+  const m = src.match(/\.sub-fin > \.el-sub-menu__title[^}]*\}/)
+  assert.ok(m, 'sub-fin 样式块应在位')
+  for (const k of ['height: 56px', 'line-height: 56px', 'font-size: 14px', 'color: var(--el-menu-text-color)', 'padding: 0 20px']) {
+    assert.ok(m[0].includes(k), `sub-fin 样式应含 ${k}`)
+  }
+})

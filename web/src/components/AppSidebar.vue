@@ -55,9 +55,10 @@ const openGroups = computed(() => Object.keys(groups.value))
 .sidebar-menu :deep(.group-sub > .el-sub-menu__title) {
   font-size: 12px; color: var(--el-text-color-secondary); letter-spacing: 2px;
 }
-/* 带子级的页面项（如财务）：与健身/饮食等同级的菜单项风格 */
+/* 带子级的页面项（如财务）：与健身/饮食等菜单项完全同款（高度/字号/颜色/内边距对齐） */
 .sidebar-menu :deep(.sub-fin > .el-sub-menu__title) {
-  font-size: 14px; color: var(--el-text-color-regular); letter-spacing: normal;
+  height: 56px; line-height: 56px; font-size: 14px; color: var(--el-menu-text-color);
+  padding: 0 20px; letter-spacing: normal;
 }
 /* 子级页面项缩进与父级对齐 */
 .sidebar-menu :deep(.sub-fin .el-menu-item) {
