@@ -5,7 +5,6 @@ function toMinutes(t) {
 }
 
 // rows: 展开节次行（weekday/start_time/end_time）；periods: [[start,end],...]（来自作息表）
-// 重叠的课程水平并排（区间图着色），返回 top/height/leftPct/widthPct
 export function gridLayout(rows, periods, rowH = 64) {
   const per = Array.isArray(periods) && periods.length ? periods : [['08:00', '08:45']]
   const startIdx = (t) => {
@@ -23,30 +22,11 @@ export function gridLayout(rows, periods, rowH = 64) {
     }
     return per.length
   }
-  const items = rows.map(r => {
+  return rows.map(r => {
     const a = startIdx(r.start_time)
     const b = endIdx(r.end_time, a)
-    return { ...r, _a: a, _b: b, _col: -1, _cols: 1 }
+    return { ...r, top: a * rowH, height: (b - a) * rowH }
   })
-  // 按开始时间排序后贪心分配列（只考虑已分配的卡片），回溯扩同重叠组的列数
-  items.sort((x, y) => x._a - y._a || x._b - y._b)
-  for (const it of items) {
-    const overlapping = items.filter(o => o !== it && o._col >= 0 && o._b > it._a && o._a < it._b)
-    let col = 0
-    while (overlapping.some(o => o._col === col)) col++
-    it._col = col
-    it._cols = Math.max(col + 1, ...overlapping.map(o => o._cols), 1)
-    for (const o of overlapping) {
-      if (o._cols < it._cols) o._cols = it._cols
-    }
-  }
-  return items.map(it => ({
-    ...it,
-    top: it._a * rowH,
-    height: (it._b - it._a) * rowH,
-    leftPct: (it._col * 100) / it._cols,
-    widthPct: 100 / it._cols
-  }))
 }
 // 拖拽移动节次：时长保持，起始时间对齐目标节次的开始
 export function moveSection(sections, sectionIndex, targetWeekday, targetPeriodIdx, periods) {
