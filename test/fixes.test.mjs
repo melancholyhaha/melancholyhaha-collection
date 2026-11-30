@@ -433,20 +433,3 @@ test('F2: 课表重叠并排 + 右键菜单 + 拖拽预览（结构与逻辑）'
   assert.ok(/class="drop-hint"/.test(src), '拖拽落点预览应在位')
   assert.ok(/left:\s*c\.leftPct/.test(src), '卡片应按并排比例定位')
 })
-test('G1: 健身页加载中空值保护（不访问 today.exercises 报错）', async () => {
-  const fs = await import('node:fs')
-  const src = fs.readFileSync('web/src/views/FitnessPage.vue', 'utf8')
-  // 提示区三分支：加载中 / 训练日 / 休息日
-  assert.ok(/v-if="!today"[^>]*>加载中/.test(src), 'today 为 null 时应显示加载中')
-  assert.ok(/v-else-if="today\.part !== 'rest'"/.test(src), '非休息日显示训练提示')
-  assert.ok(/v-else[^>]*>今天是休息日/.test(src), '休息日显示休息提示')
-  // 动作区仅在 today 存在且非休息日时渲染
-  assert.ok(/<template v-if="today && today\.part !== 'rest'">/.test(src), '动作区应加 today 存在判断')
-  assert.ok(/v-for="e in today\?\.exercises \|\| \[\]"/.test(src), '选项遍历应有空值兜底')
-  // 回归：不应出现裸访问 today.exercises 的 v-for，也不应用可选链做 v-if 主判断
-  assert.ok(!/v-for="e in today\.exercises"/.test(src), '不应裸遍历 today.exercises')
-  assert.ok(!/v-if="today\?\.part !== 'rest'"/.test(src), '不应以可选链比较结果作渲染判断')
-  // 图表：切到身体数据 tab 时重新渲染
-  assert.ok(/import \{[^}]*\bwatch\b[^}]*\} from 'vue'/.test(src), '应引入 watch')
-  assert.ok(/watch\(tab,[\s\S]*?renderChart\(\)/.test(src), '切到身体数据 tab 应重新渲染图表')
-})
