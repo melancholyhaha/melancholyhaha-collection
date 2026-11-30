@@ -23,7 +23,7 @@
 
     <div class="tt-grid-wrap">
       <div class="tt-axis">
-        <div class="axis-month">&nbsp;</div>
+        <div class="axis-month">{{ monthLabel }}</div>
         <div v-for="(p, i) in periodsList" :key="i" class="axis-cell" :style="{ height: rowH + 'px' }">
           <span class="axis-num">{{ i + 1 }}</span>
           <span class="axis-time">{{ p.start }}</span>
@@ -31,7 +31,7 @@
       </div>
       <div class="tt-days-grid">
         <div class="tt-date-row">
-          <div class="date-month">{{ monthLabel }}</div>
+          <div class="date-month">&nbsp;</div>
           <div v-for="(wd, di) in weekDates" :key="di" class="date-cell" :class="{ today: di + 1 === view.weekday && isCurrentWeek }">
             <div class="date-dow">{{ ['一','二','三','四','五','六','日'][di] }}</div>
             <div class="date-num">{{ wd.dateNum }}</div>
@@ -39,16 +39,19 @@
         </div>
         <div class="tt-cols" :style="{ height: periodsList.length * rowH + 'px' }">
           <div v-for="d in 7" :key="d" class="tt-col" :class="{ today: d === view.weekday && isCurrentWeek, 'drop-ok': dropWeekday === d }"
-            @dragover.prevent="dropWeekday = d" @dragleave="dropWeekday === d && (dropWeekday = null)" @drop.prevent="onDropCol(d, $event)">
+            @dragover.prevent="onDragOverCol(d, $event)" @dragleave="dropWeekday === d && (dropWeekday = null)" @drop.prevent="onDropCol(d, $event)">
+            <div v-if="dropCell.weekday === d" class="drop-hint" :style="{ top: dropCell.idx * rowH + 'px', height: rowH + 'px' }"></div>
             <div
               v-for="c in positionedByDay(d)"
               :key="c.id + '-' + c.sectionIndex"
               class="course-card"
+              :class="{ dragging: dragging.courseId === c.id }"
               draggable="true"
-              :style="{ top: c.top + 'px', height: c.height + 'px', background: cardBg(c.color), borderColor: cardBorder(c.color) }"
+              :style="{ top: c.top + 'px', height: c.height + 'px', left: c.leftPct + '%', width: c.widthPct + '%', background: cardBg(c.color), borderColor: cardBorder(c.color) }"
               @dragstart="onDragStart(c, $event)"
               @dragend="onDragEnd"
               @click="openEdit(c)"
+              @contextmenu.prevent="onCardContext(c, $event)"
             >
               <div class="c-name">{{ c.name }}</div>
               <div class="c-meta">{{ c.start_time }}-{{ c.end_time }}</div>
@@ -60,6 +63,13 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- 课程右键菜单 -->
+    <div v-if="ctxMenu.show" class="ctx-mask" @click="closeCtx" @contextmenu.prevent="closeCtx"></div>
+    <div v-if="ctxMenu.show" class="ctx-menu" :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }" @click.stop>
+      <div class="ctx-item" @click="ctxEdit">✏️ 修改课程</div>
+      <div class="ctx-item danger" @click="ctxDelete">🗑 删除课程</div>
     </div>
 
     <!-- 课程编辑 -->
@@ -189,6 +199,43 @@ async function loadCoursesRaw() {
 
 const dragging = reactive({ courseId: null, sectionIndex: -1 })
 const dropWeekday = ref(null)
+const dropCell = reactive({ weekday: null, idx: 0 })
+
+function onDragOverCol(d, e) {
+  dropWeekday.value = d
+  const rect = e.currentTarget.getBoundingClientRect()
+  const idx = Math.max(0, Math.min(periodsList.value.length - 1, Math.floor((e.clientY - rect.top) / rowH)))
+  dropCell.weekday = d
+  dropCell.idx = idx
+}
+
+const ctxMenu = reactive({ show: false, x: 0, y: 0, course: null })
+
+function onCardContext(c, e) {
+  ctxMenu.show = true
+  ctxMenu.x = e.clientX
+  ctxMenu.y = e.clientY
+  ctxMenu.course = c
+}
+
+function closeCtx() { ctxMenu.show = false }
+
+function ctxEdit() {
+  const c = ctxMenu.course
+  closeCtx()
+  if (c) openEdit(c)
+}
+
+async function ctxDelete() {
+  const c = ctxMenu.course
+  closeCtx()
+  if (!c) return
+  await ElMessageBox.confirm(`删除课程「${c.name}」？`, '删除确认', { type: 'warning' })
+  await fetch(`/api/timetable/courses/${c.id}`, { method: 'DELETE' })
+  ElMessage.success('已删除')
+  loadWeek()
+  loadCoursesRaw()
+}
 
 function onDragStart(c, e) {
   dragging.courseId = c.id
@@ -286,6 +333,7 @@ async function saveCourse(force = false) {
     editOpen.value = false
     ElMessage.success('已保存')
     loadWeek()
+    loadCoursesRaw()
   } catch (e) {
     if (String(e.message).startsWith('409')) {
       try {
@@ -304,6 +352,7 @@ async function removeCourse() {
   editOpen.value = false
   ElMessage.success('已删除')
   loadWeek()
+  loadCoursesRaw()
 }
 
 // ---- 导入 ----
@@ -364,6 +413,7 @@ async function doImport() {
     ElMessage.success(`已导入 ${r.imported} 门${r.skipped.length ? `，跳过撞节 ${r.skipped.length} 门` : ''}`)
     importOpen.value = false
     loadWeek()
+    loadCoursesRaw()
   } finally { importing.value = false }
 }
 
@@ -394,7 +444,7 @@ onMounted(() => {
 .tt-grid-wrap { display: flex; gap: 8px; align-items: flex-start; }
 .tt-axis { width: 64px; flex-shrink: 0; }
 .axis-month { height: 56px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; font-weight: 700; font-size: 13px; padding-bottom: 6px; }
-.axis-cell { height: 64px; box-sizing: border-box; border-top: 1px solid var(--el-border-color-lighter); text-align: center; padding-top: 5px; }
+.axis-cell { height: 84px; box-sizing: border-box; border-top: 1px solid var(--el-border-color-lighter); text-align: center; padding-top: 6px; }
 .axis-num { display: block; font-weight: 600; font-size: 13px; }
 .axis-time { display: block; font-size: 11px; color: var(--el-text-color-secondary); }
 .tt-days-grid { flex: 1; min-width: 0; }
@@ -410,11 +460,21 @@ onMounted(() => {
 .tt-col.today { background: var(--el-color-primary-light-9); }
 .tt-col.drop-ok { outline: 2px dashed var(--el-color-primary); outline-offset: -2px; }
 .course-card {
-  position: absolute; left: 3px; right: 3px; border: 1px solid; border-radius: 8px;
+  position: absolute; border: 1px solid; border-radius: 8px;
   padding: 6px 8px; color: var(--el-text-color-primary); overflow: hidden; cursor: pointer; box-sizing: border-box;
   transition: transform .12s; z-index: 1;
 }
 .course-card:hover { transform: scale(1.02); z-index: 5; }
+.course-card.dragging { opacity: .4; }
+.drop-hint { position: absolute; left: 2px; right: 2px; border: 1px dashed var(--el-color-primary); border-radius: 8px; background: var(--el-color-primary-light-9); pointer-events: none; }
+.ctx-mask { position: fixed; inset: 0; z-index: 3000; }
+.ctx-menu {
+  position: fixed; z-index: 3001; background: var(--el-bg-color-overlay); border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px; padding: 4px; min-width: 140px; box-shadow: var(--el-box-shadow-light);
+}
+.ctx-item { padding: 8px 12px; font-size: 13px; border-radius: 6px; cursor: pointer; }
+.ctx-item:hover { background: var(--el-fill-color-light); }
+.ctx-item.danger { color: var(--el-color-danger); }
 .c-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c-meta { font-size: 11px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wk-tag { margin-top: 2px; transform: scale(.85); transform-origin: left center; }
