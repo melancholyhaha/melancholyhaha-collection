@@ -22,7 +22,7 @@
             <el-tag size="small" type="danger" v-if="d.courses.next.minutesLeft > 0">还有 {{ d.courses.next.minutesLeft }} 分钟</el-tag>
             <el-tag size="small" type="warning" v-else>进行中</el-tag>
           </div>
-          <div v-for="c in d.courses?.list || []" :key="c._key || c.id" class="course-line" :style="{ borderLeft: `3px solid ${c.color}` }">
+          <div v-for="c in d.courses?.list || []" :key="c.id" class="course-line" :style="{ borderLeft: `3px solid ${c.color}` }">
             {{ c.start_time }}-{{ c.end_time }} {{ c.name }} · {{ c.classroom || '待定' }}
           </div>
           <div v-if="!d.courses?.list?.length" class="empty-line">今天没有课 🎉</div>
