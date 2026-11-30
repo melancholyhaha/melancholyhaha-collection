@@ -149,6 +149,32 @@ name(课程名), weekday(1-7，1=周一), startTime(HH:MM), endTime(HH:MM), week
   }
 })
 
+// 作息表图片 AI 解析（设置页上传作息时间表 → 自动填充节次时间）
+router.post('/parse-periods-image', async (req, res) => {
+  const db = getDb()
+  const image = req.body?.image
+  if (!image) return res.status(400).json({ error: '缺少图片' })
+  const s = loadSettings(db)
+  if (!s.aiKey) return res.status(400).json({ error: 'AI key 未配置，请到设置里填写' })
+  const prompt = `这是一张学校作息时间表图片。请识别每一个节次的序号与起止时间，输出 JSON 数组，每项：
+{ "index": 节次序号数字(从1开始), "start": "HH:MM", "end": "HH:MM" }
+按节次序号升序排列，跳过表头、星期分隔与非节次行。只输出 JSON，不要多余文字。`
+  try {
+    const data = await askJson(s, prompt, [image], { temperature: 0.1 })
+    const arr = Array.isArray(data) ? data : (Array.isArray(data?.periods) ? data.periods : null)
+    if (!arr) return res.status(422).json({ error: 'AI 未能识别作息表，请手动填写' })
+    const periods = arr
+      .map(x => ({ index: Number(x.index) || 0, start: String(x.start || '').slice(0, 5), end: String(x.end || '').slice(0, 5) }))
+      .filter(p => p.index >= 1 && /^\d{1,2}:\d{2}$/.test(p.start) && /^\d{1,2}:\d{2}$/.test(p.end))
+      .sort((a, b) => a.index - b.index)
+      .map(p => ({ start: p.start, end: p.end }))
+    if (!periods.length) return res.status(422).json({ error: 'AI 未能识别出有效节次，请手动填写' })
+    res.json({ ok: true, periods })
+  } catch (e) {
+    res.status(502).json({ error: String(e.message || e) })
+  }
+})
+
 // 草稿批量入库（前端已勾选确认）：同名同教师的多行草稿合并为一门课的多个节次
 router.post('/import-drafts', (req, res) => {
   const db = getDb()
