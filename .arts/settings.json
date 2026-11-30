@@ -1,4 +1,5 @@
 {
   "git.path": "C:\\Users\\Admin\\AppData\\Local\\Programs\\Git\\cmd\\git.exe",
-  "git.enabled": true
+  "git.enabled": true,
+  "githd.blameView.enabled": true
 }
