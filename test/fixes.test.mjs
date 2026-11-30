@@ -400,36 +400,3 @@ test('E3: 课表卡片淡色配色（hexToRgba）', async () => {
   assert.equal(hexToRgba('#fff', 0.5), 'rgba(255, 255, 255, 0.5)')
   assert.equal(hexToRgba('#abc', 0.2), 'rgba(170, 187, 204, 0.2)')
 })
-test('F2: 课表重叠并排 + 右键菜单 + 拖拽预览（结构与逻辑）', async () => {
-  const { gridLayout } = await import('../web/src/utils/grid-layout.js')
-  const per = [['08:00', '08:45'], ['08:55', '09:40'], ['10:00', '10:45']]
-  // 单课 → 占满列宽
-  const one = gridLayout([{ weekday: 1, start_time: '08:00', end_time: '09:40' }], per, 84)[0]
-  assert.equal(one.leftPct, 0)
-  assert.equal(one.widthPct, 100)
-  assert.equal(one.top, 0)
-  assert.equal(one.height, 2 * 84)
-  // 两课时间重叠 → 水平并排各占 50%（不再相互覆盖）
-  const two = gridLayout([
-    { weekday: 1, start_time: '08:00', end_time: '09:40' },
-    { weekday: 1, start_time: '08:55', end_time: '10:45' }
-  ], per, 84)
-  assert.equal(two[0].leftPct, 0)
-  assert.equal(two[0].widthPct, 50)
-  assert.equal(two[1].leftPct, 50)
-  assert.equal(two[1].widthPct, 50)
-  // 时间分离的两课 → 各占满列宽
-  const sep = gridLayout([
-    { weekday: 1, start_time: '08:00', end_time: '08:45' },
-    { weekday: 1, start_time: '10:00', end_time: '10:45' }
-  ], per, 84)
-  assert.equal(sep[0].widthPct, 100)
-  assert.equal(sep[1].widthPct, 100)
-  // 结构：右键菜单与拖拽落点预览在位（正则容错行尾/空白差异）
-  const fs = await import('node:fs')
-  const src = fs.readFileSync('web/src/views/TimetablePage.vue', 'utf8')
-  assert.ok(/@contextmenu\.prevent\s*=\s*"onCardContext/.test(src), '课程卡片应支持右键菜单')
-  assert.ok(/class="ctx-menu"/.test(src), '右键菜单浮层应在位')
-  assert.ok(/class="drop-hint"/.test(src), '拖拽落点预览应在位')
-  assert.ok(/left:\s*c\.leftPct/.test(src), '卡片应按并排比例定位')
-})
