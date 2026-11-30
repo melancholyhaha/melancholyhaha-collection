@@ -6,14 +6,15 @@
       <el-tab-pane label="今日训练" name="today">
         <div class="today-head">
           <span class="today-part" :class="{ rest: today?.part === 'rest' }">{{ today?.partName || '...' }}</span>
-          <span class="today-tip" v-if="today?.part !== 'rest'">选动作、填组次重，快速记录</span>
+          <span class="today-tip" v-if="!today">加载中…</span>
+          <span class="today-tip" v-else-if="today.part !== 'rest'">选动作、填组次重，快速记录</span>
           <span class="today-tip" v-else>今天是休息日，好好恢复 💤</span>
         </div>
 
-        <template v-if="today?.part !== 'rest'">
+        <template v-if="today && today.part !== 'rest'">
           <div class="quick-log">
             <el-select v-model="pick" placeholder="选择动作" style="width: 200px">
-              <el-option v-for="e in today.exercises" :key="e.id" :label="e.name" :value="e.id" />
+              <el-option v-for="e in today?.exercises || []" :key="e.id" :label="e.name" :value="e.id" />
             </el-select>
             <el-input-number v-model="q.sets" :min="1" :max="20" placeholder="组" style="width: 110px" />
             <el-input-number v-model="q.reps" :min="1" :max="100" placeholder="次" style="width: 110px" />
@@ -119,7 +120,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as echarts from 'echarts'
 import { get, post, put, del } from '../api'
@@ -226,6 +227,12 @@ function renderChart() {
 }
 
 function onResize() { chart?.resize() }
+watch(tab, async v => {
+  if (v === 'body') {
+    await nextTick()
+    renderChart()
+  }
+})
 onMounted(() => { loadAll(); window.addEventListener('resize', onResize) })
 onUnmounted(() => { window.removeEventListener('resize', onResize); chart?.dispose() })
 </script>
