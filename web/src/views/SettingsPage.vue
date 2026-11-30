@@ -106,6 +106,27 @@
 
       <el-tab-pane label="作息表" name="periods">
         <el-alert type="info" :closable="false" title="节次-时间对照表（按上传的作息时间表）" description="添加课程选节次、文字粘贴导入时都按这里的起止时间自动适配；如与学校作息不符可直接修改。" style="max-width: 680px; margin-bottom: 14px" />
+        <div class="period-upload">
+          <DropUpload accept="image/*" @file="onPeriodsFile" style="min-width: 240px" />
+          <el-button type="primary" :loading="periodsParsing" :disabled="!periodsDataUrl" @click="parsePeriodsImage">AI 识别作息表</el-button>
+          <span class="tip">选择或将作息时间表图片拖到上方区域，AI 自动识别节次时间</span>
+        </div>
+        <el-alert v-if="periodsError" type="error" :title="periodsError" :closable="false" style="max-width: 680px; margin: 12px 0" />
+        <div v-if="periodsPreview.length" class="periods-preview">
+          <div class="list-head">AI 识别结果（可修改，确认后应用）</div>
+          <el-table :data="periodsPreview" size="small" max-height="260">
+            <el-table-column label="节次" width="90">
+              <template #default="{ $index }">第 {{ $index + 1 }} 节</template>
+            </el-table-column>
+            <el-table-column label="开始" width="130">
+              <template #default="{ row }"><el-time-picker v-model="row.start" format="HH:mm" value-format="HH:mm" size="small" style="width: 100px" /></template>
+            </el-table-column>
+            <el-table-column label="结束" width="130">
+              <template #default="{ row }"><el-time-picker v-model="row.end" format="HH:mm" value-format="HH:mm" size="small" style="width: 100px" /></template>
+            </el-table-column>
+          </el-table>
+          <el-button type="success" style="margin-top: 10px" @click="applyPeriods">应用到作息表</el-button>
+        </div>
         <div v-for="(p, i) in f.periods" :key="i" class="period-row">
           <span class="period-label">第 {{ i + 1 }} 节</span>
           <el-time-picker v-model="p.start" format="HH:mm" value-format="HH:mm" size="small" style="width: 110px" />
@@ -144,7 +165,8 @@
 import { reactive, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useSettingsStore } from '../stores/settings'
-import { get, post } from '../api'
+import { get, post, put } from '../api'
+import DropUpload from '../components/DropUpload.vue'
 
 const store = useSettingsStore()
 const tab = ref('ai')
@@ -154,12 +176,45 @@ const f = reactive({ ...store.s })
 const info = ref(null)
 const restoreFile = ref(null)
 let restoreBase64 = null
+const periodsPreview = ref([])
+const periodsDataUrl = ref('')
+const periodsParsing = ref(false)
+const periodsError = ref('')
 
 onMounted(async () => {
   if (!store.loaded) await store.load()
   Object.assign(f, store.s)
   info.value = await get('/api/settings/info')
 })
+
+function onPeriodsFile(file) {
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    periodsDataUrl.value = reader.result
+    periodsError.value = ''
+  }
+  reader.readAsDataURL(file)
+}
+
+async function parsePeriodsImage() {
+  periodsParsing.value = true
+  periodsError.value = ''
+  try {
+    const r = await post('/api/timetable/parse-periods-image', { image: periodsDataUrl.value })
+    periodsPreview.value = r.periods.map(p => ({ ...p }))
+  } catch (e) {
+    periodsError.value = String(e.message || e).replace(/^\d+:\s*/, '')
+  }
+  periodsParsing.value = false
+}
+
+function applyPeriods() {
+  f.periods = periodsPreview.value.map(p => ({ start: p.start, end: p.end }))
+  save()
+  periodsPreview.value = []
+  periodsDataUrl.value = ''
+}
 
 async function save() {
   await store.save({ ...f })
