@@ -42,9 +42,7 @@
         </template>
       </el-table-column>
     </el-table>
-    <el-empty v-if="!expenses.length" description="本月还没有支出">
-      <el-button type="primary" @click="addOpen = true">记一笔</el-button>
-    </el-empty>
+    <el-empty v-if="!expenses.length" description="本月还没有支出，点击右上角记一笔" />
 
     <!-- 记一笔 -->
     <el-dialog v-model="addOpen" title="记一笔" width="400px">

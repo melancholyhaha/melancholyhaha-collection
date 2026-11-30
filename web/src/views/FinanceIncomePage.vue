@@ -18,9 +18,7 @@
         </template>
       </el-table-column>
     </el-table>
-    <el-empty v-if="!incomes.length" description="还没有收入记录">
-      <el-button type="primary" @click="incOpen = true">记一笔收入</el-button>
-    </el-empty>
+    <el-empty v-if="!incomes.length" description="还没有收入记录，点击右上角记一笔" />
 
     <el-dialog v-model="incOpen" title="记一笔收入" width="420px">
       <el-form label-width="90px">
