@@ -16,7 +16,9 @@
         </template>
       </el-table-column>
     </el-table>
-    <el-empty v-if="!items.length" description="还没有物品，点击右上角添加" />
+    <el-empty v-if="!items.length" description="还没有物品">
+      <el-button type="primary" @click="itemOpen = true">添加物品</el-button>
+    </el-empty>
 
     <el-dialog v-model="itemOpen" title="添加物品" width="420px">
       <el-form label-width="90px">

@@ -20,7 +20,9 @@
         </el-card>
       </el-col>
     </el-row>
-    <el-empty v-if="!docs.length" description="还没有证件，点击右上角添加" />
+    <el-empty v-if="!docs.length" description="还没有证件">
+      <el-button type="primary" @click="docOpen = true">添加证件</el-button>
+    </el-empty>
 
     <el-dialog v-model="docOpen" title="添加证件" width="400px">
       <el-form label-width="80px">

@@ -23,7 +23,9 @@
         </template>
       </el-table-column>
     </el-table>
-    <el-empty v-if="!subs.length" description="还没有订阅，点击右上角添加" />
+    <el-empty v-if="!subs.length" description="还没有订阅">
+      <el-button type="primary" @click="subOpen = true">添加订阅</el-button>
+    </el-empty>
 
     <el-dialog v-model="subOpen" title="添加订阅" width="420px">
       <el-form label-width="90px">
