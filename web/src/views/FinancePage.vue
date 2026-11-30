@@ -7,8 +7,11 @@
       <el-date-picker v-model="month" type="month" value-format="YYYY-MM" :clearable="false" style="width: 140px" @change="loadAll" />
       <div class="total-box" :class="budget?.total?.level">
         <div class="total-label">{{ month }} 总预算</div>
-        <div class="total-num">
-          剩 <b>{{ budget?.total?.remaining ?? '-' }}</b> / {{ budget?.total?.limit ?? 0 }}
+        <div class="total-num" v-if="budget?.total?.limit">
+          剩 <b>{{ budget.total.remaining }}</b> / {{ budget.total.limit }}
+        </div>
+        <div class="total-num" v-else>
+          未设预算 <span style="font-size: 13px; color: var(--el-text-color-secondary)">本月已花 ¥{{ budget?.total?.spent ?? 0 }}</span>
         </div>
         <el-progress :percentage="percentUsed" :color="totalColor" :stroke-width="12" style="margin-top: 6px" />
         <div class="income-line">

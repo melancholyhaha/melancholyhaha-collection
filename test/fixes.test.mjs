@@ -492,3 +492,24 @@ test('G3: 空状态提供内置操作按钮（不再指向"右上角"）', async
     assert.ok(m[0].includes(label), `${file} 空状态按钮文案应为 ${label}`)
   }
 })
+test('G4: 未设预算时余额不为负数（显示未设预算）', async () => {
+  await put('/api/finance/budgets', { 吃饭: 0, 交通: 0, 日用: 0, 社交: 0, 学习: 0, 游戏: 0 })
+  const e = await j(await post('/api/finance/expenses', { amount: 42.5, category: '吃饭', note: 'G4测试', date: '2026-12-15' }))
+  assert.ok(e.id, '支出应创建成功')
+  try {
+    const b = await j(await fetch(`${base}/api/finance/budgets?now=2026-12-15T12:00:00`))
+    assert.equal(b.total.limit, 0, '未设预算 limit 应为 0')
+    assert.equal(b.total.remaining, 0, '未设预算时剩余不应为负')
+    assert.equal(b.total.level, 'none')
+    assert.ok(b.total.spent >= 42.5, '已花金额应正常统计')
+    const d = await j(await fetch(`${base}/api/dashboard?now=2026-12-15T12:00:00`))
+    assert.equal(d.wallet.limit, 0)
+    assert.equal(d.wallet.remaining, 0, '首页钱包未设预算时不应为负')
+    assert.ok(d.wallet.spent >= 42.5)
+    const fs = await import('node:fs')
+    assert.ok(fs.readFileSync('web/src/views/HomePage.vue', 'utf8').includes('未设预算'), '首页应展示未设预算')
+    assert.ok(fs.readFileSync('web/src/views/FinancePage.vue', 'utf8').includes('未设预算'), '财务页应展示未设预算')
+  } finally {
+    await del(`/api/finance/expenses/${e.id}`)
+  }
+})

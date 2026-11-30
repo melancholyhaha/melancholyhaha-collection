@@ -49,7 +49,7 @@ router.get('/', (req, res) => {
   const expenses = db.prepare('SELECT * FROM expense_records').all().filter(r => r.date.startsWith(month))
   const totalLimit = budgets.reduce((sum, b) => sum + b.monthly_limit, 0)
   const totalSpent = Math.round(expenses.reduce((sum, e) => sum + e.amount, 0) * 100) / 100
-  const wallet = { limit: totalLimit, spent: totalSpent, remaining: Math.round((totalLimit - totalSpent) * 100) / 100, level: budgetLevel(totalSpent, totalLimit) }
+  const wallet = { limit: totalLimit, spent: totalSpent, remaining: totalLimit > 0 ? Math.round((totalLimit - totalSpent) * 100) / 100 : 0, level: budgetLevel(totalSpent, totalLimit) }
 
   // 训练
   const planPart = db.prepare('SELECT part FROM workout_plan WHERE weekday = ?').get(weekday)?.part || 'rest'

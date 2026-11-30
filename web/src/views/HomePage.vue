@@ -46,7 +46,12 @@
       <el-col :span="8">
         <el-card shadow="never" class="h-card" :class="d.wallet?.level" @click="go('/finance')">
           <template #header><b>💰 生活费</b></template>
-          <div class="wallet-num">剩 <b :class="{ red: d.wallet?.level === 'red' }">¥{{ d.wallet?.remaining ?? '-' }}</b> / {{ d.wallet?.limit ?? 0 }}</div>
+          <div class="wallet-num" v-if="d.wallet?.limit">
+            剩 <b :class="{ red: d.wallet?.level === 'red' }">¥{{ d.wallet.remaining }}</b> / {{ d.wallet.limit }}
+          </div>
+          <div class="wallet-num" v-else>
+            未设预算 <span class="sub-line">本月已花 ¥{{ d.wallet?.spent ?? 0 }}</span>
+          </div>
           <el-progress :percentage="walletPct" :color="levelColor(d.wallet?.level)" :stroke-width="12" />
           <div class="sub-line" v-if="d.walletTopCategories?.length">大头：{{ d.walletTopCategories.map(c => `${c.category} ¥${c.amount}`).join(' · ') }}</div>
           <el-tag v-if="d.wallet?.level === 'red'" type="danger" size="small">⚠ 快花超了！</el-tag>
