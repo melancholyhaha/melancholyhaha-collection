@@ -450,3 +450,26 @@ test('G1: 健身页加载中空值保护（不访问 today.exercises 报错）',
   assert.ok(/import \{[^}]*\bwatch\b[^}]*\} from 'vue'/.test(src), '应引入 watch')
   assert.ok(/watch\(tab,[\s\S]*?renderChart\(\)/.test(src), '切到身体数据 tab 应重新渲染图表')
 })
+test('G2: 首页今日课程展开多节次（不漏课）', async () => {
+  const c = await j(await post('/api/timetable/courses', {
+    name: 'G2多节次课', color: '#409EFF',
+    sections: [
+      { weekday: 2, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20 },
+      { weekday: 2, startTime: '10:00', endTime: '11:40', weekType: 'all', weekStart: 1, weekEnd: 20 }
+    ]
+  }))
+  assert.ok(c.id, '课程应创建成功')
+  try {
+    const d = await j(await fetch(`${base}/api/dashboard?now=2026-12-01T09:30:00`))
+    const rows = d.courses.list.filter(x => x.name === 'G2多节次课')
+    assert.equal(rows.length, 2, '同一门课的两个节次都应出现在今日课程中')
+    assert.equal(new Set(rows.map(x => x._key)).size, 2, '每节次应有唯一渲染 key')
+    assert.equal(d.courses.next?.name, 'G2多节次课', '下一节应能命中该课程')
+    assert.ok(d.courses.remainingToday >= 2, '剩余节数应按节次统计')
+    const fs = await import('node:fs')
+    const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
+    assert.ok(/c\._key \|\| c\.id/.test(src), '首页课程行应使用唯一 key')
+  } finally {
+    await del(`/api/timetable/courses/${c.id}`)
+  }
+})
