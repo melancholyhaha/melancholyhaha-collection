@@ -52,7 +52,7 @@ router.get('/budgets', (req, res) => {
       limit: totalLimit,
       spent: Math.round(totalSpent * 100) / 100,
       level: budgetLevel(totalSpent, totalLimit),
-      remaining: totalLimit > 0 ? Math.round((totalLimit - totalSpent) * 100) / 100 : 0,
+      remaining: Math.round((totalLimit - totalSpent) * 100) / 100,
       totalIncome,
       balance: Math.round((totalIncome - totalSpent) * 100) / 100
     }
