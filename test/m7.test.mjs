@@ -34,12 +34,15 @@ test('游玩时长累计 + 手动补录', async () => {
   const g = (await j(await fetch(`${base}/api/entertainment/games`)))[0]
   const bad = await post('/api/entertainment/sessions', { game_id: g.id, minutes: 0 })
   assert.equal(bad.status, 400)
-  await post('/api/entertainment/sessions', { game_id: g.id, minutes: 60, date: '2026-12-01' })
-  await post('/api/entertainment/sessions', { game_id: g.id, minutes: 70, date: '2026-12-01' })
+  const d = new Date(); d.setDate(d.getDate() - 1)
+  const p = n => String(n).padStart(2, '0')
+  const yesterday = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  await post('/api/entertainment/sessions', { game_id: g.id, minutes: 60, date: yesterday })
+  await post('/api/entertainment/sessions', { game_id: g.id, minutes: 70, date: yesterday })
   const list = await j(await fetch(`${base}/api/entertainment/games`))
   const row = list.find(x => x.id === g.id)
   assert.equal(row.total_minutes, 130)
-  assert.equal(row.today_minutes, 0)   // today 是真实今天，不是 12-01
+  assert.equal(row.today_minutes, 0)   // today 是真实今天，记录在昨天
 })
 
 test('A13 核心: 每日预算状态（累计满上限 → over）', async () => {
