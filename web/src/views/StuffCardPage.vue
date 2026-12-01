@@ -23,7 +23,9 @@
         </template>
       </el-table-column>
     </el-table>
-    <el-empty v-if="!cardRows.length" description="还没有流水，点击右上角记一笔" />
+    <el-empty v-if="!cardRows.length" description="还没有流水">
+      <el-button type="primary" @click="cardOpen = true">记一笔</el-button>
+    </el-empty>
 
     <el-dialog v-model="cardOpen" title="校园卡记一笔" width="420px">
       <el-form label-width="90px">

@@ -473,3 +473,22 @@ test('G2: 首页今日课程展开多节次（不漏课）', async () => {
     await del(`/api/timetable/courses/${c.id}`)
   }
 })
+test('G3: 空状态提供内置操作按钮（不再指向"右上角"）', async () => {
+  const fs = await import('node:fs')
+  const cases = [
+    ['web/src/views/FinancePage.vue', 'addOpen', '记一笔'],
+    ['web/src/views/FinanceIncomePage.vue', 'incOpen', '记一笔收入'],
+    ['web/src/views/FinanceSubPage.vue', 'subOpen', '添加订阅'],
+    ['web/src/views/StuffCardPage.vue', 'cardOpen', '记一笔'],
+    ['web/src/views/StuffDocsPage.vue', 'docOpen', '添加证件'],
+    ['web/src/views/StuffItemsPage.vue', 'itemOpen', '添加物品']
+  ]
+  for (const [file, openVar, label] of cases) {
+    const src = fs.readFileSync(file, 'utf8')
+    assert.ok(!src.includes('点击右上角'), `${file} 不应再提示点击右上角`)
+    const m = src.match(/<el-empty[\s\S]*?<\/el-empty>/)
+    assert.ok(m, `${file} 空状态应含内置操作区`)
+    assert.ok(m[0].includes(`@click="${openVar} = true"`), `${file} 空状态按钮应打开 ${openVar}`)
+    assert.ok(m[0].includes(label), `${file} 空状态按钮文案应为 ${label}`)
+  }
+})
