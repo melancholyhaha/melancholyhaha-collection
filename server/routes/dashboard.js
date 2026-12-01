@@ -107,7 +107,7 @@ router.get('/', (req, res) => {
   const diary = db.prepare('SELECT * FROM diaries WHERE date = ?').get(today)
 
   // 本月分类（钱包卡悬浮提示用）
-  const cats = byCategory(expenses).slice(0, 3)
+  const cats = byCategory(expenses).map(c => ({ ...c, category: c.category || '未分类' })).slice(0, 3)
 
   res.json({
     date: `${today} 星期${'日一二三四五六'[now.getDay()]}`,

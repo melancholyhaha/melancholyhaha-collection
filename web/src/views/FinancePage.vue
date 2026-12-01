@@ -34,7 +34,9 @@
     <div class="list-head">收支流水（{{ month }}）</div>
     <el-table :data="expenses" size="small" max-height="460">
       <el-table-column prop="date" label="日期" width="110" />
-      <el-table-column prop="category" label="分类" width="90" />
+      <el-table-column prop="category" label="分类" width="90">
+        <template #default="{ row }">{{ row.category || '未分类' }}</template>
+      </el-table-column>
       <el-table-column prop="amount" label="金额" width="110">
         <template #default="{ row }">¥{{ row.amount }}</template>
       </el-table-column>
@@ -56,6 +58,7 @@
         <el-input-number v-model="newExp.amount" :min="0.01" :precision="2" size="large" style="width: 200px" />
       </div>
       <div class="cat-picker">
+        <el-button :type="!newExp.category ? 'primary' : 'default'" round @click="newExp.category = ''">不分类</el-button>
         <el-button v-for="c in categories" :key="c" :type="newExp.category === c ? 'primary' : 'default'" round @click="newExp.category = c">{{ c }}</el-button>
       </div>
       <el-input v-model="newExp.note" placeholder="备注（可选）" style="margin-top: 12px" />
@@ -99,16 +102,16 @@ async function loadAll() {
 }
 
 async function saveExpense() {
-  if (!newExp.amount || !newExp.category) return ElMessage.warning('请填写金额并点选分类')
+  if (!newExp.amount) return ElMessage.warning('请填写金额')
   await post('/api/finance/expenses', { ...newExp })
   ElMessage.success('已记入')
   addOpen.value = false
-  newExp.amount = null; newExp.note = ''
+  newExp.amount = null; newExp.note = ''; newExp.category = ''
   loadAll()
 }
 
 async function delExpense(r) {
-  await ElMessageBox.confirm(`删除这笔 ¥${r.amount}（${r.category}）？`, '确认', { type: 'warning' })
+  await ElMessageBox.confirm(`删除这笔 ¥${r.amount}（${r.category || '未分类'}）？`, '确认', { type: 'warning' })
   await del(`/api/finance/expenses/${r.id}`)
   loadAll()
 }

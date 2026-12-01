@@ -18,9 +18,10 @@ router.get('/expenses', (req, res) => {
 router.post('/expenses', (req, res) => {
   const db = getDb()
   const { amount, category, note = '', date } = req.body || {}
-  if (!(amount > 0) || !CATEGORIES.includes(category)) return res.status(400).json({ error: '金额需大于0，分类必须有效' })
+  const cat = category || ''
+  if (!(amount > 0) || (cat && !CATEGORIES.includes(cat))) return res.status(400).json({ error: '金额需大于0，分类必须有效' })
   const info = db.prepare('INSERT INTO expense_records(amount, category, note, date, created_at) VALUES(?,?,?,?,?)')
-    .run(amount, category, note, date || todayStr(), new Date().toISOString())
+    .run(amount, cat, note, date || todayStr(), new Date().toISOString())
   res.json({ ok: true, id: info.lastInsertRowid })
 })
 

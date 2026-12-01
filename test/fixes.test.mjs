@@ -513,3 +513,30 @@ test('G4: 未设预算时余额不为负数（显示未设预算）', async () =
     await del(`/api/finance/expenses/${e.id}`)
   }
 })
+test('G5: 记一笔不选分类也能保存（未分类）', async () => {
+  const e1 = await j(await post('/api/finance/expenses', { amount: 12.3, note: 'G5无分类' }))
+  assert.ok(e1.id, '不选分类应能保存')
+  const e2 = await j(await post('/api/finance/expenses', { amount: 3.5, category: '', note: 'G5空分类' }))
+  assert.ok(e2.id, '空分类应能保存')
+  const bad = await post('/api/finance/expenses', { amount: 5, category: '乱填' })
+  assert.equal(bad.status, 400, '非法分类仍应 400')
+  try {
+    const list = await j(await fetch(`${base}/api/finance/expenses`))
+    const rows = list.filter(x => x.note === 'G5无分类' || x.note === 'G5空分类')
+    assert.equal(rows.length, 2)
+    assert.ok(rows.every(x => !x.category), '两条均应为未分类')
+    const b = await j(await fetch(`${base}/api/finance/budgets`))
+    assert.ok(b.total.spent >= 15.8, '已花应包含未分类支出')
+    const fs = await import('node:fs')
+    assert.ok(fs.readFileSync('web/src/views/FinancePage.vue', 'utf8').includes('未分类'), '流水分类列应有未分类兜底')
+    assert.ok(fs.readFileSync('server/routes/dashboard.js', 'utf8').includes("'未分类'"), '首页大头应对未分类兜底')
+  } finally {
+    await del(`/api/finance/expenses/${e1.id}`)
+    await del(`/api/finance/expenses/${e2.id}`)
+  }
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/FinancePage.vue', 'utf8')
+  assert.ok(/>不分类<\/el-button>/.test(src), '分类区应提供不分类按钮')
+  assert.ok(/if \(!newExp\.amount\) return ElMessage\.warning\('请填写金额'\)/.test(src), '保存只应强制金额')
+  assert.ok(!/!newExp\.amount \|\| !newExp\.category/.test(src), '不应再强制点选分类')
+})
