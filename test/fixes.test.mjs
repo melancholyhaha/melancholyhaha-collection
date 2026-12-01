@@ -540,3 +540,23 @@ test('G5: 记一笔不选分类也能保存（未分类）', async () => {
   assert.ok(/if \(!newExp\.amount\) return ElMessage\.warning\('请填写金额'\)/.test(src), '保存只应强制金额')
   assert.ok(!/!newExp\.amount \|\| !newExp\.category/.test(src), '不应再强制点选分类')
 })
+test('H1: 设置预算入口与已用/剩余百分比展示', async () => {
+  await put('/api/finance/budgets', { 吃饭: 500, 交通: 0, 日用: 0, 社交: 0, 学习: 0, 游戏: 0 })
+  const e = await j(await post('/api/finance/expenses', { amount: 387, category: '吃饭', note: 'H1测试' }))
+  assert.ok(e.id, '支出应创建成功')
+  try {
+    const b = await j(await fetch(`${base}/api/finance/budgets`))
+    assert.equal(b.total.limit, 500, '预算应保存成功')
+    assert.ok(b.total.spent >= 387, '已花应包含 H1 支出')
+    assert.equal(b.total.remaining, Math.round((500 - b.total.spent) * 100) / 100, '剩余 = 预算 - 已花')
+  } finally {
+    await del(`/api/finance/expenses/${e.id}`)
+  }
+  await put('/api/finance/budgets', { 吃饭: 0 })
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/FinancePage.vue', 'utf8')
+  assert.ok(/@click="openBudget">设置预算</.test(src), '应有设置预算按钮入口')
+  assert.ok(/v-model="budgetOpen"[\s\S]*?title="设置本月预算"/.test(src), '应有设置预算弹窗')
+  assert.ok(/await put\('\/api\/finance\/budgets', body\)/.test(src), '保存应调用预算接口')
+  assert.ok(/已用 \{\{ percentUsed \}\}%/.test(src), '总预算卡应显示已用百分比')
+})

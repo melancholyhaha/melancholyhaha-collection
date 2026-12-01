@@ -8,7 +8,7 @@
       <div class="total-box" :class="budget?.total?.level">
         <div class="total-label">{{ month }} 总预算</div>
         <div class="total-num" v-if="budget?.total?.limit">
-          剩 <b>{{ budget.total.remaining }}</b> / {{ budget.total.limit }}
+          剩 <b>{{ budget.total.remaining }}</b> / {{ budget.total.limit }} · 已用 {{ percentUsed }}%
         </div>
         <div class="total-num" v-else>
           未设预算 <span style="font-size: 13px; color: var(--el-text-color-secondary)">本月已花 ¥{{ budget?.total?.spent ?? 0 }}</span>
@@ -28,6 +28,7 @@
         <el-progress :percentage="c.limit ? Math.min(100, Math.round(c.spent / c.limit * 100)) : 0" :color="levelColor(c.level)" :stroke-width="6" :show-text="false" />
       </div>
       <el-button type="primary" size="large" class="add-btn" :icon="Plus" @click="addOpen = true">记一笔</el-button>
+      <el-button size="large" class="add-btn" :icon="Setting" @click="openBudget">设置预算</el-button>
     </div>
 
     <!-- 收支流水 -->
@@ -68,14 +69,29 @@
         <el-button type="primary" @click="saveExpense">保存</el-button>
       </template>
     </el-dialog>
+
+    <!-- 设置预算 -->
+    <el-dialog v-model="budgetOpen" title="设置本月预算" width="420px">
+      <div class="budget-rows">
+        <div v-for="c in categories" :key="c" class="budget-row">
+          <span class="budget-cat">{{ c }}</span>
+          <el-input-number v-model="budgetForm[c]" :min="0" :max="100000" :step="50" style="width: 160px" />
+          <span class="budget-unit">元/月</span>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="budgetOpen = false">取消</el-button>
+        <el-button type="primary" @click="saveBudget">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
-import { get, post, del } from '../api'
+import { Plus, Setting } from '@element-plus/icons-vue'
+import { get, post, put, del } from '../api'
 
 const categories = ['吃饭', '交通', '日用', '社交', '学习', '游戏']
 
@@ -85,6 +101,22 @@ const expenses = ref([])
 
 const addOpen = ref(false)
 const newExp = reactive({ amount: null, category: '', note: '', date: new Date().toISOString().slice(0, 10) })
+const budgetOpen = ref(false)
+const budgetForm = reactive({})
+
+function openBudget() {
+  for (const c of categories) budgetForm[c] = budget.value?.categories?.find(x => x.category === c)?.limit || 0
+  budgetOpen.value = true
+}
+
+async function saveBudget() {
+  const body = {}
+  for (const c of categories) body[c] = budgetForm[c] || 0
+  await put('/api/finance/budgets', body)
+  ElMessage.success('预算已保存')
+  budgetOpen.value = false
+  loadAll()
+}
 
 const percentUsed = computed(() => {
   const t = budget.value?.total
@@ -143,4 +175,8 @@ onMounted(loadAll)
 .list-head { font-weight: 600; margin: 14px 0 10px; }
 .amount-input { display: flex; align-items: center; gap: 8px; font-size: 24px; margin-bottom: 14px; }
 .cat-picker { display: flex; gap: 8px; flex-wrap: wrap; }
+.budget-rows { display: flex; flex-direction: column; gap: 10px; }
+.budget-row { display: flex; align-items: center; gap: 10px; }
+.budget-cat { width: 60px; font-weight: 600; }
+.budget-unit { color: var(--el-text-color-secondary); font-size: 12px; }
 </style>
