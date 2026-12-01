@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { getDb, todayStr } from '../db/index.js'
-import { computeWeekNumber, filterWeekCourses } from '../services/timetable.js'
+import { computeWeekNumber, filterWeekCourses, expandCourse } from '../services/timetable.js'
 import { dueInfo } from '../services/todo.js'
 import { budgetLevel, byCategory } from '../services/finance.js'
 import { calcGoals } from '../services/diet.js'
@@ -30,6 +30,8 @@ router.get('/', (req, res) => {
   // 课程
   const week = computeWeekNumber(s.semesterStart, now)
   const allCourses = db.prepare('SELECT * FROM courses ORDER BY weekday, start_time').all()
+    .flatMap(expandCourse)
+    .map(c => ({ ...c, _key: `${c.id}-${c.sectionIndex}` }))
   const todayCourses = filterWeekCourses(allCourses, week).filter(c => Number(c.weekday) === weekday)
     .sort((a, b) => toMin(a.start_time) - toMin(b.start_time))
   const nextCourse = todayCourses.find(c => toMin(c.end_time) > nowMinutes)
