@@ -577,3 +577,21 @@ test('I2: 选节次按作息表自动两节连排', async () => {
   assert.ok(/function newSection\([\s\S]*?p0\?\.start \|\| '08:00'/.test(src), '新节次默认开始应取自作息表')
   assert.ok(/\(p1 \|\| p0\)\?\.end \|\| '09:40'/.test(src), '新节次默认结束应为两节连排')
 })
+test('I3: 同一时间加课返回 409 冲突（前端提示失败、不可强制保存）', async () => {
+  const a = await j(await post('/api/timetable/courses', { name: 'I3课程A', sections: [{ weekday: 2, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20 }] }))
+  assert.ok(a.id, '课程A应创建成功')
+  try {
+    const r = await post('/api/timetable/courses', { name: 'I3课程B', sections: [{ weekday: 2, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20 }] })
+    assert.equal(r.status, 409, '同一时间加课应返回 409')
+    const body = await r.json()
+    assert.ok(body.conflicts?.length, '应返回冲突详情')
+    const same = await put(`/api/timetable/courses/${a.id}`, { name: 'I3课程A改名' })
+    assert.equal(same.status, 200, '编辑自身不应误判冲突')
+  } finally {
+    await del(`/api/timetable/courses/${a.id}`)
+  }
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/TimetablePage.vue', 'utf8')
+  assert.ok(!src.includes('仍要保存'), '不应再提供强制保存选项')
+  assert.ok(/保存失败：该时间段已有课程/.test(src), '409 应提示保存失败')
+})

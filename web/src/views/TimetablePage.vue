@@ -326,22 +326,18 @@ function openEdit(c) {
   editOpen.value = true
 }
 
-async function saveCourse(force = false) {
+async function saveCourse() {
   if (!form.name) return ElMessage.warning('请填写课程名')
-  const payload = { ...form, force }
   try {
-    if (form.id) await put(`/api/timetable/courses/${form.id}`, payload)
-    else await post('/api/timetable/courses', payload)
+    if (form.id) await put(`/api/timetable/courses/${form.id}`, { ...form })
+    else await post('/api/timetable/courses', { ...form })
     editOpen.value = false
     ElMessage.success('已保存')
     loadWeek()
     loadCoursesRaw()
   } catch (e) {
     if (String(e.message).startsWith('409')) {
-      try {
-        await ElMessageBox.confirm('该时间段已有课程，与现有课表撞节，仍要保存吗？', '冲突提醒', { type: 'warning', confirmButtonText: '仍要保存', cancelButtonText: '取消' })
-        await saveCourse(true)
-      } catch { /* 用户取消 */ }
+      ElMessage.error('保存失败：该时间段已有课程（时间撞节），请调整星期或节次时间')
     } else {
       ElMessage.error(String(e.message))
     }
