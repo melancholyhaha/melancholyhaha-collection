@@ -41,7 +41,7 @@
         <div class="tt-cols" :style="{ height: periodsList.length * rowH + 'px' }">
           <div v-for="d in 7" :key="d" class="tt-col" :class="{ today: d === view.weekday && isCurrentWeek, 'drop-ok': dropWeekday === d }"
             @dragover.prevent="onDragOverCol(d, $event)" @dragleave="dropWeekday === d && (dropWeekday = null)" @drop.prevent="onDropCol(d, $event)">
-            <div v-if="dropCell.weekday === d" class="drop-hint" :style="{ top: dropCell.idx * rowH + 'px', height: rowH + 'px' }"></div>
+            <div v-if="dropCell.weekday === d" class="drop-hint" :style="{ top: dropCell.idx * rowH + 'px', height: (dragging.span || 1) * rowH + 'px' }"></div>
             <div
               v-for="c in positionedByDay(d)"
               :key="c.id + '-' + c.sectionIndex"
@@ -198,7 +198,7 @@ async function loadCoursesRaw() {
   coursesRaw.value = await get('/api/timetable/courses')
 }
 
-const dragging = reactive({ courseId: null, sectionIndex: -1 })
+const dragging = reactive({ courseId: null, sectionIndex: -1, span: 1 })
 const dropWeekday = ref(null)
 const dropCell = reactive({ weekday: null, idx: 0 })
 
@@ -241,6 +241,7 @@ async function ctxDelete() {
 function onDragStart(c, e) {
   dragging.courseId = c.id
   dragging.sectionIndex = c.sectionIndex
+  dragging.span = Math.max(1, Math.round(gridLayout([c], periodsRows.value, rowH)[0]?.height / rowH))
   e.dataTransfer.effectAllowed = 'move'
   try { e.dataTransfer.setData('text/plain', String(c.id)) } catch { /* ignore */ }
 }
@@ -248,6 +249,7 @@ function onDragStart(c, e) {
 function onDragEnd() {
   dragging.courseId = null
   dragging.sectionIndex = -1
+  dragging.span = 1
   dropWeekday.value = null
 }
 

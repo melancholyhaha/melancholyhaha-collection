@@ -4,29 +4,38 @@ function toMinutes(t) {
   return (H || 0) * 60 + (M || 0)
 }
 
+// 节次边界定位（gridLayout 与拖拽吸附共用）：
+// startIdxOf：开始时间落在哪个节次（早于第一节则按第 1 节）
+function startIdxOf(t, per) {
+  const m = toMinutes(t)
+  let best = 0
+  for (let i = 0; i < per.length; i++) {
+    if (m >= toMinutes(per[i][0])) best = i
+  }
+  return best
+}
+// endIdxOf：结束时间覆盖到哪一节（落在节次间隙按上一节结束归整）
+function endIdxOf(t, minA, per) {
+  const m = toMinutes(t)
+  for (let i = 0; i < per.length; i++) {
+    if (m <= toMinutes(per[i][1])) return Math.max(i + 1, minA + 1)
+    if (i + 1 < per.length && m < toMinutes(per[i + 1][0])) return Math.max(i + 1, minA + 1)
+  }
+  return per.length
+}
+// 课程占用的节数（按节次边界归整，与网格显示一致）
+export function periodSpan(start, end, per) {
+  const a = startIdxOf(start, per)
+  return Math.max(1, endIdxOf(end, a, per) - a)
+}
+
 // rows: 展开节次行（weekday/start_time/end_time）；periods: [[start,end],...]（来自作息表）
 // 重叠的课程水平并排（区间图着色），返回 top/height/leftPct/widthPct
 export function gridLayout(rows, periods, rowH = 64) {
   const per = Array.isArray(periods) && periods.length ? periods : [['08:00', '08:45']]
-  const startIdx = (t) => {
-    const m = toMinutes(t)
-    let best = 0
-    for (let i = 0; i < per.length; i++) {
-      if (m >= toMinutes(per[i][0])) best = i
-    }
-    return best
-  }
-  const endIdx = (t, minA) => {
-    const m = toMinutes(t)
-    for (let i = 0; i < per.length; i++) {
-      if (m <= toMinutes(per[i][1])) return Math.max(i + 1, minA + 1)
-      if (i + 1 < per.length && m < toMinutes(per[i + 1][0])) return Math.max(i + 1, minA + 1)
-    }
-    return per.length
-  }
   const items = rows.map(r => {
-    const a = startIdx(r.start_time)
-    const b = endIdx(r.end_time, a)
+    const a = startIdxOf(r.start_time, per)
+    const b = endIdxOf(r.end_time, a, per)
     return { ...r, _a: a, _b: b, _col: -1, _cols: 1 }
   })
   // 按开始时间排序后贪心分配列（只考虑已分配的卡片），回溯扩同重叠组的列数
@@ -49,17 +58,16 @@ export function gridLayout(rows, periods, rowH = 64) {
     widthPct: 100 / it._cols
   }))
 }
-// 拖拽移动节次：时长保持，起始时间对齐目标节次的开始
+// 拖拽移动节次：占节数保持，起止时间贴齐目标节次的作息表边界（对齐左侧栏）
 export function moveSection(sections, sectionIndex, targetWeekday, targetPeriodIdx, periods) {
   const per = Array.isArray(periods) && periods.length ? periods : [['08:00', '08:45']]
   const sec = sections[sectionIndex]
   if (!sec) return sections
-  const durationMin = toMinutes(sec.end_time) - toMinutes(sec.start_time)
-  const newStart = toMinutes(per[targetPeriodIdx]?.[0] || per[0][0])
-  const newEnd = newStart + Math.max(5, durationMin)
-  const fmt = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+  const span = periodSpan(sec.start_time, sec.end_time, per)
+  const a = Math.max(0, Math.min(per.length - 1, targetPeriodIdx))
+  const b = Math.min(per.length - 1, a + span - 1)
   return sections.map((s, i) => i === sectionIndex
-    ? { ...s, weekday: targetWeekday, start_time: fmt(newStart), end_time: fmt(newEnd) }
+    ? { ...s, weekday: targetWeekday, start_time: per[a][0], end_time: per[b][1] }
     : s)
 }
 // hex 颜色 → rgba（课表卡片淡色底用）
