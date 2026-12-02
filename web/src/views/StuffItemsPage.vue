@@ -3,7 +3,7 @@
     <div class="page-title">物品清单</div>
     <div class="list-head">
       <span>共 {{ items.length }} 件</span>
-      <el-button type="primary" size="small" @click="itemOpen = true">添加物品</el-button>
+      <el-button v-if="items.length" type="primary" size="small" @click="itemOpen = true">添加物品</el-button>
     </div>
     <el-table :data="items" size="small">
       <el-table-column prop="name" label="物品" width="140" />

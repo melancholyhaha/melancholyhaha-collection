@@ -3,7 +3,7 @@
     <div class="page-title">校园卡</div>
     <div class="list-head">
       <span>收支流水</span>
-      <el-button type="primary" size="small" @click="cardOpen = true">记一笔</el-button>
+      <el-button v-if="cardRows.length" type="primary" size="small" @click="cardOpen = true">记一笔</el-button>
     </div>
     <el-table :data="cardRows" size="small">
       <el-table-column prop="date" label="日期" width="110" />

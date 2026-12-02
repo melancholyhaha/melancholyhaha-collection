@@ -718,3 +718,14 @@ test('L3: 设置页每个 tab 保存键只保存本页字段', async () => {
     assert.ok(src.includes(`saveTab('${t}')`), `tab ${t} 应挂独立保存`)
   }
 })
+test('L4: 校园卡/物品清单空状态隐藏头部添加按钮', async () => {
+  const fs = await import('node:fs')
+  const card = fs.readFileSync('web/src/views/StuffCardPage.vue', 'utf8')
+  assert.ok(/v-if="cardRows\.length" type="primary" size="small" @click="cardOpen = true">记一笔/.test(card), '校园卡头部按钮应随列表为空而隐藏')
+  const cardEmpty = card.match(/<el-empty[\s\S]*?<\/el-empty>/)
+  assert.ok(cardEmpty && cardEmpty[0].includes('记一笔'), '校园卡空状态内置按钮保留')
+  const items = fs.readFileSync('web/src/views/StuffItemsPage.vue', 'utf8')
+  assert.ok(/v-if="items\.length" type="primary" size="small" @click="itemOpen = true">添加物品/.test(items), '物品清单头部按钮应随列表为空而隐藏')
+  const itemsEmpty = items.match(/<el-empty[\s\S]*?<\/el-empty>/)
+  assert.ok(itemsEmpty && itemsEmpty[0].includes('添加物品'), '物品清单空状态内置按钮保留')
+})
