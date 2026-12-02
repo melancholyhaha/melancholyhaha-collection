@@ -31,7 +31,7 @@
       </div>
       <div class="tt-days-grid">
         <div class="tt-date-row">
-          <div class="date-month">&nbsp;</div>
+
           <div v-for="(wd, di) in weekDates" :key="di" class="date-cell" :class="{ today: di + 1 === view.weekday && isCurrentWeek }">
             <div class="date-dow">{{ ['一','二','三','四','五','六','日'][di] }}</div>
             <div class="date-num">{{ wd.dateNum }}</div>
@@ -449,7 +449,7 @@ onMounted(() => {
 .axis-time { display: block; font-size: 11px; color: var(--el-text-color-secondary); }
 .tt-days-grid { flex: 1; min-width: 0; }
 .tt-date-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 4px; height: 56px; align-items: end; }
-.date-month { font-weight: 700; font-size: 13px; padding-bottom: 4px; }
+
 .date-cell { text-align: center; padding: 4px 0 6px; border-radius: 6px; }
 .date-cell.today { background: var(--el-color-primary); color: #fff; }
 .date-dow { font-size: 12px; font-weight: 600; }

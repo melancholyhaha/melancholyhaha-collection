@@ -560,3 +560,12 @@ test('H1: 设置预算入口与已用/剩余百分比展示', async () => {
   assert.ok(/await put\('\/api\/finance\/budgets', body\)/.test(src), '保存应调用预算接口')
   assert.ok(/已用 \{\{ percentUsed \}\}%/.test(src), '总预算卡应显示已用百分比')
 })
+test('I1: 课表日期行 7 列对齐（周一→周日不再错位）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/TimetablePage.vue', 'utf8')
+  assert.ok(!/<div class="date-month"/.test(src), '日期行不应有 date-month 占位（7 列 grid 塞 8 元素导致周日掉第二行）')
+  assert.ok(!/date-month">&nbsp;/.test(src), '不应残留占位符')
+  assert.ok(/v-for="\(wd, di\) in weekDates"/.test(src), '日期行渲染 7 天')
+  assert.ok(/\['一','二','三','四','五','六','日'\]\[di\]/.test(src), '日期行按周一→周日从左到右排列')
+  assert.ok(/grid-template-columns: repeat\(7, 1fr\)/.test(src), '日期行与课程列同为 7 列')
+})
