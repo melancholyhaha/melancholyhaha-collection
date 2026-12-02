@@ -668,3 +668,9 @@ test('K3: 健身快速记录数字框加标签（组/次/kg）', async () => {
   assert.ok(!m[0].includes('placeholder="组"'), '不应再依赖占位符提示')
   assert.ok(/\.q-label \{/.test(src), '应有标签样式')
 })
+test('K4: 游戏页 0 对比显示「今天还没记录」（不再误判学习占上风）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/GamePage.vue', 'utf8')
+  assert.ok(/v-if="!weekCompare\.playMinutes && !weekCompare\.studyMinutes"[^>]*>今天还没记录/.test(src), '0 vs 0 应显示今天还没记录')
+  assert.ok(/v-else :type="weekCompare\.studyMinutes >= weekCompare\.playMinutes[\s\S]*?学习占上风，稳/.test(src), '有记录时才显示对比结论')
+})

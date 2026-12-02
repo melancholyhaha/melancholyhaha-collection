@@ -13,7 +13,8 @@
       <span>本周对比</span>
       <span class="play">🎮 娱乐 {{ weekCompare.playMinutes }} 分钟</span>
       <span class="study">📚 学习 {{ weekCompare.studyMinutes }} 分钟</span>
-      <el-tag :type="weekCompare.studyMinutes >= weekCompare.playMinutes ? 'success' : 'danger'" size="small">
+      <el-tag v-if="!weekCompare.playMinutes && !weekCompare.studyMinutes" type="info" size="small">今天还没记录</el-tag>
+      <el-tag v-else :type="weekCompare.studyMinutes >= weekCompare.playMinutes ? 'success' : 'danger'" size="small">
         {{ weekCompare.studyMinutes >= weekCompare.playMinutes ? '学习占上风，稳' : '娱乐超标了，注意！' }}
       </el-tag>
     </div>
