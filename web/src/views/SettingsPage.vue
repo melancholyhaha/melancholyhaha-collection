@@ -49,7 +49,8 @@
             <el-input-number v-model="f.gameBudgetMinutes" :min="0" :max="600" />
           </el-form-item>
           <el-form-item label="吃药提醒开关">
-            <el-switch v-model="f.medReminderOn" />
+            <el-switch v-model="f.medReminderOn" @change="saveSwitch('medReminderOn')" />
+            <span class="tip">（按下即保存）</span>
           </el-form-item>
           <el-form-item><el-button type="success" @click="save">保存</el-button></el-form-item>
         </el-form>
@@ -86,8 +87,8 @@
             <el-input v-model="f.momMeds" type="textarea" :rows="3" placeholder="每行一个：药名 用法" />
           </el-form-item>
           <el-form-item label="大字模式">
-            <el-switch v-model="f.bigFont" />
-            <span class="tip">（字号 ×1.5、按钮加大）</span>
+            <el-switch v-model="f.bigFont" @change="saveSwitch('bigFont')" />
+            <span class="tip">（字号 ×1.5、按钮加大，按下即保存）</span>
           </el-form-item>
           <el-form-item><el-button type="success" @click="save">保存</el-button></el-form-item>
         </el-form>
@@ -224,6 +225,11 @@ async function save() {
 
 function onTheme(v) {
   store.save({ theme: v })
+}
+
+async function saveSwitch(key) {
+  await store.save({ [key]: f[key] })
+  ElMessage.success('已保存')
 }
 
 async function onTest() {

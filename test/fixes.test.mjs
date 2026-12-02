@@ -698,3 +698,11 @@ test('L1: 首页板块开关集中到首页（弹窗+自动保存+立即生效�
   const set = fs.readFileSync('web/src/views/SettingsPage.vue', 'utf8')
   assert.ok(!set.includes('首页健身卡'), '设置页外观不应再有健身卡开关（已集中到首页）')
 })
+test('L2: 设置页开关按下自动保存（用药提醒/大字模式）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/SettingsPage.vue', 'utf8')
+  assert.ok(/v-model="f\.medReminderOn" @change="saveSwitch\('medReminderOn'\)"/.test(src), '用药提醒开关应按下自动保存')
+  assert.ok(/v-model="f\.bigFont" @change="saveSwitch\('bigFont'\)"/.test(src), '大字模式开关应按下自动保存')
+  assert.ok(/async function saveSwitch\(key\) \{[\s\S]*?store\.save\(\{ \[key\]: f\[key\] \}\)/.test(src), '开关只保存自身字段')
+  assert.ok(/function onTheme\(v\) \{[\s\S]*?store\.save\(\{ theme: v \}\)/.test(src), '主题切换保持自动保存')
+})
