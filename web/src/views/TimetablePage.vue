@@ -444,7 +444,7 @@ onMounted(() => {
 .tt-stats { margin-bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
 .tt-grid-wrap { display: flex; gap: 8px; align-items: flex-start; }
 .tt-axis { width: 64px; flex-shrink: 0; }
-.axis-month { height: 56px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; font-weight: 700; font-size: 13px; padding-bottom: 6px; }
+.axis-month { height: 60px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; font-weight: 700; font-size: 13px; padding-bottom: 6px; }
 .axis-cell { height: 84px; box-sizing: border-box; border-top: 1px solid var(--el-border-color-lighter); text-align: center; padding-top: 6px; }
 .axis-num { display: block; font-weight: 600; font-size: 13px; }
 .axis-time { display: block; font-size: 11px; color: var(--el-text-color-secondary); }

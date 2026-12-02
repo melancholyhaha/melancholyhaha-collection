@@ -20,6 +20,7 @@ export function gridLayout(rows, periods, rowH = 64) {
     const m = toMinutes(t)
     for (let i = 0; i < per.length; i++) {
       if (m <= toMinutes(per[i][1])) return Math.max(i + 1, minA + 1)
+      if (i + 1 < per.length && m < toMinutes(per[i + 1][0])) return Math.max(i + 1, minA + 1)
     }
     return per.length
   }

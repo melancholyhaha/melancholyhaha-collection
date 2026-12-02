@@ -595,3 +595,18 @@ test('I3: 同一时间加课返回 409 冲突（前端提示失败、不可强�
   assert.ok(!src.includes('仍要保存'), '不应再提供强制保存选项')
   assert.ok(/保存失败：该时间段已有课程/.test(src), '409 应提示保存失败')
 })
+test('I4: 课程时间落在节次间隙按上一节结束归整（左轴/卡片对齐）', async () => {
+  const { gridLayout } = await import('../web/src/utils/grid-layout.js')
+  const periods = [['08:00', '08:45'], ['08:50', '09:35'], ['10:00', '10:45']]
+  const [c] = gridLayout([{ id: 1, weekday: 1, start_time: '08:00', end_time: '09:40' }], periods, 84)
+  assert.equal(c.top, 0)
+  assert.equal(c.height, 168, '09:40 在 09:35-10:00 间隙应按第 2 节结束（跨 2 节）')
+  const [c2] = gridLayout([{ id: 2, weekday: 1, start_time: '08:00', end_time: '09:35' }], periods, 84)
+  assert.equal(c2.height, 168, '贴节次边界的两节连排仍跨 2 节')
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/TimetablePage.vue', 'utf8')
+  assert.ok(/\.axis-month \{ height: 60px/.test(src), 'axis-month 高度 60px（对齐日期行 56+4）')
+  await put('/api/settings', { periods: [{ index: 1, start: '08:10', end: '08:55' }, { start: 'bad', end: 'x' }] })
+  const p = await j(await fetch(`${base}/api/timetable/periods`))
+  assert.deepEqual(p.periods, [{ start: '08:10', end: '08:55' }], '/periods 应过滤杂质并保留有效节次')
+})

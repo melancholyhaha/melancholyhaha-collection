@@ -109,9 +109,12 @@ router.delete('/courses/:id', (req, res) => {
 
 // 作息表（节次-时间映射）：供前端节次选择与网格轴使用
 router.get('/periods', (req, res) => {
+  const db = getDb()
   const s = loadSettings(getDb())
-  const periods = Array.isArray(s.periods) && s.periods.length ? s.periods : null
-  res.json({ periods: periods || [
+  const valid = (Array.isArray(s.periods) ? s.periods : [])
+    .map(p => ({ start: String(p?.start || '').slice(0, 5), end: String(p?.end || '').slice(0, 5) }))
+    .filter(p => /^\d{1,2}:\d{2}$/.test(p.start) && /^\d{1,2}:\d{2}$/.test(p.end))
+  res.json({ periods: valid.length ? valid : [
     { start: '08:00', end: '08:45' }, { start: '08:55', end: '09:40' }, { start: '10:00', end: '10:45' }, { start: '10:55', end: '11:40' },
     { start: '14:00', end: '14:45' }, { start: '14:55', end: '15:40' }, { start: '15:50', end: '16:35' }, { start: '16:45', end: '17:30' },
     { start: '18:00', end: '18:45' }, { start: '18:55', end: '19:40' }, { start: '19:50', end: '20:35' }
