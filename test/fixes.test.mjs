@@ -637,3 +637,10 @@ test('J2: 拖拽课程按节次边界吸附（占节数保持、预览一致）'
   assert.ok(/height: \(dragging\.span \|\| 1\) \* rowH/.test(src), '拖拽预览应按占节数显示')
   assert.ok(/dragging\.span = Math\.max\(1, Math\.round\(/.test(src), '拖起时应计算占节数')
 })
+test('K1: 证件页空状态隐藏头部添加按钮（不再同屏两个）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/StuffDocsPage.vue', 'utf8')
+  assert.ok(/v-if="docs\.length" type="primary" size="small" @click="docOpen = true">添加证件/.test(src), '头部按钮应随列表为空而隐藏')
+  const m = src.match(/<el-empty[\s\S]*?<\/el-empty>/)
+  assert.ok(m && m[0].includes('添加证件'), '空状态内置按钮应保留')
+})

@@ -3,7 +3,7 @@
     <div class="page-title">证件</div>
     <div class="list-head">
       <span>共 {{ docs.length }} 件</span>
-      <el-button type="primary" size="small" @click="docOpen = true">添加证件</el-button>
+      <el-button v-if="docs.length" type="primary" size="small" @click="docOpen = true">添加证件</el-button>
     </div>
     <el-row :gutter="12">
       <el-col v-for="d in docs" :key="d.id" :span="8" style="margin-bottom: 12px">
