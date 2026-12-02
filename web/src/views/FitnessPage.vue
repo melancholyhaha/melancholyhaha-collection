@@ -16,9 +16,12 @@
             <el-select v-model="pick" placeholder="选择动作" style="width: 200px">
               <el-option v-for="e in today?.exercises || []" :key="e.id" :label="e.name" :value="e.id" />
             </el-select>
-            <el-input-number v-model="q.sets" :min="1" :max="20" placeholder="组" style="width: 110px" />
-            <el-input-number v-model="q.reps" :min="1" :max="100" placeholder="次" style="width: 110px" />
-            <el-input-number v-model="q.weight" :min="0" :max="500" :step="2.5" placeholder="kg" style="width: 130px" />
+            <span class="q-label">组</span>
+            <el-input-number v-model="q.sets" :min="1" :max="20" style="width: 110px" />
+            <span class="q-label">次</span>
+            <el-input-number v-model="q.reps" :min="1" :max="100" style="width: 110px" />
+            <span class="q-label">kg</span>
+            <el-input-number v-model="q.weight" :min="0" :max="500" :step="2.5" style="width: 130px" />
             <el-button type="primary" @click="logSet">记录</el-button>
           </div>
           <el-table :data="todaySets" size="small" style="margin-top: 12px">
@@ -238,6 +241,7 @@ onUnmounted(() => { window.removeEventListener('resize', onResize); chart?.dispo
 .today-part.rest { color: var(--el-text-color-secondary); }
 .today-tip { color: var(--el-text-color-secondary); }
 .quick-log { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.q-label { color: var(--el-text-color-secondary); font-size: 13px; }
 .log-box { border: 1px dashed var(--el-border-color); border-radius: 10px; padding: 14px; margin-top: 18px; max-width: 520px; }
 .sim-title { font-weight: 600; margin-bottom: 10px; }
 .plan-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; max-width: 760px; }
