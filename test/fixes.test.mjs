@@ -706,3 +706,15 @@ test('L2: 设置页开关按下自动保存（用药提醒/大字模式）', asy
   assert.ok(/async function saveSwitch\(key\) \{[\s\S]*?store\.save\(\{ \[key\]: f\[key\] \}\)/.test(src), '开关只保存自身字段')
   assert.ok(/function onTheme\(v\) \{[\s\S]*?store\.save\(\{ theme: v \}\)/.test(src), '主题切换保持自动保存')
 })
+test('L3: 设置页每个 tab 保存键只保存本页字段', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/SettingsPage.vue', 'utf8')
+  assert.ok(/const TAB_FIELDS = \{/.test(src), '应有按 tab 的字段映射')
+  assert.ok(/ai: \['aiBaseUrl', 'aiKey', 'aiModel', 'asrKey'\]/.test(src), 'AI tab 字段集')
+  assert.ok(/notify: \['leadMinutes', 'ddlRedHours', 'gameBudgetMinutes', 'medReminderOn'\]/.test(src), '提醒 tab 字段集')
+  assert.ok(/async function saveTab\(name\) \{[\s\S]*?for \(const k of TAB_FIELDS\[name\] \|\| \[\]\) payload\[k\] = f\[k\]/.test(src), '保存键只收集本 tab 字段')
+  assert.ok(!/@click="save"/.test(src), '不应再有全量保存按钮')
+  for (const t of ['ai', 'term', 'notify', 'me', 'mom', 'periods']) {
+    assert.ok(src.includes(`saveTab('${t}')`), `tab ${t} 应挂独立保存`)
+  }
+})

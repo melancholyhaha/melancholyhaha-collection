@@ -23,7 +23,7 @@
             </span>
           </el-form-item>
           <el-form-item>
-            <el-button type="success" @click="save">保存</el-button>
+            <el-button type="success" @click="saveTab('ai')">保存</el-button>
           </el-form-item>
         </el-form>
       </el-tab-pane>
@@ -33,7 +33,7 @@
           <el-form-item label="学期开始日期">
             <el-date-picker v-model="f.semesterStart" type="date" value-format="YYYY-MM-DD" placeholder="第 1 周周一的日期" />
           </el-form-item>
-          <el-form-item><el-button type="success" @click="save">保存</el-button></el-form-item>
+          <el-form-item><el-button type="success" @click="saveTab('term')">保存</el-button></el-form-item>
         </el-form>
       </el-tab-pane>
 
@@ -52,7 +52,7 @@
             <el-switch v-model="f.medReminderOn" @change="saveSwitch('medReminderOn')" />
             <span class="tip">（按下即保存）</span>
           </el-form-item>
-          <el-form-item><el-button type="success" @click="save">保存</el-button></el-form-item>
+          <el-form-item><el-button type="success" @click="saveTab('notify')">保存</el-button></el-form-item>
         </el-form>
       </el-tab-pane>
 
@@ -74,7 +74,7 @@
               <el-radio value="loss">减脂</el-radio>
             </el-radio-group>
           </el-form-item>
-          <el-form-item><el-button type="success" @click="save">保存</el-button></el-form-item>
+          <el-form-item><el-button type="success" @click="saveTab('me')">保存</el-button></el-form-item>
         </el-form>
       </el-tab-pane>
 
@@ -90,7 +90,7 @@
             <el-switch v-model="f.bigFont" @change="saveSwitch('bigFont')" />
             <span class="tip">（字号 ×1.5、按钮加大，按下即保存）</span>
           </el-form-item>
-          <el-form-item><el-button type="success" @click="save">保存</el-button></el-form-item>
+          <el-form-item><el-button type="success" @click="saveTab('mom')">保存</el-button></el-form-item>
         </el-form>
       </el-tab-pane>
 
@@ -135,7 +135,7 @@
           <span>-</span>
           <el-time-picker v-model="p.end" format="HH:mm" value-format="HH:mm" size="small" style="width: 110px" />
         </div>
-        <el-button type="success" style="margin-top: 12px" @click="save">保存作息表</el-button>
+        <el-button type="success" style="margin-top: 12px" @click="saveTab('periods')">保存作息表</el-button>
       </el-tab-pane>
 
       <el-tab-pane label="数据" name="data">
@@ -213,13 +213,25 @@ async function parsePeriodsImage() {
 
 function applyPeriods() {
   f.periods = periodsPreview.value.map(p => ({ start: p.start, end: p.end }))
-  save()
+  saveTab('periods')
   periodsPreview.value = []
   periodsDataUrl.value = ''
 }
 
-async function save() {
-  await store.save({ ...f })
+const TAB_FIELDS = {
+  ai: ['aiBaseUrl', 'aiKey', 'aiModel', 'asrKey'],
+  term: ['semesterStart'],
+  notify: ['leadMinutes', 'ddlRedHours', 'gameBudgetMinutes', 'medReminderOn'],
+  me: ['userName', 'heightCm', 'weightKg', 'gpaScale', 'gpaTarget', 'dietMode'],
+  mom: ['momHospitals', 'momMeds', 'bigFont'],
+  ui: ['theme'],
+  periods: ['periods']
+}
+
+async function saveTab(name) {
+  const payload = {}
+  for (const k of TAB_FIELDS[name] || []) payload[k] = f[k]
+  await store.save(payload)
   ElMessage.success('已保存')
 }
 
