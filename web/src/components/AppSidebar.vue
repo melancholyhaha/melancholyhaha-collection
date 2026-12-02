@@ -46,7 +46,10 @@ const groups = computed(() => {
   return g
 })
 
-const openGroups = computed(() => Object.keys(groups.value))
+const openGroups = computed(() => {
+  const cur = NAV_ITEMS.find(x => x.path === route.path || (x.children || []).some(c => c.path === route.path))
+  return cur ? [cur.group] : []
+})
 </script>
 
 <style scoped>

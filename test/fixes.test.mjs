@@ -681,3 +681,10 @@ test('K5: 学业页无成绩显示「还没有成绩记录」（不再红字报�
   assert.ok(/:class="!gpa\?\.totalCredits \? 'empty'/.test(src), '无成绩状态应为中性样式（empty）')
   assert.ok(/\.gpa-gap\.empty \{/.test(src), '应有中性样式定义')
 })
+test('K6: 导航分组默认收起（当前所在组自动展开）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/components/AppSidebar.vue', 'utf8')
+  assert.ok(!src.includes('Object.keys(groups.value)'), '不应再把全部组设为默认展开')
+  assert.ok(/const cur = NAV_ITEMS\.find\(/.test(src), '应按当前路由定位所在组')
+  assert.ok(/return cur \? \[cur\.group\] : \[\]/.test(src), '当前组展开、其余默认收起')
+})
