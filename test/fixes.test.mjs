@@ -729,3 +729,11 @@ test('L4: 校园卡/物品清单空状态隐藏头部添加按钮', async () => 
   const itemsEmpty = items.match(/<el-empty[\s\S]*?<\/el-empty>/)
   assert.ok(itemsEmpty && itemsEmpty[0].includes('添加物品'), '物品清单空状态内置按钮保留')
 })
+test('L5: 习惯页空状态添加键居中（头部按钮空时隐藏）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/HabitsPage.vue', 'utf8')
+  assert.ok(/v-if="habits\.length" type="primary" @click="openAddHabit"/.test(src), '头部按钮应随列表为空而隐藏')
+  const m = src.match(/<el-empty[\s\S]*?<\/el-empty>/)
+  assert.ok(m && m[0].includes('openAddHabit'), '空状态应内置添加按钮（居中展示）')
+  assert.ok(m[0].includes('还没有习惯'), '空状态文案')
+})

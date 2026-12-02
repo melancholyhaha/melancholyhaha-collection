@@ -3,7 +3,7 @@
     <div class="page-title">习惯打卡</div>
 
     <div class="quick-add">
-      <el-button type="primary" @click="openAddHabit">＋ 添加习惯</el-button>
+      <el-button v-if="habits.length" type="primary" @click="openAddHabit">＋ 添加习惯</el-button>
     </div>
 
     <div v-for="h in habits" :key="h.id" class="habit-row">
@@ -21,6 +21,10 @@
       <el-button text size="small" @click="editHabit(h)">设置</el-button>
       <el-button text type="danger" size="small" @click="delHabit(h)">删除</el-button>
     </div>
+
+    <el-empty v-if="!habits.length" description="还没有习惯，从一个小目标开始">
+      <el-button type="primary" @click="openAddHabit">＋ 添加习惯</el-button>
+    </el-empty>
 
     <el-dialog v-model="habitEditOpen" :title="habitEditForm.id ? '习惯详细设置' : '新建习惯'" width="420px">
       <el-form label-width="90px">
