@@ -674,3 +674,10 @@ test('K4: 游戏页 0 对比显示「今天还没记录」（不再误判学习�
   assert.ok(/v-if="!weekCompare\.playMinutes && !weekCompare\.studyMinutes"[^>]*>今天还没记录/.test(src), '0 vs 0 应显示今天还没记录')
   assert.ok(/v-else :type="weekCompare\.studyMinutes >= weekCompare\.playMinutes[\s\S]*?学习占上风，稳/.test(src), '有记录时才显示对比结论')
 })
+test('K5: 学业页无成绩显示「还没有成绩记录」（不再红字报警）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/StudyPage.vue', 'utf8')
+  assert.ok(/!gpa\?\.totalCredits \? '还没有成绩记录'/.test(src), '无成绩应显示还没有成绩记录')
+  assert.ok(/:class="!gpa\?\.totalCredits \? 'empty'/.test(src), '无成绩状态应为中性样式（empty）')
+  assert.ok(/\.gpa-gap\.empty \{/.test(src), '应有中性样式定义')
+})

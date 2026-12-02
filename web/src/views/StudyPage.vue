@@ -9,8 +9,8 @@
             <div class="gpa-label">加权 GPA（{{ scale }} 制）</div>
             <div class="gpa-num">{{ gpa?.gpa ?? '0.000' }}</div>
             <div class="gpa-sub">加权平均分 {{ gpa?.weightedAvg ?? '-' }} · 共 {{ gpa?.totalCredits ?? 0 }} 学分</div>
-            <div class="gpa-gap" :class="gpa?.gap <= 0 ? 'ok' : 'warn'">
-              {{ gpa?.gap <= 0 ? `已超目标线 ${Math.abs(gpa?.gap ?? 0)}` : `距目标线还差 ${gpa?.gap}` }}
+            <div class="gpa-gap" :class="!gpa?.totalCredits ? 'empty' : gpa?.gap <= 0 ? 'ok' : 'warn'">
+              {{ !gpa?.totalCredits ? '还没有成绩记录' : gpa?.gap <= 0 ? `已超目标线 ${Math.abs(gpa?.gap ?? 0)}` : `距目标线还差 ${gpa?.gap}` }}
             </div>
           </div>
           <div class="gpa-ctrl">
@@ -291,6 +291,7 @@ onMounted(loadAll)
 .gpa-gap { margin-top: 6px; font-weight: 600; }
 .gpa-gap.ok { color: var(--el-color-success); }
 .gpa-gap.warn { color: var(--el-color-danger); }
+.gpa-gap.empty { color: var(--el-text-color-secondary); font-weight: normal; }
 .gpa-ctrl { display: flex; align-items: center; gap: 10px; }
 .tip { color: var(--el-text-color-secondary); }
 .sim-box { border: 1px dashed var(--el-border-color); border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }
