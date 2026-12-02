@@ -101,10 +101,7 @@
               <el-radio value="light">浅色</el-radio>
             </el-radio-group>
           </el-form-item>
-          <el-form-item label="首页健身卡">
-            <el-switch v-model="f.showFitnessCard" />
-            <span class="tip">（不健身可关闭首页的训练板块）</span>
-          </el-form-item>
+
         </el-form>
       </el-tab-pane>
 

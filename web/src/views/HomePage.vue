@@ -10,11 +10,12 @@
           <span v-if="d.mood?.content" class="mood-saved">已记：{{ d.mood.content }}</span>
         </div>
       </div>
+      <el-button size="small" @click="cardsOpen = true">⚙ 首页板块</el-button>
     </div>
 
     <el-row class="home-grid">
       <!-- 今日课程 -->
-      <el-col :span="8">
+      <el-col v-if="cardOn('courses')" :span="8">
         <el-card shadow="never" class="h-card" @click="go('/timetable')">
           <template #header><b>📚 今日课程</b><el-tag v-if="d.courses?.remainingToday" size="small" style="margin-left: 8px">还剩 {{ d.courses.remainingToday }} 节</el-tag></template>
           <div v-if="d.courses?.next" class="next-course">
@@ -30,7 +31,7 @@
       </el-col>
 
       <!-- 今日待办 -->
-      <el-col :span="8">
+      <el-col v-if="cardOn('todos')" :span="8">
         <el-card shadow="never" class="h-card" @click="go('/todo')">
           <template #header><b>📝 今日待办</b></template>
           <div v-for="t in d.todos || []" :key="t.id" class="todo-line">
@@ -43,7 +44,7 @@
       </el-col>
 
       <!-- 钱包 -->
-      <el-col :span="8">
+      <el-col v-if="cardOn('wallet')" :span="8">
         <el-card shadow="never" class="h-card" :class="d.wallet?.level" @click="go('/finance')">
           <template #header><b>💰 生活费</b></template>
           <div class="wallet-num" v-if="d.wallet?.limit">
@@ -59,7 +60,7 @@
       </el-col>
 
       <!-- 今日训练 -->
-      <el-col v-if="showFitnessCard" :span="8">
+      <el-col v-if="cardOn('fitness')" :span="8">
         <el-card shadow="never" class="h-card" @click="go('/fitness')">
           <template #header><b>💪 今日训练</b></template>
           <div class="big-part" :class="{ rest: d.training?.part === 'rest' }">{{ d.training?.partName || '...' }}</div>
@@ -69,7 +70,7 @@
       </el-col>
 
       <!-- 饮食 -->
-      <el-col :span="8">
+      <el-col v-if="cardOn('diet')" :span="8">
         <el-card shadow="never" class="h-card" @click="go('/diet')">
           <template #header><b>🍚 今日饮食</b></template>
           <div class="diet-ring">
@@ -88,7 +89,7 @@
       </el-col>
 
       <!-- 习惯 -->
-      <el-col :span="8">
+      <el-col v-if="cardOn('habits')" :span="8">
         <el-card shadow="never" class="h-card" @click="go('/todo')">
           <template #header><b>✅ 今日习惯</b></template>
           <div class="habit-line" v-for="h in d.habits || []" :key="h.id" @click.stop="toggleHabit(h)">
@@ -100,7 +101,7 @@
       </el-col>
 
       <!-- 妈妈 -->
-      <el-col :span="8">
+      <el-col v-if="cardOn('mom')" :span="8">
         <el-card shadow="never" class="h-card" @click="go('/mom')">
           <template #header><b>❤️ 妈妈今天</b></template>
           <div class="mom-light"><span class="lamp" :class="lampClass(medDone)">药</span> {{ medDone === 'done' ? '药都吃了' : medDone === 'partial' ? '部分药还没吃' : '还没到吃药时间' }}</div>
@@ -110,7 +111,7 @@
       </el-col>
 
       <!-- 番茄钟 -->
-      <el-col :span="8">
+      <el-col v-if="cardOn('pomo')" :span="8">
         <el-card shadow="never" class="h-card" @click="go('/todo')">
           <template #header><b>🍅 专注</b></template>
           <div class="big-part">今日 {{ d.pomodoro?.count ?? 0 }} 段 · {{ d.pomodoro?.minutes ?? 0 }} 分钟</div>
@@ -119,7 +120,7 @@
       </el-col>
 
       <!-- 游戏时间 -->
-      <el-col :span="8">
+      <el-col v-if="cardOn('game')" :span="8">
         <el-card shadow="never" class="h-card" :class="{ red: d.game?.over }" @click="go('/game')">
           <template #header><b>🎮 游戏时间</b><el-tag v-if="d.game?.over" type="danger" size="small">已超时</el-tag></template>
           <div class="wallet-num">今天已玩 <b>{{ d.game?.played ?? 0 }}</b> / {{ d.game?.budget ?? 0 }} 分钟</div>
@@ -128,11 +129,23 @@
         </el-card>
       </el-col>
     </el-row>
+
+    <!-- 首页板块设置 -->
+    <el-dialog v-model="cardsOpen" title="首页板块设置" width="380px">
+      <div v-for="c in cardList" :key="c.key" class="cards-row">
+        <span>{{ c.name }}</span>
+        <el-switch v-model="cardVisible[c.key]" @change="toggleCard" />
+      </div>
+      <div class="cards-tip">开关按下即保存并立即生效</div>
+      <template #footer>
+        <el-button type="primary" @click="cardsOpen = false">完成</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { get, post, put } from '../api'
@@ -160,10 +173,35 @@ function go(path) {
 }
 
 const st = useSettingsStore()
-const showFitnessCard = computed(() => st.s.showFitnessCard !== false)
+const cardList = [
+  { key: 'courses', name: '📚 今日课程' },
+  { key: 'todos', name: '📝 今日待办' },
+  { key: 'wallet', name: '💰 生活费' },
+  { key: 'fitness', name: '💪 今日训练' },
+  { key: 'diet', name: '🍚 今日饮食' },
+  { key: 'habits', name: '✅ 今日习惯' },
+  { key: 'mom', name: '❤️ 妈妈今天' },
+  { key: 'pomo', name: '🍅 专注' },
+  { key: 'game', name: '🎮 游戏时间' }
+]
+const cardsOpen = ref(false)
+const cardVisible = reactive({})
+
+function loadHomeCards() {
+  let map = {}
+  try { map = JSON.parse(st.s.homeCards || '{}') } catch { map = {} }
+  for (const c of cardList) cardVisible[c.key] = map[c.key] !== false
+}
+function cardOn(key) { return cardVisible[key] !== false }
+function toggleCard() {
+  const map = {}
+  for (const c of cardList) map[c.key] = cardVisible[c.key] !== false
+  st.save({ homeCards: JSON.stringify(map) })
+}
 
 async function load() {
   if (!st.loaded) await st.load()
+  loadHomeCards()
   d.value = await get('/api/dashboard')
   moodInput.value = ''
 }
@@ -190,7 +228,9 @@ onMounted(load)
 </script>
 
 <style scoped>
-.home-top { margin-bottom: 14px; }
+.home-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+.cards-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--el-border-color-lighter); }
+.cards-tip { color: var(--el-text-color-secondary); font-size: 12px; margin-top: 10px; }
 .home-date { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
 .mood-line { display: flex; align-items: center; gap: 8px; }
 .mood-label { color: var(--el-text-color-secondary); }
