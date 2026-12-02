@@ -305,7 +305,9 @@ const editOpen = ref(false)
 const form = reactive({ id: null, name: '', classroom: '', teacher: '', color: '#409EFF', sections: [{ weekday: 1, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20 }] })
 
 function newSection(weekday = 1) {
-  return { weekday, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20 }
+  const p0 = periodsList.value[0]
+  const p1 = periodsList.value[1]
+  return { weekday, startTime: p0?.start || '08:00', endTime: (p1 || p0)?.end || '09:40', weekType: 'all', weekStart: 1, weekEnd: 20 }
 }
 
 function openAdd() {
@@ -426,7 +428,10 @@ function periodIndex(s) {
 
 function onPeriodPick(s, idx) {
   const p = periodsList.value[idx]
-  if (p) { s.startTime = p.start; s.endTime = p.end }
+  if (!p) return
+  s.startTime = p.start
+  const next = periodsList.value[idx + 1]
+  s.endTime = next ? next.end : p.end
 }
 
 onMounted(() => {

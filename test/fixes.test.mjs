@@ -569,3 +569,11 @@ test('I1: 课表日期行 7 列对齐（周一→周日不再错位）', async (
   assert.ok(/\['一','二','三','四','五','六','日'\]\[di\]/.test(src), '日期行按周一→周日从左到右排列')
   assert.ok(/grid-template-columns: repeat\(7, 1fr\)/.test(src), '日期行与课程列同为 7 列')
 })
+test('I2: 选节次按作息表自动两节连排', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/TimetablePage.vue', 'utf8')
+  assert.ok(/const next = periodsList\.value\[idx \+ 1\]/.test(src), '应取下一节次')
+  assert.ok(/s\.endTime = next \? next\.end : p\.end/.test(src), '结束时间应为两节连排（含中间休息）')
+  assert.ok(/function newSection\([\s\S]*?p0\?\.start \|\| '08:00'/.test(src), '新节次默认开始应取自作息表')
+  assert.ok(/\(p1 \|\| p0\)\?\.end \|\| '09:40'/.test(src), '新节次默认结束应为两节连排')
+})
