@@ -27,6 +27,7 @@
         <div v-for="(p, i) in periodsList" :key="i" class="axis-cell" :style="{ height: rowH + 'px' }">
           <span class="axis-num">{{ i + 1 }}</span>
           <span class="axis-time">{{ p.start }}</span>
+          <span class="axis-time">{{ p.end }}</span>
         </div>
       </div>
       <div class="tt-days-grid">
@@ -447,7 +448,7 @@ onMounted(() => {
 .axis-month { height: 60px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; font-weight: 700; font-size: 13px; padding-bottom: 6px; }
 .axis-cell { height: 84px; box-sizing: border-box; border-top: 1px solid var(--el-border-color-lighter); text-align: center; padding-top: 6px; }
 .axis-num { display: block; font-weight: 600; font-size: 13px; }
-.axis-time { display: block; font-size: 11px; color: var(--el-text-color-secondary); }
+.axis-time { display: block; font-size: 11px; line-height: 1.25; color: var(--el-text-color-secondary); }
 .tt-days-grid { flex: 1; min-width: 0; }
 .tt-date-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 4px; height: 56px; align-items: end; }
 

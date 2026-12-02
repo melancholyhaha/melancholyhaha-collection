@@ -610,3 +610,12 @@ test('I4: 课程时间落在节次间隙按上一节结束归整（左轴/卡片
   const p = await j(await fetch(`${base}/api/timetable/periods`))
   assert.deepEqual(p.periods, [{ start: '08:10', end: '08:55' }], '/periods 应过滤杂质并保留有效节次')
 })
+test('J1: 课表左侧栏显示每节起止时间（与作息表一致）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/TimetablePage.vue', 'utf8')
+  const m = src.match(/<div v-for="\(p, i\) in periodsList"[\s\S]*?<\/div>/)
+  assert.ok(m, '应找到左侧栏节次循环')
+  assert.ok(m[0].includes('{{ p.start }}'), '应显示开始时间')
+  assert.ok(m[0].includes('{{ p.end }}'), '应显示结束时间（起止与保存的作息表一致）')
+  assert.ok(/\.axis-time \{ display: block; font-size: 11px; line-height: 1\.25/.test(src), '两行时间紧凑排版')
+})
