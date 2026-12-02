@@ -12,7 +12,7 @@
       </div>
     </div>
 
-    <el-row :gutter="12">
+    <el-row class="home-grid">
       <!-- 今日课程 -->
       <el-col :span="8">
         <el-card shadow="never" class="h-card" @click="go('/timetable')">
@@ -59,7 +59,7 @@
       </el-col>
 
       <!-- 今日训练 -->
-      <el-col :span="8">
+      <el-col v-if="showFitnessCard" :span="8">
         <el-card shadow="never" class="h-card" @click="go('/fitness')">
           <template #header><b>💪 今日训练</b></template>
           <div class="big-part" :class="{ rest: d.training?.part === 'rest' }">{{ d.training?.partName || '...' }}</div>
@@ -136,6 +136,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { get, post, put } from '../api'
+import { useSettingsStore } from '../stores/settings'
 
 const router = useRouter()
 const d = ref({})
@@ -158,7 +159,11 @@ function go(path) {
   router.push(path)
 }
 
+const st = useSettingsStore()
+const showFitnessCard = computed(() => st.s.showFitnessCard !== false)
+
 async function load() {
+  if (!st.loaded) await st.load()
   d.value = await get('/api/dashboard')
   moodInput.value = ''
 }
@@ -190,7 +195,9 @@ onMounted(load)
 .mood-line { display: flex; align-items: center; gap: 8px; }
 .mood-label { color: var(--el-text-color-secondary); }
 .mood-saved { color: var(--el-color-success); font-size: 13px; margin-left: 8px; }
-.h-card { margin-bottom: 12px; cursor: pointer; min-height: 150px; }
+.home-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: stretch; }
+.home-grid :deep(.el-col) { width: auto; max-width: none; flex-basis: auto; padding: 0; }
+.h-card { cursor: pointer; min-height: 150px; height: 100%; }
 .h-card:hover { border-color: var(--el-color-primary); }
 .h-card.red { border-color: var(--el-color-danger); }
 .next-course { background: var(--el-color-primary-light-9); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; font-weight: 600; }

@@ -11,6 +11,7 @@ const AdmZip = require('adm-zip')
 export const SETTINGS_DEFAULTS = {
   theme: 'dark',
   bigFont: false,
+  showFitnessCard: true,
   semesterStart: '',
   leadMinutes: 15,
   ddlRedHours: 24,
