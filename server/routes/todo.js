@@ -106,10 +106,12 @@ router.get('/habits', (req, res) => {
 
 router.post('/habits', (req, res) => {
   const db = getDb()
-  const { name, schedule = [] } = req.body || {}
+  const { name, schedule = [], start_date = null, end_date = null } = req.body || {}
   if (!name) return res.status(400).json({ error: '名称必填' })
   const sched = Array.isArray(schedule) && schedule.length ? JSON.stringify(schedule.map(Number)) : null
-  const info = db.prepare('INSERT INTO habits(name, schedule, created_at) VALUES(?,?,?)').run(name, sched, new Date().toISOString())
+  const sd = start_date || null
+  const ed = end_date || null
+  const info = db.prepare('INSERT INTO habits(name, schedule, start_date, end_date, created_at) VALUES(?,?,?,?,?)').run(name, sched, sd, ed, new Date().toISOString())
   res.json({ ok: true, id: info.lastInsertRowid })
 })
 
@@ -122,7 +124,9 @@ router.put('/habits/:id', (req, res) => {
   const sched = b.schedule !== undefined
     ? (Array.isArray(b.schedule) && b.schedule.length ? JSON.stringify(b.schedule.map(Number)) : null)
     : cur.schedule
-  db.prepare('UPDATE habits SET name=?, schedule=? WHERE id=?').run(name, sched, cur.id)
+  const sd = b.start_date !== undefined ? (b.start_date || null) : cur.start_date
+  const ed = b.end_date !== undefined ? (b.end_date || null) : cur.end_date
+  db.prepare('UPDATE habits SET name=?, schedule=?, start_date=?, end_date=? WHERE id=?').run(name, sched, sd, ed, cur.id)
   res.json({ ok: true })
 })
 

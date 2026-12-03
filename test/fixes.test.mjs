@@ -763,3 +763,25 @@ test('M1: 首页课程倒计时小时制 + 明天第一节', async () => {
   assert.ok(/v-else-if="d\.courses\?\.tomorrow"/.test(src), '今天无课应显示明天第一节')
   assert.ok(/明天 \{\{ d\.courses\.tomorrow\.start_time \}\}-\{\{ d\.courses\.tomorrow\.end_time \}\} \{\{ d\.courses\.tomorrow\.name \}\}/.test(src), '明天课只显示时间与课程名')
 })
+test('M2: 习惯自选时间段', async () => {
+  const h = await j(await post('/api/todo/habits', { name: 'M2习惯', schedule: [1, 2], start_date: '2026-12-01', end_date: '2027-01-31' }))
+  assert.ok(h.id, '习惯应创建成功')
+  try {
+    let list = await j(await fetch(`${base}/api/todo/habits`))
+    let row = list.find(x => x.id === h.id)
+    assert.equal(row.start_date, '2026-12-01')
+    assert.equal(row.end_date, '2027-01-31')
+    await put(`/api/todo/habits/${h.id}`, { start_date: '2026-12-05' })
+    list = await j(await fetch(`${base}/api/todo/habits`))
+    row = list.find(x => x.id === h.id)
+    assert.equal(row.start_date, '2026-12-05')
+    assert.equal(row.end_date, '2027-01-31', '未传字段保持不变')
+  } finally {
+    await del(`/api/todo/habits/${h.id}`)
+  }
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/HabitsPage.vue', 'utf8')
+  assert.ok(/v-model="habitEditForm\.start_date"/.test(src), '添加弹窗应有开始日期')
+  assert.ok(/v-model="habitEditForm\.end_date"/.test(src), '添加弹窗应有结束日期')
+  assert.ok(/h\.start_date \|\| '…'/.test(src), '列表应展示时间段')
+})

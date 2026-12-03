@@ -10,6 +10,7 @@
       <div class="flex-1">
         <span class="habit-name">{{ h.name }}</span>
         <el-tag size="small" type="info">{{ schedLabel(h.schedule) }}</el-tag>
+        <el-tag size="small" v-if="h.start_date || h.end_date">{{ (h.start_date || '…') + ' ~ ' + (h.end_date || '至今') }}</el-tag>
         <el-tag type="danger" size="small" v-if="h.streak > 0">🔥 连续 {{ h.streak }} 天</el-tag>
         <span class="dot-week">
           <span v-for="(c, i) in last7(h)" :key="i" class="dot" :class="{ on: c }" />
@@ -40,6 +41,11 @@
           </el-checkbox-group>
           <div class="tip">不勾选任何天 = 每天都要打卡；非计划日不算断</div>
         </el-form-item>
+        <el-form-item label="时间段">
+          <el-date-picker v-model="habitEditForm.start_date" type="date" value-format="YYYY-MM-DD" placeholder="开始日期（可选）" style="width: 150px" />
+          <span class="tip">至</span>
+          <el-date-picker v-model="habitEditForm.end_date" type="date" value-format="YYYY-MM-DD" placeholder="结束日期（可选）" style="width: 150px" />
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="habitEditOpen = false">取消</el-button>
@@ -56,14 +62,14 @@ import { get, post, put, del } from '../api'
 
 const habits = ref([])
 const habitEditOpen = ref(false)
-const habitEditForm = reactive({ id: null, name: '', schedule: [] })
+const habitEditForm = reactive({ id: null, name: '', schedule: [], start_date: '', end_date: '' })
 
 async function loadPage() {
   habits.value = await get('/api/todo/habits')
 }
 
 function openAddHabit() {
-  Object.assign(habitEditForm, { id: null, name: '', schedule: [] })
+  Object.assign(habitEditForm, { id: null, name: '', schedule: [], start_date: '', end_date: '' })
   habitEditOpen.value = true
 }
 
@@ -93,16 +99,17 @@ function isPlannedToday(h) {
 }
 
 function editHabit(h) {
-  Object.assign(habitEditForm, { id: h.id, name: h.name, schedule: [...(h.schedule || [])] })
+  Object.assign(habitEditForm, { id: h.id, name: h.name, schedule: [...(h.schedule || [])], start_date: h.start_date || '', end_date: h.end_date || '' })
   habitEditOpen.value = true
 }
 
 async function saveHabitEdit() {
   if (!habitEditForm.name) return ElMessage.warning('名称必填')
+  const payload = { name: habitEditForm.name, schedule: habitEditForm.schedule, start_date: habitEditForm.start_date || null, end_date: habitEditForm.end_date || null }
   if (habitEditForm.id) {
-    await put(`/api/todo/habits/${habitEditForm.id}`, { name: habitEditForm.name, schedule: habitEditForm.schedule })
+    await put(`/api/todo/habits/${habitEditForm.id}`, payload)
   } else {
-    await post('/api/todo/habits', { name: habitEditForm.name, schedule: habitEditForm.schedule })
+    await post('/api/todo/habits', payload)
   }
   habitEditOpen.value = false
   ElMessage.success('已保存')
