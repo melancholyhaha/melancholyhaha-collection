@@ -737,3 +737,29 @@ test('L5: 习惯页空状态添加键居中（头部按钮空时隐藏）', asyn
   assert.ok(m && m[0].includes('openAddHabit'), '空状态应内置添加按钮（居中展示）')
   assert.ok(m[0].includes('还没有习惯'), '空状态文案')
 })
+test('M1: 首页课程倒计时小时制 + 明天第一节', async () => {
+  await put('/api/settings', { semesterStart: '' })
+  const tomorrow = new Date(Date.now() + 86400000)
+  const tw = tomorrow.getDay() === 0 ? 7 : tomorrow.getDay()
+  const c = await j(await post('/api/timetable/courses', {
+    name: 'M1明天课', color: '#409EFF',
+    sections: [{ weekday: tw, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20 }]
+  }))
+  assert.ok(c.id, '明天课应创建成功')
+  try {
+    const n = new Date(); const p = x => String(x).padStart(2, '0')
+    const localToday = `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}T12:00:00`
+    const r = await j(await fetch(`${base}/api/dashboard?now=${localToday}`))
+    assert.ok(!r.courses.next, '今天无课 next 应为空')
+    assert.equal(r.courses.tomorrow?.name, 'M1明天课', '应给出明天第一节')
+    assert.equal(r.courses.tomorrow?.start_time, '08:00')
+  } finally {
+    await del(`/api/timetable/courses/${c.id}`)
+    await put('/api/settings', { semesterStart: '2027-03-01' })
+  }
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
+  assert.ok(/function countdownText\(m\) \{/.test(src), '应有倒计时格式化（小时为主）')
+  assert.ok(/v-else-if="d\.courses\?\.tomorrow"/.test(src), '今天无课应显示明天第一节')
+  assert.ok(/明天 \{\{ d\.courses\.tomorrow\.start_time \}\}-\{\{ d\.courses\.tomorrow\.end_time \}\} \{\{ d\.courses\.tomorrow\.name \}\}/.test(src), '明天课只显示时间与课程名')
+})

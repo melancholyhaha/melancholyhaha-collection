@@ -36,6 +36,15 @@ router.get('/', (req, res) => {
     .sort((a, b) => toMin(a.start_time) - toMin(b.start_time))
   const nextCourse = todayCourses.find(c => toMin(c.end_time) > nowMinutes)
   const remainingToday = todayCourses.filter(c => toMin(c.end_time) > nowMinutes).length
+  // 今天没有剩余课时，给出明天第一节（前端只展示时间与课程名，不显示倒计时）
+  let tomorrowCourse = null
+  if (!nextCourse) {
+    const tDate = new Date(now.getTime() + 86400000)
+    const tw = tDate.getDay() === 0 ? 7 : tDate.getDay()
+    const tWeek = computeWeekNumber(s.semesterStart, tDate)
+    tomorrowCourse = filterWeekCourses(allCourses, tWeek).filter(c => Number(c.weekday) === tw)
+      .sort((a, b) => toMin(a.start_time) - toMin(b.start_time))[0] || null
+  }
 
   // 待办（今天到期 + 逾期 + 3 天内）
   const redHours = Number(s.ddlRedHours ?? 24)
@@ -112,7 +121,12 @@ router.get('/', (req, res) => {
   res.json({
     date: `${today} 星期${'日一二三四五六'[now.getDay()]}`,
     week,
-    courses: { list: todayCourses, next: nextCourse ? { ...nextCourse, minutesLeft: toMin(nextCourse.start_time) - nowMinutes } : null, remainingToday },
+    courses: {
+      list: todayCourses,
+      next: nextCourse ? { ...nextCourse, minutesLeft: toMin(nextCourse.start_time) - nowMinutes } : null,
+      tomorrow: tomorrowCourse ? { name: tomorrowCourse.name, start_time: tomorrowCourse.start_time, end_time: tomorrowCourse.end_time, weekday: tomorrowCourse.weekday } : null,
+      remainingToday
+    },
     todos,
     wallet,
     walletTopCategories: cats,

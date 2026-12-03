@@ -20,8 +20,11 @@
           <template #header><b>📚 今日课程</b><el-tag v-if="d.courses?.remainingToday" size="small" style="margin-left: 8px">还剩 {{ d.courses.remainingToday }} 节</el-tag></template>
           <div v-if="d.courses?.next" class="next-course">
             ⏰ 下一节 {{ d.courses.next.name }}（{{ d.courses.next.start_time }}）
-            <el-tag size="small" type="danger" v-if="d.courses.next.minutesLeft > 0">还有 {{ d.courses.next.minutesLeft }} 分钟</el-tag>
+            <el-tag size="small" type="danger" v-if="d.courses.next.minutesLeft > 0">还有 {{ countdownText(d.courses.next.minutesLeft) }}</el-tag>
             <el-tag size="small" type="warning" v-else>进行中</el-tag>
+          </div>
+          <div v-else-if="d.courses?.tomorrow" class="next-course">
+            📅 明天 {{ d.courses.tomorrow.start_time }}-{{ d.courses.tomorrow.end_time }} {{ d.courses.tomorrow.name }}
           </div>
           <div v-for="c in d.courses?.list || []" :key="c._key || c.id" class="course-line" :style="{ borderLeft: `3px solid ${c.color}` }">
             {{ c.start_time }}-{{ c.end_time }} {{ c.name }} · {{ c.classroom || '待定' }}
@@ -193,6 +196,13 @@ function loadHomeCards() {
   for (const c of cardList) cardVisible[c.key] = map[c.key] !== false
 }
 function cardOn(key) { return cardVisible[key] !== false }
+
+function countdownText(m) {
+  const h = Math.floor(m / 60)
+  const mm = m % 60
+  if (h >= 1) return mm ? `${h} 小时 ${mm} 分钟` : `${h} 小时`
+  return `${m} 分钟`
+}
 function toggleCard() {
   const map = {}
   for (const c of cardList) map[c.key] = cardVisible[c.key] !== false
