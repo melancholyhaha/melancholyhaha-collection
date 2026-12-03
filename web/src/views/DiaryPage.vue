@@ -8,10 +8,9 @@
         v-model="form.content"
         type="textarea"
         :rows="3"
-        placeholder="一句话记录今天（点麦克风说话也行）"
+        placeholder="一句话记录今天"
       />
       <div class="write-bar">
-        <VoiceInput @result="t => form.content = (form.content ? form.content + ' ' : '') + t" />
         <div class="mood-picker">
           <span class="tip">心情：</span>
           <span v-for="(e, i) in moods" :key="i" class="mood-emoji" :class="{ on: form.mood === i + 1 }" @click="form.mood = i + 1">{{ e }}</span>
@@ -50,11 +49,11 @@ import { ref, reactive, onMounted, onUnmounted, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as echarts from 'echarts'
 import { get, post, del } from '../api'
-import VoiceInput from '../components/VoiceInput.vue'
 
-const moods = ['😢', '😐', '🙂', '😄', '🤩']
+
+const moods = ['😭', '😢', '😕', '😐', '🙂', '😄', '🤩']
 const today = new Date().toISOString().slice(0, 10)
-const form = reactive({ content: '', mood: 3 })
+const form = reactive({ content: '', mood: 4 })
 const todayDiary = ref(null)
 const lastYear = ref(null)
 const list = ref([])
@@ -78,7 +77,7 @@ function renderChart(curve) {
   chart.setOption({
     tooltip: { trigger: 'axis', formatter: (ps) => `${ps[0].axisValue}<br/>心情：${ps[0].value ? moods[ps[0].value - 1] : '未记录'}` },
     xAxis: { type: 'category', data: curve.map(c => c.date.slice(5)) },
-    yAxis: { type: 'value', min: 0.5, max: 5.5, interval: 1, axisLabel: { formatter: v => moods[v - 1] || '' } },
+    yAxis: { type: 'value', min: 0.5, max: 7.5, interval: 1, axisLabel: { formatter: v => moods[v - 1] || '' } },
     series: [{
       type: 'line', smooth: true, connectNulls: true,
       data: curve.map(c => c.mood),

@@ -149,7 +149,7 @@ router.post('/mood', (req, res) => {
   const today = req.query.now ? todayStr(new Date(String(req.query.now))) : todayStr()
   const content = String(req.body?.content || '').slice(0, 200)
   const cur = db.prepare('SELECT * FROM diaries WHERE date = ?').get(today)
-  const mood = req.body?.mood ?? cur?.mood ?? 3
+  const mood = req.body?.mood ?? cur?.mood ?? 4
   db.prepare(`INSERT INTO diaries(date, content, mood, created_at) VALUES(?,?,?,?)
     ON CONFLICT(date) DO UPDATE SET content=excluded.content, mood=excluded.mood`)
     .run(today, content, mood, new Date().toISOString())
