@@ -34,30 +34,35 @@ test('游玩时长累计 + 手动补录', async () => {
   const g = (await j(await fetch(`${base}/api/entertainment/games`)))[0]
   const bad = await post('/api/entertainment/sessions', { game_id: g.id, minutes: 0 })
   assert.equal(bad.status, 400)
-  const d = new Date(); d.setDate(d.getDate() - 1)
+  const d = new Date(); d.setDate(d.getDate() - 2)
   const p = n => String(n).padStart(2, '0')
-  const yesterday = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-  await post('/api/entertainment/sessions', { game_id: g.id, minutes: 60, date: yesterday })
-  await post('/api/entertainment/sessions', { game_id: g.id, minutes: 70, date: yesterday })
+  const twoDaysAgo = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  await post('/api/entertainment/sessions', { game_id: g.id, minutes: 60, date: twoDaysAgo })
+  await post('/api/entertainment/sessions', { game_id: g.id, minutes: 70, date: twoDaysAgo })
   const list = await j(await fetch(`${base}/api/entertainment/games`))
   const row = list.find(x => x.id === g.id)
   assert.equal(row.total_minutes, 130)
-  assert.equal(row.today_minutes, 0)   // today 是真实今天，记录在昨天
+  assert.equal(row.today_minutes, 0)   // today 是真实今天，记录在前天
 })
 
 test('A13 核心: 每日预算状态（累计满上限 → over）', async () => {
+  const d = new Date()
+  const p = n => String(n).padStart(2, '0')
+  const day = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  const next = new Date(d.getTime() + 86400000)
+  const nd = `${next.getFullYear()}-${p(next.getMonth() + 1)}-${p(next.getDate())}`
   await put('/api/settings', { gameBudgetMinutes: 120 })
-  const ok = await j(await fetch(`${base}/api/entertainment/budget-status?now=2026-12-02T10:00:00`))
+  const ok = await j(await fetch(`${base}/api/entertainment/budget-status?now=${day}T10:00:00`))
   assert.equal(ok.played, 0)
   assert.equal(ok.over, false)
-  // 今天（12-02 假设）记 130 分钟
+  // 今天记 130 分钟
   const g = (await j(await fetch(`${base}/api/entertainment/games`)))[0]
-  await post('/api/entertainment/sessions', { game_id: g.id, minutes: 130, date: '2026-12-02' })
-  const over = await j(await fetch(`${base}/api/entertainment/budget-status?now=2026-12-02T22:00:00`))
+  await post('/api/entertainment/sessions', { game_id: g.id, minutes: 130, date: day })
+  const over = await j(await fetch(`${base}/api/entertainment/budget-status?now=${day}T22:00:00`))
   assert.equal(over.played, 130)
   assert.equal(over.over, true)
   assert.equal(over.remaining, 0)
-  const early = await j(await fetch(`${base}/api/entertainment/budget-status?now=2026-12-03T09:00:00`))
+  const early = await j(await fetch(`${base}/api/entertainment/budget-status?now=${nd}T09:00:00`))
   assert.equal(early.over, false)
 })
 
