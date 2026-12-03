@@ -20,6 +20,10 @@
             <span>{{ c.name }}</span>
           </el-menu-item>
         </el-sub-menu>
+        <div v-else-if="i.add" class="family-add-item" @click="onAddFamily">
+          <el-icon><component :is="Icons.Plus" /></el-icon>
+          <span>＋ 添加家人</span>
+        </div>
         <el-menu-item v-else :index="i.path">
           <el-icon><component :is="Icons[i.icon] || Icons.Menu" /></el-icon>
           <span>{{ i.name }}</span>
@@ -39,6 +43,7 @@ import { useRoute } from 'vue-router'
 import * as Icons from '@element-plus/icons-vue'
 import { NAV_ITEMS, GROUP_ICONS } from '../nav-items.js'
 import { useSettingsStore } from '../stores/settings'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 const route = useRoute()
 const st = useSettingsStore()
@@ -51,7 +56,8 @@ const familyItems = computed(() => {
 
 const groups = computed(() => {
   const g = {}
-  for (const i of [...NAV_ITEMS.filter(x => x.path !== '/'), ...familyItems.value]) (g[i.group] = g[i.group] || []).push(i)
+  // 家人组常驻：已添加家人 + 固定「＋ 添加家人」入口（默认空也能点着加）
+  for (const i of [...NAV_ITEMS.filter(x => x.path !== '/'), ...familyItems.value, { path: '__add-family__', name: '＋ 添加家人', icon: 'Plus', group: '家人', add: true }]) (g[i.group] = g[i.group] || []).push(i)
   return g
 })
 
@@ -60,6 +66,24 @@ const openGroups = computed(() => {
   const cur = NAV_ITEMS.find(x => x.path === route.path || (x.children || []).some(c => c.path === route.path))
   return cur ? [cur.group] : []
 })
+
+// 导航里直接添加家人（不必去设置页）
+async function onAddFamily() {
+  try {
+    const { value } = await ElMessageBox.prompt('输入家人称呼（如：妈妈、爸爸）', '添加家人', {
+      confirmButtonText: '添加',
+      cancelButtonText: '取消',
+      inputPattern: /\S+/,
+      inputErrorMessage: '称呼不能为空'
+    })
+    const n = (value || '').trim().slice(0, 10)
+    if (!n) return
+    const list = familyItems.value.map(x => x.name)
+    if (list.includes(n)) { ElMessage.warning('已有该称呼'); return }
+    await st.save({ familyMembers: JSON.stringify([...list, n]) })
+    ElMessage.success(`已添加「${n}」`)
+  } catch { /* 取消 */ }
+}
 </script>
 
 <style scoped>
@@ -77,4 +101,11 @@ const openGroups = computed(() => {
 .sidebar-menu :deep(.sub-fin .el-menu-item) {
   font-size: 14px;
 }
+/* 「＋ 添加家人」固定入口：与普通菜单项同款视觉 */
+.family-add-item {
+  height: 56px; font-size: 14px; color: var(--el-menu-text-color);
+  padding: 0 20px; cursor: pointer; display: flex; align-items: center; gap: 8px;
+  background: transparent; box-sizing: border-box;
+}
+.family-add-item:hover { background: var(--el-fill-color-light); color: var(--el-color-primary); }
 </style>

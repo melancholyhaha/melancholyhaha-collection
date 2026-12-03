@@ -87,7 +87,7 @@
           <span class="family-name">{{ m }}</span>
           <el-button text type="danger" size="small" @click="removeMember(m)">移除</el-button>
         </div>
-        <div v-if="!familyMembers.length" class="tip" style="margin-top: 8px">默认没有家人，添加后左侧导航「家人」组会出现对应页面。</div>
+        <div v-if="!familyMembers.length" class="tip" style="margin-top: 8px">默认没有家人，可在此或直接在左侧导航「家人」组里添加。</div>
         <div class="tip" style="margin-top: 8px">每位家人的用药 / 体检 / 报平安数据独立保存；移除家人仅隐藏导航入口，数据保留。</div>
       </el-tab-pane>
 
