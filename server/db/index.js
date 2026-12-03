@@ -60,6 +60,21 @@ function migrate(db) {
     try { db.exec('ALTER TABLE habits ADD COLUMN end_date TEXT') } catch { /* 新库已含该列 */ }
     db.pragma('user_version = 5')
   }
+  if (v < 6) {
+    for (const tbl of ['medications', 'health_metrics', 'checkup_photos', 'steps_sleep', 'emergency_contacts']) {
+      try { db.exec(`ALTER TABLE ${tbl} ADD COLUMN member TEXT NOT NULL DEFAULT '妈妈'`) } catch { /* 新库已含该列 */ }
+    }
+    try {
+      const hasMember = db.prepare('PRAGMA table_info(peace_records)').all().some(c => c.name === 'member')
+      if (!hasMember) {
+        db.exec(`CREATE TABLE peace_records_v6 (id INTEGER PRIMARY KEY AUTOINCREMENT, member TEXT NOT NULL DEFAULT '妈妈', date TEXT NOT NULL, note TEXT DEFAULT '', created_at TEXT, UNIQUE(member, date));
+        INSERT INTO peace_records_v6(member, date, note, created_at) SELECT '妈妈', date, note, created_at FROM peace_records;
+        DROP TABLE peace_records;
+        ALTER TABLE peace_records_v6 RENAME TO peace_records;`)
+      }
+    } catch { /* 已重建 */ }
+    db.pragma('user_version = 6')
+  }
   seed(db)
 }
 

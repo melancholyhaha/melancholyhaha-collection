@@ -105,8 +105,8 @@
 
       <!-- 妈妈 -->
       <el-col v-if="cardOn('mom')" :span="8">
-        <el-card shadow="never" class="h-card" @click="go('/mom')">
-          <template #header><b>❤️ 妈妈今天</b></template>
+        <el-card shadow="never" class="h-card" @click="go('/family/' + encodeURIComponent(d.mom?.member || '妈妈'))">
+          <template #header><b>❤️ {{ d.mom?.member || '妈妈' }} 今天</b></template>
           <div class="mom-light"><span class="lamp" :class="lampClass(medDone)">药</span> {{ medDone === 'done' ? '药都吃了' : medDone === 'partial' ? '部分药还没吃' : '还没到吃药时间' }}</div>
           <div class="mom-light"><span class="lamp" :class="d.mom?.metricsRecorded ? 'on' : ''">健</span> {{ d.mom?.metricsRecorded ? '血压已记录' : '血压还没录' }}</div>
           <div class="mom-light"><span class="lamp" :class="d.mom?.peace ? 'on' : ''">安</span> {{ d.mom?.peace ? '已报平安 ❤' : '还没报平安' }}</div>
@@ -183,7 +183,7 @@ const cardList = [
   { key: 'fitness', name: '💪 今日训练' },
   { key: 'diet', name: '🍚 今日饮食' },
   { key: 'habits', name: '✅ 今日习惯' },
-  { key: 'mom', name: '❤️ 妈妈今天' },
+  { key: 'mom', name: '❤️ 家人今天' },
   { key: 'pomo', name: '🍅 专注' },
   { key: 'game', name: '🎮 游戏时间' }
 ]

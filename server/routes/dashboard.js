@@ -89,9 +89,12 @@ router.get('/', (req, res) => {
     checked: !!db.prepare('SELECT id FROM habit_checks WHERE habit_id = ? AND date = ?').get(h.id, today)
   }))
 
-  // 妈妈：药 + 报平安 + 指标
-  const meds = db.prepare('SELECT * FROM medications ORDER BY id').all().map(r => ({ ...r, times: JSON.parse(r.times) }))
-  const todayLogs = db.prepare('SELECT * FROM med_logs WHERE date = ?').all(today)
+  // 家人（第一个家人，默认妈妈）：药 + 报平安 + 指标
+  let familyMembers = []
+  try { familyMembers = JSON.parse(s.familyMembers || '[]') } catch { familyMembers = [] }
+  const momMember = String(familyMembers[0] || '妈妈').slice(0, 20)
+  const meds = db.prepare('SELECT * FROM medications WHERE member = ? ORDER BY id').all(momMember).map(r => ({ ...r, times: JSON.parse(r.times) }))
+  const todayLogs = db.prepare('SELECT l.* FROM med_logs l JOIN medications m ON l.med_id = m.id WHERE l.date = ? AND m.member = ?').all(today, momMember)
   let medStatus = 'none'
   if (meds.length) {
     const allSlots = meds.reduce((x, m) => x + m.times.length, 0)
@@ -99,9 +102,9 @@ router.get('/', (req, res) => {
     const dueSlots = meds.reduce((x, m) => x + m.times.filter(t => toMin(t) <= nowMinutes).length, 0)
     medStatus = taken >= allSlots ? 'done' : (taken > 0 || dueSlots > 0 ? 'partial' : 'none')
   }
-  const peace = !!db.prepare('SELECT id FROM peace_records WHERE date = ?').get(today)
-  const metricsToday = db.prepare('SELECT COUNT(*) AS c FROM health_metrics WHERE date = ?').get(today).c
-  const mom = { medStatus, peace, metricsRecorded: metricsToday > 0 }
+  const peace = !!db.prepare('SELECT id FROM peace_records WHERE member = ? AND date = ?').get(momMember, today)
+  const metricsToday = db.prepare('SELECT COUNT(*) AS c FROM health_metrics WHERE date = ? AND member = ?').get(today, momMember).c
+  const mom = { member: momMember, medStatus, peace, metricsRecorded: metricsToday > 0 }
 
   // 番茄钟
   const pomos = db.prepare('SELECT * FROM pomodoros WHERE date = ?').all(today)

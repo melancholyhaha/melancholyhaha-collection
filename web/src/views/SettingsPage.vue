@@ -78,6 +78,19 @@
         </el-form>
       </el-tab-pane>
 
+      <el-tab-pane label="家人" name="family">
+        <div class="family-add">
+          <el-input v-model="newMember" placeholder="家人称呼（如：妈妈、爸爸）" style="width: 220px" @keyup.enter="addMember" />
+          <el-button type="primary" @click="addMember">添加家人</el-button>
+        </div>
+        <div v-for="m in familyMembers" :key="m" class="family-row">
+          <span class="family-name">{{ m }}</span>
+          <el-button text type="danger" size="small" @click="removeMember(m)">移除</el-button>
+        </div>
+        <div v-if="!familyMembers.length" class="tip" style="margin-top: 8px">默认没有家人，添加后左侧导航「家人」组会出现对应页面。</div>
+        <div class="tip" style="margin-top: 8px">每位家人的用药 / 体检 / 报平安数据独立保存；移除家人仅隐藏导航入口，数据保留。</div>
+      </el-tab-pane>
+
       <el-tab-pane label="妈妈信息" name="mom">
         <el-form label-width="150px" style="max-width: 640px">
           <el-form-item label="常去医院">
@@ -86,10 +99,7 @@
           <el-form-item label="常用药清单">
             <el-input v-model="f.momMeds" type="textarea" :rows="3" placeholder="每行一个：药名 用法" />
           </el-form-item>
-          <el-form-item label="大字模式">
-            <el-switch v-model="f.bigFont" @change="saveSwitch('bigFont')" />
-            <span class="tip">（字号 ×1.5、按钮加大，按下即保存）</span>
-          </el-form-item>
+
           <el-form-item><el-button type="success" @click="saveTab('mom')">保存</el-button></el-form-item>
         </el-form>
       </el-tab-pane>
@@ -102,7 +112,10 @@
               <el-radio value="light">浅色</el-radio>
             </el-radio-group>
           </el-form-item>
-
+          <el-form-item label="大字模式">
+            <el-switch v-model="f.bigFont" @change="saveSwitch('bigFont')" />
+            <span class="tip">（字号 ×1.5、按钮加大，按下即保存）</span>
+          </el-form-item>
         </el-form>
       </el-tab-pane>
 
@@ -186,6 +199,7 @@ const periodsError = ref('')
 onMounted(async () => {
   if (!store.loaded) await store.load()
   Object.assign(f, store.s)
+  try { familyMembers.value = JSON.parse(store.s.familyMembers || '[]') } catch { familyMembers.value = [] }
   info.value = await get('/api/settings/info')
 })
 
@@ -223,7 +237,7 @@ const TAB_FIELDS = {
   term: ['semesterStart'],
   notify: ['leadMinutes', 'ddlRedHours', 'gameBudgetMinutes', 'medReminderOn'],
   me: ['userName', 'heightCm', 'weightKg', 'gpaScale', 'gpaTarget', 'dietMode'],
-  mom: ['momHospitals', 'momMeds', 'bigFont'],
+  mom: ['momHospitals', 'momMeds'],
   ui: ['theme'],
   periods: ['periods']
 }
@@ -242,6 +256,26 @@ function onTheme(v) {
 async function saveSwitch(key) {
   await store.save({ [key]: f[key] })
   ElMessage.success('已保存')
+}
+
+// 家人名单（设置里添加/移除，导航「家人」组动态显示）
+const familyMembers = ref([])
+const newMember = ref('')
+
+async function addMember() {
+  const n = (newMember.value || '').trim().slice(0, 10)
+  if (!n) return ElMessage.warning('请输入称呼')
+  if (familyMembers.value.includes(n)) return ElMessage.warning('已有该称呼')
+  familyMembers.value.push(n)
+  await store.save({ familyMembers: JSON.stringify(familyMembers.value) })
+  newMember.value = ''
+  ElMessage.success('已添加，导航「家人」组已更新')
+}
+
+async function removeMember(name) {
+  await ElMessageBox.confirm(`移除「${name}」？其页面数据仍保留，重新添加可恢复入口。`, '确认', { type: 'warning' })
+  familyMembers.value = familyMembers.value.filter(x => x !== name)
+  await store.save({ familyMembers: JSON.stringify(familyMembers.value) })
 }
 
 async function onTest() {
@@ -298,6 +332,9 @@ async function doReset() {
 
 <style scoped>
 .tip { color: var(--el-text-color-secondary); font-size: 12px; margin-left: 8px; }
+.family-add { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+.family-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--el-border-color-lighter); max-width: 360px; }
+.family-name { font-weight: 600; }
 .set-tabs { max-width: 720px; }
 .mono { font-family: Consolas, monospace; font-size: 13px; color: var(--el-text-color-regular); }
 .period-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }

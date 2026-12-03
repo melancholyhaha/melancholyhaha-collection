@@ -35,7 +35,8 @@ export const SETTINGS_DEFAULTS = {
   asrKey: '',
   momHospitals: '',
   momMeds: '',
-  homeCards: ''
+  homeCards: '',
+  familyMembers: '[]'
 }
 
 const router = Router()

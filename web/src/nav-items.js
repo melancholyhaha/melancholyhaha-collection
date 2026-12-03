@@ -16,7 +16,7 @@ export const NAV_ITEMS = [
   { path: '/fitness', name: '健身', icon: 'Basketball', group: '生活' },
   { path: '/diet', name: '饮食', icon: 'Apple', group: '生活' },
   { path: '/game', name: '游戏·娱乐', icon: 'VideoPlay', group: '生活' },
-  { path: '/mom', name: '妈妈', icon: 'User', group: '家人' },
+
   { path: '/stuff-docs', name: '证件', icon: 'Postcard', group: '杂项' },
   { path: '/stuff-items', name: '物品清单', icon: 'Box', group: '杂项' },
   { path: '/stuff-card', name: '校园卡', icon: 'CreditCard', group: '杂项' },

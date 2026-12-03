@@ -13,10 +13,14 @@ function loadSettings(db) {
   return s
 }
 
+// 家人维度：默认「妈妈」（历史数据迁移归妈妈）
+const memberOf = req => String(req.query.member || req.body?.member || '妈妈').slice(0, 20)
+
 // ---------- 药物管理 ----------
 router.get('/medications', (req, res) => {
   const db = getDb()
-  const rows = db.prepare('SELECT * FROM medications ORDER BY id').all()
+  const member = memberOf(req)
+  const rows = db.prepare('SELECT * FROM medications WHERE member = ? ORDER BY id').all(member)
   res.json(rows.map(r => ({ ...r, times: JSON.parse(r.times) })))
 })
 
@@ -39,8 +43,9 @@ router.post('/medications', (req, res) => {
   const db = getDb()
   const { name, dose = '', times } = req.body || {}
   if (!name || !Array.isArray(times) || !times.length) return res.status(400).json({ error: '药名与服药时间点必填' })
+  const member = memberOf(req)
   const s = loadSettings(db)
-  const info = db.prepare('INSERT INTO medications(name, dose, times) VALUES(?,?,?)').run(name, dose, JSON.stringify(times))
+  const info = db.prepare('INSERT INTO medications(name, dose, times, member) VALUES(?,?,?,?)').run(name, dose, JSON.stringify(times), member)
   const med = { id: info.lastInsertRowid, name, dose, times }
   syncMedReminders(db, med, s.medReminderOn !== false)
   res.json({ ok: true, id: info.lastInsertRowid })
@@ -69,6 +74,7 @@ router.delete('/medications/:id', (req, res) => {
 // ---------- 吃药记录 + 本周依从率 ----------
 router.get('/med-logs/week', (req, res) => {
   const db = getDb()
+  const member = memberOf(req)
   const now = req.query.now ? new Date(String(req.query.now)) : new Date()
   const today = todayStr(now)
   const weekDates = []
@@ -76,8 +82,8 @@ router.get('/med-logs/week', (req, res) => {
     const d = new Date(now); d.setDate(d.getDate() - i)
     weekDates.push(todayStr(d))
   }
-  const meds = db.prepare('SELECT * FROM medications ORDER BY id').all().map(r => ({ ...r, times: JSON.parse(r.times) }))
-  const logs = db.prepare('SELECT * FROM med_logs WHERE date >= ? ORDER BY date').all(weekDates[0])
+  const meds = db.prepare('SELECT * FROM medications WHERE member = ? ORDER BY id').all(member).map(r => ({ ...r, times: JSON.parse(r.times) }))
+  const logs = db.prepare('SELECT l.* FROM med_logs l JOIN medications m ON l.med_id = m.id WHERE l.date >= ? AND m.member = ? ORDER BY l.date').all(weekDates[0], member)
   const todayLogs = logs.filter(l => l.date === today)
   res.json({
     today: today,
@@ -105,7 +111,8 @@ router.post('/med-logs/take', (req, res) => {
 // ---------- 健康指标 ----------
 router.get('/metrics', (req, res) => {
   const db = getDb()
-  const rows = db.prepare('SELECT * FROM health_metrics ORDER BY date, id').all()
+  const member = memberOf(req)
+  const rows = db.prepare('SELECT * FROM health_metrics WHERE member = ? ORDER BY date, id').all(member)
   res.json(rows.map(r => ({ ...r, abnormal: isAbnormal(r.kind, r.value), name: METRIC_NAMES[r.kind] || r.kind })))
 })
 
@@ -117,8 +124,9 @@ router.post('/metrics', (req, res) => {
   const v = Number(value)
   if (!['bp_sys', 'bp_dia', 'sugar', 'heart'].includes(kind)) return res.status(400).json({ error: '指标类型不合法' })
   if (!(v > 0) || v > METRIC_LIMITS[kind]) return res.status(400).json({ error: `数值超出合理范围（0 < ${METRIC_NAMES[kind] || kind} ≤ ${METRIC_LIMITS[kind]}）` })
-  const info = db.prepare('INSERT INTO health_metrics(kind, value, date, created_at) VALUES(?,?,?,?)')
-    .run(kind, v, date || todayStr(), new Date().toISOString())
+  const member = memberOf(req)
+  const info = db.prepare('INSERT INTO health_metrics(kind, value, date, member, created_at) VALUES(?,?,?,?,?)')
+    .run(kind, v, date || todayStr(), member, new Date().toISOString())
   res.json({ ok: true, id: info.lastInsertRowid, abnormal: isAbnormal(kind, v) })
 })
 
@@ -130,19 +138,21 @@ router.delete('/metrics/:id', (req, res) => {
 // ---------- 一键报平安 ----------
 router.post('/peace', (req, res) => {
   const db = getDb()
+  const member = memberOf(req)
   const today = req.query.now ? todayStr(new Date(String(req.query.now))) : todayStr()
-  const note = req.body?.note || '妈今天很好'
-  db.prepare('INSERT INTO peace_records(date, note, created_at) VALUES(?,?,?) ON CONFLICT(date) DO UPDATE SET note=excluded.note')
-    .run(today, note, new Date().toISOString())
+  const note = req.body?.note || `${member}今天很好`
+  db.prepare('INSERT INTO peace_records(member, date, note, created_at) VALUES(?,?,?,?) ON CONFLICT(member, date) DO UPDATE SET note=excluded.note')
+    .run(member, today, note, new Date().toISOString())
   db.prepare('INSERT OR IGNORE INTO notification_log(reminder_id, type, title, trigger_key, fire_at, created_at) VALUES(NULL, ?, ?, ?, ?, ?)')
-    .run('peace', `妈妈已报平安：${note}`, `peace-${today}`, today, new Date().toISOString())
+    .run('peace', `${member}已报平安：${note}`, `peace-${today}`, today, new Date().toISOString())
   res.json({ ok: true, date: today, note })
 })
 
 router.get('/peace/today', (req, res) => {
   const db = getDb()
+  const member = memberOf(req)
   const today = req.query.now ? todayStr(new Date(String(req.query.now))) : todayStr()
-  const row = db.prepare('SELECT * FROM peace_records WHERE date = ?').get(today)
+  const row = db.prepare('SELECT * FROM peace_records WHERE member = ? AND date = ?').get(member, today)
   res.json({ peace: !!row, note: row?.note || '', date: row?.date || null })
 })
 
@@ -151,19 +161,21 @@ const CHECKUP_DIR = path.join(UPLOADS_DIR, 'checkup')
 fs.mkdirSync(CHECKUP_DIR, { recursive: true })
 
 router.get('/photos', (req, res) => {
-  res.json(getDb().prepare('SELECT * FROM checkup_photos ORDER BY id DESC').all())
+  const member = memberOf(req)
+  res.json(getDb().prepare('SELECT * FROM checkup_photos WHERE member = ? ORDER BY id DESC').all(member))
 })
 
 router.post('/photos', (req, res) => {
   const db = getDb()
+  const member = memberOf(req)
   const { dataUrl, note = '', date } = req.body || {}
   const m = String(dataUrl || '').match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/)
   if (!m) return res.status(400).json({ error: '请上传图片（png/jpg/webp）' })
   const ext = m[1] === 'jpeg' ? 'jpg' : m[1]
   const file = `checkup-${Date.now()}.${ext}`
   fs.writeFileSync(path.join(CHECKUP_DIR, file), Buffer.from(m[2], 'base64'))
-  const info = db.prepare('INSERT INTO checkup_photos(file, note, date, created_at) VALUES(?,?,?,?)')
-    .run(`uploads/checkup/${file}`, note, date || todayStr(), new Date().toISOString())
+  const info = db.prepare('INSERT INTO checkup_photos(file, note, date, member, created_at) VALUES(?,?,?,?,?)')
+    .run(`uploads/checkup/${file}`, note, date || todayStr(), member, new Date().toISOString())
   res.json({ ok: true, id: info.lastInsertRowid })
 })
 
@@ -179,14 +191,16 @@ router.delete('/photos/:id', (req, res) => {
 
 // ---------- 紧急联系人 ----------
 router.get('/contacts', (req, res) => {
-  res.json(getDb().prepare('SELECT * FROM emergency_contacts ORDER BY id').all())
+  const member = memberOf(req)
+  res.json(getDb().prepare('SELECT * FROM emergency_contacts WHERE member = ? ORDER BY id').all(member))
 })
 
 router.post('/contacts', (req, res) => {
   const db = getDb()
+  const member = memberOf(req)
   const { name, phone } = req.body || {}
   if (!name || !phone) return res.status(400).json({ error: '姓名与电话必填' })
-  const info = db.prepare('INSERT INTO emergency_contacts(name, phone) VALUES(?,?)').run(name, phone)
+  const info = db.prepare('INSERT INTO emergency_contacts(name, phone, member) VALUES(?,?,?)').run(name, phone, member)
   res.json({ ok: true, id: info.lastInsertRowid })
 })
 
@@ -197,16 +211,18 @@ router.delete('/contacts/:id', (req, res) => {
 
 // ---------- 步数 / 睡眠 ----------
 router.get('/steps', (req, res) => {
-  res.json(getDb().prepare('SELECT * FROM steps_sleep ORDER BY date DESC LIMIT 30').all())
+  const member = memberOf(req)
+  res.json(getDb().prepare('SELECT * FROM steps_sleep WHERE member = ? ORDER BY date DESC LIMIT 30').all(member))
 })
 
 router.post('/steps', (req, res) => {
   const db = getDb()
+  const member = memberOf(req)
   const { date, steps, sleep_hours } = req.body || {}
   const d = date || todayStr()
-  db.prepare(`INSERT INTO steps_sleep(date, steps, sleep_hours) VALUES(?,?,?)
+  db.prepare(`INSERT INTO steps_sleep(date, steps, sleep_hours, member) VALUES(?,?,?,?)
     ON CONFLICT(date) DO UPDATE SET steps=COALESCE(excluded.steps, steps_sleep.steps), sleep_hours=COALESCE(excluded.sleep_hours, steps_sleep.sleep_hours)`)
-    .run(d, steps ?? null, sleep_hours ?? null)
+    .run(d, steps ?? null, sleep_hours ?? null, member)
   res.json({ ok: true })
 })
 

@@ -1,11 +1,7 @@
 <template>
   <div class="mom-page">
     <div class="page-title">
-      妈妈 · 健康关怀
-      <div class="big-font-switch">
-        <span class="bf-label">大字模式</span>
-        <el-switch v-model="bigFont" size="large" @change="v => settings.save({ bigFont: v })" />
-      </div>
+      {{ member }} · 健康关怀
     </div>
 
     <!-- 一键报平安 -->
@@ -143,18 +139,18 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as echarts from 'echarts'
 import { get, post, put, del } from '../api'
-import { useSettingsStore } from '../stores/settings'
 import { useNoticeStore } from '../stores/notice'
 import VoiceInput from '../components/VoiceInput.vue'
 import DropUpload from '../components/DropUpload.vue'
 
-const settings = useSettingsStore()
+const route = useRoute()
 const notice = useNoticeStore()
-const bigFont = ref(false)
+const member = computed(() => decodeURIComponent(route.params.member || '妈妈'))
 const peace = ref({ peace: false, note: '', date: null })
 const medWeek = ref({ todayMeds: [], compliance: {} })
 const medForm = reactive({ name: '', dose: '', times: [] })
@@ -186,18 +182,18 @@ function onVoice(text, field) {
 }
 
 async function loadAll() {
-  bigFont.value = settings.bigFont
-  peace.value = await get('/api/mom/peace/today')
-  medWeek.value = await get('/api/mom/med-logs/week')
-  photos.value = await get('/api/mom/photos')
+  const q = `member=${encodeURIComponent(member.value)}`
+  peace.value = await get(`/api/mom/peace/today?${q}`)
+  medWeek.value = await get(`/api/mom/med-logs/week?${q}`)
+  photos.value = await get(`/api/mom/photos?${q}`)
   appointments.value = (await get('/api/reminders')).filter(r => r.type === 'custom')
-  contacts.value = await get('/api/mom/contacts')
-  stepsRows.value = await get('/api/mom/steps')
+  contacts.value = await get(`/api/mom/contacts?${q}`)
+  stepsRows.value = await get(`/api/mom/steps?${q}`)
   await loadMetrics()
 }
 
 async function loadMetrics() {
-  const rows = await get('/api/mom/metrics')
+  const rows = await get(`/api/mom/metrics?member=${encodeURIComponent(member.value)}`)
   await nextTick()
   renderChart(rows)
 }
@@ -229,8 +225,8 @@ function renderChart(rows) {
 }
 
 async function reportPeace() {
-  peace.value = await post('/api/mom/peace', { note: '妈今天很好' })
-  ElMessage.success('已记录：妈今天很好 ❤')
+  peace.value = await post('/api/mom/peace', { note: `${member.value}今天很好`, member: member.value })
+  ElMessage.success(`已记录：${member.value}今天很好 ❤`)
   notice.poll()
 }
 
@@ -240,20 +236,20 @@ async function takeMed(m, slot) {
     await notice.ack(u.logId)
   }
   ElMessage.success('已记录吃药')
-  medWeek.value = await get('/api/mom/med-logs/week')
+  medWeek.value = await get(`/api/mom/med-logs/week?member=${encodeURIComponent(member.value)}`)
 }
 
 async function addMed() {
   if (!medForm.name || !medForm.times.length) return ElMessage.warning('药名和时间点必填')
-  await post('/api/mom/medications', { ...medForm })
+  await post('/api/mom/medications', { ...medForm, member: member.value })
   medForm.name = ''; medForm.dose = ''; medForm.times = []
-  medWeek.value = await get('/api/mom/med-logs/week')
+  medWeek.value = await get(`/api/mom/med-logs/week?member=${encodeURIComponent(member.value)}`)
 }
 
 async function delMed(m) {
   await ElMessageBox.confirm(`删除药物「${m.name}」及其提醒？`, '确认', { type: 'warning' })
   await del(`/api/mom/medications/${m.id}`)
-  medWeek.value = await get('/api/mom/med-logs/week')
+  medWeek.value = await get(`/api/mom/med-logs/week?member=${encodeURIComponent(member.value)}`)
 }
 
 async function saveVitals() {
@@ -262,11 +258,11 @@ async function saveVitals() {
     const results = []
     if (vital.bp) {
       const parts = vital.bp.split(/[\/\s]+/).map(Number)
-      if (parts[0]) results.push(await post('/api/mom/metrics', { kind: 'bp_sys', value: parts[0], date: vital.date }))
-      if (parts[1]) results.push(await post('/api/mom/metrics', { kind: 'bp_dia', value: parts[1], date: vital.date }))
+      if (parts[0]) results.push(await post('/api/mom/metrics', { kind: 'bp_sys', value: parts[0], date: vital.date, member: member.value }))
+      if (parts[1]) results.push(await post('/api/mom/metrics', { kind: 'bp_dia', value: parts[1], date: vital.date, member: member.value }))
     }
-    if (vital.sugar) results.push(await post('/api/mom/metrics', { kind: 'sugar', value: Number(vital.sugar), date: vital.date }))
-    if (vital.heart) results.push(await post('/api/mom/metrics', { kind: 'heart', value: Number(vital.heart), date: vital.date }))
+    if (vital.sugar) results.push(await post('/api/mom/metrics', { kind: 'sugar', value: Number(vital.sugar), date: vital.date, member: member.value }))
+    if (vital.heart) results.push(await post('/api/mom/metrics', { kind: 'heart', value: Number(vital.heart), date: vital.date, member: member.value }))
     if (results.some(r => r.abnormal)) ElMessage.warning('⚠ 有数值异常，请留意身体状态')
     else ElMessage.success('已保存')
     vital.bp = ''; vital.sugar = ''; vital.heart = ''
@@ -285,16 +281,16 @@ function onPhotoFile(file) {
 
 async function uploadPhoto() {
   if (!photoDataUrl.value) return ElMessage.warning('先选择体检报告照片')
-  await post('/api/mom/photos', { dataUrl: photoDataUrl.value, note: photoNote.value })
+  await post('/api/mom/photos', { dataUrl: photoDataUrl.value, note: photoNote.value, member: member.value })
   photoDataUrl.value = ''; photoNote.value = ''
-  photos.value = await get('/api/mom/photos')
+  photos.value = await get(`/api/mom/photos?member=${encodeURIComponent(member.value)}`)
   ElMessage.success('已存档')
 }
 
 async function delPhoto(p) {
   await ElMessageBox.confirm('删除这份体检报告？', '确认', { type: 'warning' })
   await del(`/api/mom/photos/${p.id}`)
-  photos.value = await get('/api/mom/photos')
+  photos.value = await get(`/api/mom/photos?member=${encodeURIComponent(member.value)}`)
 }
 
 async function addAppt() {
@@ -312,14 +308,14 @@ async function delAppt(a) {
 
 async function addContact() {
   if (!contactForm.name || !contactForm.phone) return ElMessage.warning('姓名与电话必填')
-  await post('/api/mom/contacts', { ...contactForm })
+  await post('/api/mom/contacts', { ...contactForm, member: member.value })
   contactForm.name = ''; contactForm.phone = ''
-  contacts.value = await get('/api/mom/contacts')
+  contacts.value = await get(`/api/mom/contacts?member=${encodeURIComponent(member.value)}`)
 }
 
 async function delContact(c) {
   await del(`/api/mom/contacts/${c.id}`)
-  contacts.value = await get('/api/mom/contacts')
+  contacts.value = await get(`/api/mom/contacts?member=${encodeURIComponent(member.value)}`)
 }
 
 async function copyPhone(phone) {
@@ -338,19 +334,18 @@ async function copyPhone(phone) {
 }
 
 async function saveSteps() {
-  await post('/api/mom/steps', { ...stepsForm })
-  stepsRows.value = await get('/api/mom/steps')
+  await post('/api/mom/steps', { ...stepsForm, member: member.value })
+  stepsRows.value = await get(`/api/mom/steps?member=${encodeURIComponent(member.value)}`)
   ElMessage.success('已保存')
 }
 
 function onResize() { chart?.resize() }
 onMounted(() => { loadAll(); window.addEventListener('resize', onResize) })
 onUnmounted(() => { window.removeEventListener('resize', onResize); chart?.dispose() })
+watch(() => route.params.member, () => { loadAll() })
 </script>
 
 <style scoped>
-.big-font-switch { float: right; display: flex; align-items: center; gap: 8px; }
-.bf-label { font-size: 15px; font-weight: 600; }
 .peace-box { text-align: center; padding: 20px 0 24px; }
 .peace-btn { font-size: 22px !important; height: 64px !important; padding: 0 48px !important; border-radius: 14px !important; }
 .peace-note { margin-top: 10px; color: var(--el-color-success); font-weight: 600; font-size: 16px; }

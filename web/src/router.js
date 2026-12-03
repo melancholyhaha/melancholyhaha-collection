@@ -15,7 +15,7 @@ import StudyPage from './views/StudyPage.vue'
 import FitnessPage from './views/FitnessPage.vue'
 import DietPage from './views/DietPage.vue'
 import GamePage from './views/GamePage.vue'
-import MomPage from './views/MomPage.vue'
+import FamilyPage from './views/FamilyPage.vue'
 import StuffDocsPage from './views/StuffDocsPage.vue'
 import StuffItemsPage from './views/StuffItemsPage.vue'
 import StuffCardPage from './views/StuffCardPage.vue'
@@ -23,7 +23,7 @@ import StuffTravelPage from './views/StuffTravelPage.vue'
 import DiaryPage from './views/DiaryPage.vue'
 import { NAV_ITEMS, collectRoutePaths } from './nav-items.js'
 
-const VIEWS = { '/timetable': TimetablePage, '/todo': TodosPage, '/habits': HabitsPage, '/focus': FocusPage, '/finance': FinancePage, '/finance-income': FinanceIncomePage, '/finance-aa': FinanceAaPage, '/finance-sub': FinanceSubPage, '/finance-report': FinanceReportPage, '/study': StudyPage, '/fitness': FitnessPage, '/diet': DietPage, '/game': GamePage, '/mom': MomPage, '/stuff-docs': StuffDocsPage, '/stuff-items': StuffItemsPage, '/stuff-card': StuffCardPage, '/stuff-travel': StuffTravelPage, '/diary': DiaryPage }
+const VIEWS = { '/timetable': TimetablePage, '/todo': TodosPage, '/habits': HabitsPage, '/focus': FocusPage, '/finance': FinancePage, '/finance-income': FinanceIncomePage, '/finance-aa': FinanceAaPage, '/finance-sub': FinanceSubPage, '/finance-report': FinanceReportPage, '/study': StudyPage, '/fitness': FitnessPage, '/diet': DietPage, '/game': GamePage, '/stuff-docs': StuffDocsPage, '/stuff-items': StuffItemsPage, '/stuff-card': StuffCardPage, '/stuff-travel': StuffTravelPage, '/diary': DiaryPage }
 
 const router = createRouter({
   history: createWebHistory(),
@@ -35,6 +35,7 @@ const router = createRouter({
       component: VIEWS[p] || Placeholder,
       props: { name: p }
     })),
+    { path: '/family/:member', component: FamilyPage },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ]
 })

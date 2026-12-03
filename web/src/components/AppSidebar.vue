@@ -38,15 +38,25 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import * as Icons from '@element-plus/icons-vue'
 import { NAV_ITEMS, GROUP_ICONS } from '../nav-items.js'
+import { useSettingsStore } from '../stores/settings'
 
 const route = useRoute()
+const st = useSettingsStore()
+if (!st.loaded) st.load()
+
+// 家人组动态项（设置里添加的家人，默认无）
+const familyItems = computed(() => {
+  try { return JSON.parse(st.s.familyMembers || '[]').map(n => ({ path: `/family/${encodeURIComponent(n)}`, name: n, icon: 'User', group: '家人' })) } catch { return [] }
+})
+
 const groups = computed(() => {
   const g = {}
-  for (const i of NAV_ITEMS.filter(x => x.path !== '/')) (g[i.group] = g[i.group] || []).push(i)
+  for (const i of [...NAV_ITEMS.filter(x => x.path !== '/'), ...familyItems.value]) (g[i.group] = g[i.group] || []).push(i)
   return g
 })
 
 const openGroups = computed(() => {
+  if (route.path.startsWith('/family/')) return ['家人']
   const cur = NAV_ITEMS.find(x => x.path === route.path || (x.children || []).some(c => c.path === route.path))
   return cur ? [cur.group] : []
 })

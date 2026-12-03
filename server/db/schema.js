@@ -1,5 +1,5 @@
 // 全量建表 SQL（幂等，各业务阶段随实现启用）
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 6
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS settings (
@@ -233,7 +233,8 @@ CREATE TABLE IF NOT EXISTS medications (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
   dose TEXT DEFAULT '',
-  times TEXT NOT NULL DEFAULT '[]'
+  times TEXT NOT NULL DEFAULT '[]',
+  member TEXT NOT NULL DEFAULT '妈妈'
 );
 CREATE TABLE IF NOT EXISTS med_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -248,6 +249,7 @@ CREATE TABLE IF NOT EXISTS health_metrics (
   kind TEXT NOT NULL,
   value REAL NOT NULL,
   date TEXT NOT NULL,
+  member TEXT NOT NULL DEFAULT '妈妈',
   created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS checkup_photos (
@@ -255,24 +257,29 @@ CREATE TABLE IF NOT EXISTS checkup_photos (
   file TEXT NOT NULL,
   note TEXT DEFAULT '',
   date TEXT,
+  member TEXT NOT NULL DEFAULT '妈妈',
   created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS peace_records (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  date TEXT NOT NULL UNIQUE,
+  member TEXT NOT NULL DEFAULT '妈妈',
+  date TEXT NOT NULL,
   note TEXT DEFAULT '',
-  created_at TEXT
+  created_at TEXT,
+  UNIQUE(member, date)
 );
 CREATE TABLE IF NOT EXISTS emergency_contacts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
-  phone TEXT NOT NULL
+  phone TEXT NOT NULL,
+  member TEXT NOT NULL DEFAULT '妈妈'
 );
 CREATE TABLE IF NOT EXISTS steps_sleep (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   date TEXT NOT NULL UNIQUE,
   steps INTEGER,
-  sleep_hours REAL
+  sleep_hours REAL,
+  member TEXT NOT NULL DEFAULT '妈妈'
 );
 CREATE TABLE IF NOT EXISTS documents (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
