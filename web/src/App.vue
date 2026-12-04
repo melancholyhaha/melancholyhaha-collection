@@ -1,12 +1,14 @@
 <template>
   <el-container class="shell">
-    <el-aside width="210px" class="side">
+    <el-aside width="210px" class="side" :class="{ 'side-open': drawerOpen }">
       <AppSidebar />
     </el-aside>
+    <div class="side-mask" :class="{ show: drawerOpen }" @click="drawerOpen = false" />
     <el-main class="main">
       <router-view />
     </el-main>
   </el-container>
+  <el-button class="hamburger" :icon="Menu" circle @click="drawerOpen = true" />
   <div class="notice-wrap">
     <NoticeBell />
   </div>
@@ -17,10 +19,17 @@ import AppSidebar from './components/AppSidebar.vue'
 import NoticeBell from './components/NoticeBell.vue'
 import { useSettingsStore } from './stores/settings'
 import { useNoticeStore } from './stores/notice'
-import { onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { Menu } from '@element-plus/icons-vue'
+
 
 const settings = useSettingsStore()
 const notice = useNoticeStore()
+// 移动端抽屉侧栏：路由跳转后自动收起
+const route = useRoute()
+const drawerOpen = ref(false)
+watch(() => route.path, () => { drawerOpen.value = false })
 onMounted(() => {
   if (!settings.loaded) settings.load()
   notice.startPolling()
@@ -46,4 +55,28 @@ html.big-font .el-table { font-size: 16px; }
 html.big-font .el-tabs__item { font-size: 18px; }
 
 .page-title { font-size: 22px; font-weight: 600; margin: 4px 0 16px; }
+
+/* 移动端（<=768px）：侧栏变抽屉 + 汉堡按钮 + 表格横滚 */
+.hamburger { display: none; position: fixed; top: 10px; left: 10px; z-index: 2100; }
+.side-mask { display: none; }
+
+@media (max-width: 768px) {
+  .side {
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 2050;
+    transform: translateX(-100%); transition: transform .25s ease;
+    background: var(--el-bg-color);
+  }
+  .side.side-open { transform: translateX(0); }
+  .side-mask {
+    display: block; position: fixed; inset: 0; z-index: 2040;
+    background: rgba(0, 0, 0, .4); opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .side-mask.show { opacity: 1; pointer-events: auto; }
+  .hamburger { display: inline-flex; }
+  .main { padding: 52px 12px 16px; }
+  .notice-wrap { top: 10px; right: 10px; }
+  /* 表格窄屏防列压扁，内部整体可横向滑动（页面本身不出横滚条） */
+  .el-table .el-table__cell { white-space: nowrap; }
+  .el-table__inner-wrapper { overflow-x: auto; }
+}
 </style>

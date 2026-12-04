@@ -5,7 +5,7 @@
         <div class="home-date">{{ d.date }} <el-tag v-if="d.week" size="small">第 {{ d.week }} 教学周</el-tag></div>
         <div class="mood-line">
           <span class="mood-label">今天心情：</span>
-          <el-input v-model="moodInput" size="small" placeholder="一句话…" style="width: 260px" @keyup.enter="saveMood" />
+          <el-input v-model="moodInput" size="small" placeholder="一句话…" class="mood-input" @keyup.enter="saveMood" />
           <el-button size="small" type="primary" @click="saveMood">记下</el-button>
           <span v-if="d.mood?.content" class="mood-saved">已记：{{ d.mood.content }}</span>
         </div>
@@ -257,6 +257,7 @@ onMounted(load)
 .mood-line { display: flex; align-items: center; gap: 8px; }
 .mood-label { color: var(--el-text-color-secondary); }
 .mood-saved { color: var(--el-color-success); font-size: 13px; margin-left: 8px; }
+.mood-input { width: 260px; }
 .home-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: stretch; }
 .home-grid :deep(.el-col) { width: auto; max-width: none; flex-basis: auto; padding: 0; }
 .h-card { cursor: pointer; min-height: 150px; height: 100%; }
@@ -288,4 +289,16 @@ onMounted(load)
 .lamp.on { background: var(--el-color-success); color: #fff; }
 .lamp.warn { background: var(--el-color-warning); color: #fff; }
 .empty-line { color: var(--el-text-color-secondary); font-size: 13px; padding: 8px 0; }
+
+/* 移动端（<=768px）：顶部纵排、九宫格单列、心情行换行 */
+@media (max-width: 768px) {
+  .home-top { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .home-top > .el-button { align-self: flex-end; }
+  .home-date { font-size: 16px; white-space: nowrap; }
+  .mood-line { flex-wrap: wrap; }
+  .mood-input { width: 100%; }
+  .home-grid { grid-template-columns: 1fr; }
+  .diet-ring { flex-direction: column; align-items: flex-start; }
+  .protein-line { width: 100%; }
+}
 </style>
