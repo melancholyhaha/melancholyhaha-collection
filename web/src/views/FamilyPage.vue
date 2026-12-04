@@ -15,7 +15,7 @@
 
     <!-- 吃药 -->
     <el-card shadow="never" class="sec-card">
-      <template #header><b>💊 今日吃药</b><span class="sec-sub">本周依从率 {{ medWeek.compliance?.rate ?? '-' }}% · 漏服 {{ medWeek.compliance?.missed ?? 0 }} 次</span></template>
+      <template #header><b>💊 今日吃药</b><span class="sec-sub" v-if="medWeek.compliance?.rate == null">本周还没有用药记录</span><span class="sec-sub" v-else>本周依从率 {{ medWeek.compliance.rate }}% · 漏服 {{ medWeek.compliance.missed ?? 0 }} 次</span></template>
       <div v-if="!medWeek.todayMeds?.length" class="sec-empty">还没有设置药物，先添加一种药</div>
       <div v-for="m in medWeek.todayMeds" :key="m.id" class="med-row">
         <div class="med-name">{{ m.name }}<span class="med-dose">{{ m.dose }}</span></div>

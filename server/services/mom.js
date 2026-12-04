@@ -29,7 +29,7 @@ export function medCompliance(medications, logs, weekDates, today) {
   }
   const taken = logs.filter(l => l.status === 'taken').length
   const missed = Math.max(0, total - taken)
-  const rate = total > 0 ? Math.round(taken / total * 100) : 100
+  const rate = total > 0 ? Math.round(taken / total * 100) : null
   return { total, taken, missed, rate }
 }
 

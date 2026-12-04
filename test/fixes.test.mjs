@@ -1035,3 +1035,19 @@ test('Q3: 报平安 triggerKey 含家人名（多人不互相覆盖）', async (
   const keys = peaceRows.map(u => u.triggerKey)
   assert.equal(new Set(keys).size, keys.length, 'triggerKey 应每人独立（不互相覆盖）')
 })
+test('Q5: 无药物时依从率返回 null（不再显示 100%）', async () => {
+  const { medCompliance } = await import('../server/services/mom.js')
+  const empty = medCompliance([], [], ['2027-03-01'], '2027-03-01')
+  assert.equal(empty.total, 0)
+  assert.equal(empty.rate, null, '无药物时 rate 应为 null')
+  const per = [{ id: 1, times: ['08:00', '12:00', '20:00'] }]
+  const logs = [{ med_id: 1, date: '2027-03-01', time_label: '08:00', status: 'taken' }, { med_id: 1, date: '2027-03-01', time_label: '12:00', status: 'taken' }]
+  const r = medCompliance(per, logs, ['2027-03-01'], '2027-03-01')
+  assert.equal(r.total, 3)
+  assert.equal(r.taken, 2)
+  assert.equal(r.rate, 67, '2/3 应约 67%')
+  await put('/api/settings', { familyMembers: JSON.stringify(['爸爸', '妈妈']) })
+  const w = await j(await fetch(`${base}/api/mom/med-logs/week?member=${encodeURIComponent('爸爸')}&now=2027-03-01T10:00:00`))
+  assert.equal(w.compliance.rate, null, '接口无药物时 rate 应为 null')
+  assert.equal(w.compliance.total, 0)
+})
