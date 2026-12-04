@@ -18,8 +18,12 @@
               <el-radio-button value="4.0">4.0 制</el-radio-button>
               <el-radio-button value="5.0">5.0 制</el-radio-button>
             </el-radio-group>
-            <el-input-number v-model="target" :min="0" :max="5" :step="0.05" @change="loadGpa" />
-            <span class="tip">目标线</span>
+            <span class="gpa-ctrl-label">
+              <el-tooltip content="你希望达到的 GPA，用于计算差距" placement="top">
+                <span>目标 GPA</span>
+              </el-tooltip>
+            </span>
+            <el-input-number v-model="target" :min="0" :max="5" :step="0.05" aria-label="目标 GPA" @change="loadGpa" />
           </div>
         </div>
 
@@ -293,6 +297,7 @@ onMounted(loadAll)
 .gpa-gap.warn { color: var(--el-color-danger); }
 .gpa-gap.empty { color: var(--el-text-color-secondary); font-weight: normal; }
 .gpa-ctrl { display: flex; align-items: center; gap: 10px; }
+.gpa-ctrl-label { font-weight: 600; }
 .tip { color: var(--el-text-color-secondary); }
 .sim-box { border: 1px dashed var(--el-border-color); border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }
 .sim-title { font-weight: 600; margin-bottom: 10px; }
