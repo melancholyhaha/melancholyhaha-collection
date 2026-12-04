@@ -41,6 +41,41 @@ export const SETTINGS_DEFAULTS = {
 
 const router = Router()
 
+// 关键字段的范围/格式校验（未列出的白名单字段不校验，宽松接受）
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
+const SETTING_RULES = {
+  gpaScale: v => ['4.0', '5.0'].includes(String(v)) || '绩点制应为 4.0 或 5.0',
+  ddlRedHours: v => (Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 168) || '截止变红提前时长应为 1-168 的整数（小时）',
+  heightCm: v => (Number.isInteger(Number(v)) && Number(v) >= 50 && Number(v) <= 250) || '身高应为 50-250 的整数（cm）',
+  weightKg: v => (Number(v) >= 20 && Number(v) <= 300) || '体重应为 20-300（kg）',
+  leadMinutes: v => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 120) || '提醒提前时长应为 0-120 的整数（分钟）',
+  gameBudgetMinutes: v => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 1440) || '游戏每日预算应为 0-1440 的整数（分钟）',
+  theme: v => ['light', 'dark'].includes(String(v)) || '主题应为 light 或 dark',
+  familyMembers: v => {
+    let arr
+    try { arr = typeof v === 'string' ? JSON.parse(v) : v } catch { return '家人名单格式不合法' }
+    if (!Array.isArray(arr)) return '家人名单应为数组'
+    if (arr.length > 20) return '家人数量不能超过 20'
+    if (arr.some(m => typeof m !== 'string' || m.trim().length < 1 || m.trim().length > 20)) return '家人称呼应为 1-20 字符'
+    return true
+  },
+  homeCards: v => {
+    let obj
+    try { obj = typeof v === 'string' ? JSON.parse(v) : v } catch { return '首页板块设置格式不合法' }
+    if (typeof obj !== 'object' || Array.isArray(obj) || obj === null) return '首页板块设置应为对象'
+    return true
+  },
+  periods: v => {
+    let arr
+    try { arr = typeof v === 'string' ? JSON.parse(v) : v } catch { return '作息表格式不合法' }
+    if (!Array.isArray(arr)) return '作息表应为数组'
+    for (const p of arr) {
+      if (!p || typeof p !== 'object' || !TIME_RE.test(String(p.start || '')) || !TIME_RE.test(String(p.end || ''))) return '作息表每项应包含合法的 start 与 end（HH:mm）'
+    }
+    return true
+  }
+}
+
 router.get('/', (req, res) => {
   const db = getDb()
   const rows = db.prepare('SELECT key, value FROM settings').all()
@@ -55,12 +90,25 @@ router.put('/', (req, res) => {
   const db = getDb()
   const body = req.body || {}
   if (typeof body !== 'object' || Array.isArray(body)) return res.status(400).json({ error: 'body 应为对象' })
+  // 白名单过滤 + 关键字段校验：白名单外的键直接忽略（不报错，方便前端多传）；非法值 400 并说清字段与允许范围
+  const errors = []
+  const entries = []
+  for (const [k, v] of Object.entries(body)) {
+    if (!(k in SETTINGS_DEFAULTS)) continue
+    const rule = SETTING_RULES[k]
+    if (rule) {
+      const ok = rule(v)
+      if (ok !== true) { errors.push(`${k}：${ok}`); continue }
+    }
+    entries.push([k, v])
+  }
+  if (errors.length) return res.status(400).json({ error: errors.join('；') })
   const up = db.prepare('INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
-  const tx = db.transaction(entries => {
-    for (const [k, v] of Object.entries(entries)) up.run(k, JSON.stringify(v))
+  const tx = db.transaction(items => {
+    for (const [k, v] of items) up.run(k, JSON.stringify(v))
   })
-  tx(body)
-  res.json({ ok: true, saved: Object.keys(body) })
+  tx(entries)
+  res.json({ ok: true, saved: entries.map(e => e[0]) })
 })
 
 // ---------- 数据信息 ----------
