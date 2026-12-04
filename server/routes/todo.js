@@ -111,6 +111,11 @@ router.post('/habits', (req, res) => {
   const sched = Array.isArray(schedule) && schedule.length ? JSON.stringify(schedule.map(Number)) : null
   const sd = start_date || null
   const ed = end_date || null
+  const rangeErrors = []
+  if (sd && !DATE_RE.test(sd)) rangeErrors.push('日期格式应为 YYYY-MM-DD')
+  if (ed && !DATE_RE.test(ed)) rangeErrors.push('日期格式应为 YYYY-MM-DD')
+  if (rangeErrors.length === 0 && sd && ed && sd > ed) rangeErrors.push('开始日期不能晚于结束日期')
+  if (rangeErrors.length) return res.status(400).json({ error: rangeErrors.join('；') })
   const info = db.prepare('INSERT INTO habits(name, schedule, start_date, end_date, created_at) VALUES(?,?,?,?,?)').run(name, sched, sd, ed, new Date().toISOString())
   res.json({ ok: true, id: info.lastInsertRowid })
 })
@@ -126,6 +131,12 @@ router.put('/habits/:id', (req, res) => {
     : cur.schedule
   const sd = b.start_date !== undefined ? (b.start_date || null) : cur.start_date
   const ed = b.end_date !== undefined ? (b.end_date || null) : cur.end_date
+  const rangeErrors = []
+  // 只校验显式传入的日期格式；既有值为历史脏格式时不拦截其他字段的更新
+  if (b.start_date !== undefined && sd && !DATE_RE.test(sd)) rangeErrors.push('日期格式应为 YYYY-MM-DD')
+  if (b.end_date !== undefined && ed && !DATE_RE.test(ed)) rangeErrors.push('日期格式应为 YYYY-MM-DD')
+  if (rangeErrors.length === 0 && sd && ed && DATE_RE.test(sd) && DATE_RE.test(ed) && sd > ed) rangeErrors.push('开始日期不能晚于结束日期')
+  if (rangeErrors.length) return res.status(400).json({ error: rangeErrors.join('；') })
   db.prepare('UPDATE habits SET name=?, schedule=?, start_date=?, end_date=? WHERE id=?').run(name, sched, sd, ed, cur.id)
   res.json({ ok: true })
 })

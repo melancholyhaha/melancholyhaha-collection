@@ -960,3 +960,31 @@ test('P5: 习惯打卡补打卡与日期校验', async () => {
     await del(`/api/todo/habits/${h.id}`)
   }
 })
+test('P6: 习惯时间段格式与先后校验', async () => {
+  // 先后颠倒 → 400
+  const r1 = await post('/api/todo/habits', { name: 'P6a', start_date: '2026-12-31', end_date: '2026-12-01' })
+  assert.equal(r1.status, 400)
+  const e1 = await r1.json()
+  assert.ok(e1.error.includes('开始日期不能晚于结束日期'), e1.error)
+  // 合法区间 → 200
+  const r2 = await post('/api/todo/habits', { name: 'P6b', start_date: '2026-12-01', end_date: '2026-12-31' })
+  assert.equal(r2.status, 200, '合法区间应保存成功')
+  const b2 = await r2.json()
+  // 都为空 → 长期习惯 → 200
+  const r3 = await post('/api/todo/habits', { name: 'P6c', start_date: '', end_date: '' })
+  assert.equal(r3.status, 200, '都为空应保存成功（长期习惯）')
+  const b3 = await r3.json()
+  // PUT 更新为颠倒区间 → 400
+  const r4 = await put(`/api/todo/habits/${b3.id}`, { start_date: '2026-12-31', end_date: '2026-12-01' })
+  assert.equal(r4.status, 400)
+  // PUT 其他字段（时间段为空）→ 200
+  const r5 = await put(`/api/todo/habits/${b3.id}`, { name: 'P6c改名' })
+  assert.equal(r5.status, 200, '时间段为空时更新其他字段不受影响')
+  // 格式错误 → 400
+  const r6 = await post('/api/todo/habits', { name: 'P6d', start_date: '2026/12/01' })
+  assert.equal(r6.status, 400)
+  const e6 = await r6.json()
+  assert.ok(e6.error.includes('日期格式应为 YYYY-MM-DD'), e6.error)
+  await del(`/api/todo/habits/${b2.id}`)
+  await del(`/api/todo/habits/${b3.id}`)
+})
