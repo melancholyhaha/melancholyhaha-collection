@@ -1308,6 +1308,23 @@ test('S2: 情绪曲线 y 轴标签渲染配置', async () => {
   assert.ok(/formatter: v => moods\[v - 1\] \|\| ''/.test(src), 'emoji 标签映射保留')
   assert.ok(/min: 1, max: 7, interval: 1/.test(src), '刻度应落在整数 1-7（根因修复：0.5 起步刻度导致 moods[v-1] 全 undefined）')
 })
+
+test('U2: 物品清单前端分类（表格列+表单输入）', async () => {
+  const fs2 = await import('node:fs')
+  const src = fs2.readFileSync('web/src/views/StuffItemsPage.vue', 'utf8')
+  assert.ok(src.includes('label="分类"'), '表格应有分类列')
+  assert.ok(src.includes("row.category || '—'"), '空分类应显示 —')
+  assert.ok(src.includes('allow-create'), '分类应支持自定义输入')
+  assert.ok(src.includes('itemForm.category'), '表单应绑定分类')
+  assert.ok(src.includes("'日用品'"), '应含预设分类选项')
+  // 端到端：分类空字符串保存不报错
+  const r = await j(await post('/api/stuff/items', { name: 'U2无分类物品', category: '' }))
+  assert.ok(r.id > 0, '空分类应保存成功（存空字符串）')
+  const list = await j(await fetch(`${base}/api/stuff/items`))
+  const item = list.find(x => x.id === r.id)
+  assert.equal(item.category, '', '空分类应存空字符串')
+  await del(`/api/stuff/items/${r.id}`)
+})
 test('S5: 物品清单 category 字段落库', async () => {
   const r = await j(await post('/api/stuff/items', { name: 'S5雨伞', category: '日用品', location: '宿舍' }))
   assert.ok(r.id > 0)
