@@ -12,8 +12,10 @@
             <b>{{ d.name }}</b>
             <el-tag size="small">{{ d.kind }}</el-tag>
           </div>
-          <div class="doc-exp" :class="{ red: d.expiring }">
-            {{ d.expired ? '已过期' : `剩 ${d.daysUntil} 天` }}（{{ d.expire_date || '无有效期' }}）
+          <div class="doc-exp" :class="{ red: d.expiring || d.expired }">
+            <span v-if="!d.expire_date">长期有效</span>
+            <span v-else-if="d.expired">已过期 {{ Math.abs(d.daysUntil) }} 天（{{ d.expire_date }}）</span>
+            <span v-else>剩 {{ d.daysUntil }} 天（{{ d.expire_date }}）</span>
           </div>
           <div class="doc-note">{{ d.note }}</div>
           <el-button text type="danger" size="small" style="margin-top: 6px" @click="delDoc(d)">删除</el-button>
