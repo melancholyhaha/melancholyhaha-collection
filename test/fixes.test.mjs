@@ -834,7 +834,7 @@ test('M4: 日记心情七级与语音移除', async () => {
   assert.ok(!src.includes('VoiceInput'), '日记页不应再引用语音输入')
   assert.ok(!src.includes('点麦克风'), 'placeholder 不应再提示语音')
   assert.ok(/\['😭', '😢', '😕', '😐', '🙂', '😄', '🤩'\]/.test(src), '心情应升级为七级')
-  assert.ok(/max: 7\.5/.test(src), '情绪曲线 y 轴上限应到 7')
+  assert.ok(/min: 1, max: 7, interval: 1/.test(src), '情绪曲线 y 轴刻度应为整数 1-7')
 })
 test('N1: 导航家人栏常驻并可点击直接添加家人', async () => {
   const fs = await import('node:fs')
@@ -1306,6 +1306,7 @@ test('S2: 情绪曲线 y 轴标签渲染配置', async () => {
   assert.ok(/axisLabel: \{ fontSize: 16, width: 42, overflow: 'truncate', margin: 8, formatter: v => moods\[v - 1\]/.test(src), 'y 轴标签应加大字号与宽度防裁剪')
   assert.ok(/grid: \{ left: 64/.test(src), 'grid 左侧应预留标签空间')
   assert.ok(/formatter: v => moods\[v - 1\] \|\| ''/.test(src), 'emoji 标签映射保留')
+  assert.ok(/min: 1, max: 7, interval: 1/.test(src), '刻度应落在整数 1-7（根因修复：0.5 起步刻度导致 moods[v-1] 全 undefined）')
 })
 test('S5: 物品清单 category 字段落库', async () => {
   const r = await j(await post('/api/stuff/items', { name: 'S5雨伞', category: '日用品', location: '宿舍' }))
