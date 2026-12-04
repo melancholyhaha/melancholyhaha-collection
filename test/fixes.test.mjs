@@ -73,6 +73,7 @@ test('H4: 游戏计时刷新恢复（开始时间折算时长）', async () => {
   assert.equal(restoreGameTimer(null), null)
 })
 test('M1: 吃药提醒 pending 附带时间点，横幅可直通已吃', async () => {
+  await put('/api/settings', { familyMembers: JSON.stringify(['妈妈']) })
   await post('/api/mom/medications', { name: 'M1药', dose: '1片', times: ['07:30', '21:30'] })
   const p = await j(await fetch(`${base}/api/reminders/pending?now=2027-03-01T07:40:00`))
   const med = p.fresh.find(f => f.type === 'medication')
@@ -118,6 +119,7 @@ test('M3: 周统计改为自然周（周一为起点）', async () => {
   await del(`/api/entertainment/games/${g.id}`)
 })
 test('M4: 健康指标数值范围校验', async () => {
+  await put('/api/settings', { familyMembers: JSON.stringify(['妈妈']) })
   const bad1 = await post('/api/mom/metrics', { kind: 'bp_sys', value: 9999 })
   assert.equal(bad1.status, 400)
   const bad2 = await post('/api/mom/metrics', { kind: 'heart', value: 500 })
@@ -1008,4 +1010,16 @@ test('P6: 习惯时间段格式与先后校验', async () => {
   assert.ok(e6.error.includes('日期格式应为 YYYY-MM-DD'), e6.error)
   await del(`/api/todo/habits/${b2.id}`)
   await del(`/api/todo/habits/${b3.id}`)
+})
+test('Q2: memberOf 默认取名单首位，空名单报错', async () => {
+  await put('/api/settings', { familyMembers: JSON.stringify(['爸爸']) })
+  const r1 = await j(await post('/api/mom/peace?now=2027-03-01T09:00:00', { note: '爸爸很好' }))
+  assert.equal(r1.date, '2027-03-01')
+  const today = await j(await fetch(`${base}/api/mom/peace/today?member=${encodeURIComponent('爸爸')}&now=2027-03-01T09:00:00`))
+  assert.equal(today.note, '爸爸很好', '漏传 member 应记到名单首位')
+  await put('/api/settings', { familyMembers: '[]' })
+  const r2 = await post('/api/mom/peace?now=2027-03-01T09:00:00', { note: '没人' })
+  assert.equal(r2.status, 400)
+  const e2 = await r2.json()
+  assert.ok(e2.error.includes('请先在设置里添加家人'), e2.error)
 })

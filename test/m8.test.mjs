@@ -49,7 +49,7 @@ test('吃药依从统计纯函数', () => {
 })
 
 test('A14: 药物管理 + 每日提醒规则注册 + 开关控制', async () => {
-  await put('/api/settings', { medReminderOn: true })
+  await put('/api/settings', { medReminderOn: true, familyMembers: JSON.stringify(['妈妈']) })
   const m = await j(await post('/api/mom/medications', { name: '降压药', dose: '5mg', times: ['08:00', '20:00'] }))
   assert.ok(m.id > 0)
   let reminders = await j(await fetch(`${base}/api/reminders`))

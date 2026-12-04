@@ -25,7 +25,7 @@ const put = (p, body) => fetch(base + p, { method: 'PUT', headers: { 'Content-Ty
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 
 test('M10 前置: 准备九卡数据', async () => {
-  await put('/api/settings', { semesterStart: '2026-11-30', gameBudgetMinutes: 120 })
+  await put('/api/settings', { semesterStart: '2026-11-30', gameBudgetMinutes: 120, familyMembers: JSON.stringify(['妈妈']) })
   await post('/api/timetable/courses', { name: '高等数学', weekday: 2, startTime: '10:00', endTime: '11:40', weekStart: 1, weekEnd: 16, weekType: 'all', force: true })
   await post('/api/todo/todos', { title: '今晚交实验报告', due_at: '2026-12-01 22:00' })
   await put('/api/finance/budgets', { '吃饭': 1000 })
