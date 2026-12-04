@@ -1645,3 +1645,9 @@ test('X4: 「支持语音」文案条件渲染（asrKey 空时整句不渲染）
   assert.ok(!/<span class="sec-sub">支持语音/.test(src), '不应再有无条件的支持语音说明')
   assert.ok(/asrConfigured\.value = \!\!String\(s\.asrKey \|\| ''\)\.trim\(\)/.test(src), 'asrKey 判空应按非空字符串（兼容 Y1 掩码）')
 })
+test('Z6: 番茄钟未开始时不显示「放弃」按钮', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/FocusPage.vue', 'utf8')
+  assert.ok(/<el-button v-if="running \|\| secondsLeft < totalSeconds"[^>]*@click="giveUp">放弃<\/el-button>/.test(src), '放弃按钮应只在运行或暂停中出现')
+  assert.ok(!/<el-button size="large" round @click="giveUp">/.test(src), '不应再有无条件的放弃按钮')
+})

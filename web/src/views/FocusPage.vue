@@ -11,7 +11,7 @@
       <div class="focus-btns">
         <el-button v-if="!running" type="primary" size="large" round @click="startTimer">{{ secondsLeft < totalSeconds ? '继续' : '开始专注' }}</el-button>
         <el-button v-else type="warning" size="large" round @click="pauseTimer">暂停</el-button>
-        <el-button size="large" round @click="giveUp">放弃</el-button>
+        <el-button v-if="running || secondsLeft < totalSeconds" size="large" round @click="giveUp">放弃</el-button>
       </div>
       <div class="focus-link">
         <el-select v-model="linkTodo" clearable placeholder="关联待办（可选）" style="width: 260px">
