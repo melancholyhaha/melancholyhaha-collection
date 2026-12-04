@@ -38,7 +38,7 @@
 
     <!-- 健康指标 -->
     <el-card shadow="never" class="sec-card">
-      <template #header><b>🩺 血压 / 血糖 / 心率</b><span class="sec-sub">支持语音：点麦克风说"135 85"</span></template>
+      <template #header><b>🩺 血压 / 血糖 / 心率</b><span class="sec-sub" v-if="asrConfigured">支持语音：点麦克风说"135 85"</span></template>
       <div class="vital-form">
         <div class="vital-item">
           <label>血压（收缩/舒张）</label>

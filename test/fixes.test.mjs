@@ -1638,3 +1638,10 @@ test('Y3: 手机端三处（设置 tab 横滑/习惯行纵排/三餐卡单列+�
   assert.ok(/\.meal-actions \{ flex-wrap: wrap; \}/.test(diet), '三餐行应允许换行')
   assert.ok(/\.meal-actions \.el-select \{ flex: 1 1 100% !important; \}/.test(diet), '食物选择器应独占一行（+ 按钮不超出屏幕）')
 })
+test('X4: 「支持语音」文案条件渲染（asrKey 空时整句不渲染）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/FamilyPage.vue', 'utf8')
+  assert.ok(/<span class="sec-sub" v-if="asrConfigured">支持语音：点麦克风说"135 85"<\/span>/.test(src), '支持语音说明应随 asrConfigured 条件渲染')
+  assert.ok(!/<span class="sec-sub">支持语音/.test(src), '不应再有无条件的支持语音说明')
+  assert.ok(/asrConfigured\.value = \!\!String\(s\.asrKey \|\| ''\)\.trim\(\)/.test(src), 'asrKey 判空应按非空字符串（兼容 Y1 掩码）')
+})
