@@ -23,6 +23,23 @@ export function getDb() {
   return db
 }
 
+// familyMembers 双重编码修正：value 解析一层后若仍是字符串，再解析为单层数组并回写（导出以便测试）
+export function fixFamilyMembersDoubleEncoding(db) {
+  const row = db.prepare("SELECT value FROM settings WHERE key = 'familyMembers'").get()
+  if (!row) return false
+  let parsed
+  try { parsed = JSON.parse(row.value) } catch { return false }
+  if (typeof parsed !== 'string') return false
+  try {
+    const inner = JSON.parse(parsed)
+    if (Array.isArray(inner)) {
+      db.prepare("UPDATE settings SET value = ? WHERE key = 'familyMembers'").run(JSON.stringify(inner))
+      return true
+    }
+  } catch { /* 无法解析则不动 */ }
+  return false
+}
+
 function migrate(db) {
   const v = db.pragma('user_version', { simple: true })
   if (v < 1) {
@@ -86,6 +103,10 @@ function migrate(db) {
   if (v < 9) {
     try { db.exec('ALTER TABLE items ADD COLUMN category TEXT DEFAULT \'\'') } catch { /* 新库已含该列 */ }
     db.pragma('user_version = 9')
+  }
+  if (v < 10) {
+    fixFamilyMembersDoubleEncoding(db)
+    db.pragma('user_version = 10')
   }
   seed(db)
 }

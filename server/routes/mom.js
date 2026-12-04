@@ -2,7 +2,7 @@ import { Router } from 'express'
 import fs from 'node:fs'
 import path from 'node:path'
 import { getDb, todayStr, UPLOADS_DIR } from '../db/index.js'
-import { isAbnormal, METRIC_NAMES, medCompliance } from '../services/mom.js'
+import { isAbnormal, METRIC_NAMES, medCompliance, toMemberArray } from '../services/mom.js'
 import { resolveNow } from '../services/time.js'
 
 const router = Router()
@@ -18,10 +18,7 @@ function loadSettings(db) {
 // 读操作（GET）空名单兜底「妈妈」（展示层不拦，历史数据仍可见）
 // 写操作（POST/PUT）空名单 → 400「请先在设置里添加家人」（避免新数据记到不存在的人名下）
 function parseFamilyList(db) {
-  const s = loadSettings(db)
-  let members = []
-  try { members = JSON.parse(s.familyMembers || '[]') } catch { members = [] }
-  return Array.isArray(members) ? members : []
+  return toMemberArray(loadSettings(db).familyMembers)
 }
 
 function memberOf(req, db) {

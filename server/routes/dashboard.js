@@ -6,6 +6,7 @@ import { budgetLevel, byCategory } from '../services/finance.js'
 import { calcGoals } from '../services/diet.js'
 import { PART_NAMES } from '../services/fitness.js'
 import { resolveNow } from '../services/time.js'
+import { toMemberArray } from '../services/mom.js'
 
 const router = Router()
 
@@ -92,8 +93,7 @@ router.get('/', (req, res) => {
   }))
 
   // 家人健康关怀：名单里每个家人都算一遍（空名单兼容旧数据按「妈妈」展示）
-  let familyMembers = []
-  try { familyMembers = JSON.parse(s.familyMembers || '[]') } catch { familyMembers = [] }
+  let familyMembers = toMemberArray(s.familyMembers)
   if (!familyMembers.length) familyMembers = ['妈妈']
   const family = familyMembers.map(m => {
     const member = String(m).slice(0, 20)

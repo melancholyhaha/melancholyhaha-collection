@@ -95,12 +95,17 @@ router.put('/', (req, res) => {
   const entries = []
   for (const [k, v] of Object.entries(body)) {
     if (!(k in SETTINGS_DEFAULTS)) continue
+    let val = v
     const rule = SETTING_RULES[k]
     if (rule) {
       const ok = rule(v)
       if (ok !== true) { errors.push(`${k}：${ok}`); continue }
+      // familyMembers：无论传字符串（JSON）还是数组，统一规范为单层 JSON 数组存储
+      if (k === 'familyMembers') {
+        try { val = typeof v === 'string' ? JSON.parse(v) : v } catch { /* 校验已拦 */ }
+      }
     }
-    entries.push([k, v])
+    entries.push([k, val])
   }
   if (errors.length) return res.status(400).json({ error: errors.join('；') })
   const up = db.prepare('INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')

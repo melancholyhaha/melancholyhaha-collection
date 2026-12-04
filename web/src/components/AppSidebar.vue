@@ -44,6 +44,7 @@ import * as Icons from '@element-plus/icons-vue'
 import { NAV_ITEMS, GROUP_ICONS } from '../nav-items.js'
 import { useSettingsStore } from '../stores/settings'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { toMemberArray } from '../utils/member.js'
 
 const route = useRoute()
 const st = useSettingsStore()
@@ -51,7 +52,7 @@ if (!st.loaded) st.load()
 
 // 家人组动态项（设置里添加的家人，默认无）
 const familyItems = computed(() => {
-  try { return JSON.parse(st.s.familyMembers || '[]').map(n => ({ path: `/family/${encodeURIComponent(n)}`, name: n, icon: 'User', group: '家人' })) } catch { return [] }
+  return toMemberArray(st.s.familyMembers).map(n => ({ path: `/family/${encodeURIComponent(n)}`, name: n, icon: 'User', group: '家人' }))
 })
 
 const groups = computed(() => {
@@ -80,7 +81,7 @@ async function onAddFamily() {
     if (!n) return
     const list = familyItems.value.map(x => x.name)
     if (list.includes(n)) { ElMessage.warning('已有该称呼'); return }
-    await st.save({ familyMembers: JSON.stringify([...list, n]) })
+    await st.save({ familyMembers: [...list, n] })
     ElMessage.success(`已添加「${n}」`)
   } catch { /* 取消 */ }
 }

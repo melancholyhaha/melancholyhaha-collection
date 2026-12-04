@@ -843,7 +843,7 @@ test('N1: 导航家人栏常驻并可点击直接添加家人', async () => {
   assert.ok(/class="family-add-item" @click="onAddFamily"/.test(src), '添加入口应渲染为导航同款条目')
   assert.ok(/async function onAddFamily\(\)/.test(src), '点击应触发添加家人')
   assert.ok(/ElMessageBox\.prompt/.test(src), '应弹出输入称呼对话框')
-  assert.ok(/st\.save\(\{ familyMembers: JSON\.stringify\(\[\.\.\.list, n\]\) \}\)/.test(src), '添加应保存到家人名单')
+  assert.ok(/st\.save\(\{ familyMembers: \[\.\.\.list, n\] \}\)/.test(src), '添加应保存到家人名单（数组形式）')
   const set = fs.readFileSync('web/src/views/SettingsPage.vue', 'utf8')
   assert.ok(set.includes('左侧导航「家人」组里添加'), '设置页提示应同步导航添加方式')
 })
@@ -1278,6 +1278,20 @@ test('R5: settings 白名单与关键字段校验', async () => {
   // 恢复默认（避免污染后续测试）
   await put('/api/settings', { theme: 'dark', gpaScale: '4.0', ddlRedHours: 24, heightCm: 170 })
 })
+
+test('V3: familyMembers 双重编码迁移修正', async () => {
+  const { fixFamilyMembersDoubleEncoding } = await import('../server/db/index.js')
+  const Database = (await import('better-sqlite3')).default
+  const mem = new Database(':memory:')
+  mem.exec('CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT)')
+  mem.prepare("INSERT INTO settings(key, value) VALUES('familyMembers', ?)").run('"[\\"爸爸\\"]"')
+  const before = mem.prepare("SELECT value FROM settings WHERE key = 'familyMembers'").get()
+  assert.equal(JSON.parse(before.value), '["爸爸"]', '构造双重编码老数据')
+  fixFamilyMembersDoubleEncoding(mem)
+  const after = mem.prepare("SELECT value FROM settings WHERE key = 'familyMembers'").get()
+  assert.deepEqual(JSON.parse(after.value), ['爸爸'], '双重编码应修正为单层数组')
+  mem.close()
+})
 test('S1: asr 降级通道与空密钥提示', async () => {
   await put('/api/settings', { aiKey: 'x', asrKey: '' })
   const r1 = await post('/api/ai/asr', { audio: 'data:audio/webm;base64,AAAA' })
@@ -1344,4 +1358,29 @@ test('T1: 健康指标上下限告警（4 指标各 3 样本）', async () => {
   for (const [kind, value, expected] of cases) {
     assert.equal(isAbnormal(kind, value), expected, `${kind}=${value} 应为 ${expected}`)
   }
+})
+test('V3: 家人名单双格式读写与验收链路', async () => {
+  // 1. 双格式都能读
+  await put('/api/settings', { familyMembers: ['爸爸', '奶奶'] })
+  let d = await j(await fetch(`${base}/api/dashboard?now=2027-03-01T09:00:00`))
+  assert.deepEqual(d.mom.family.map(x => x.member), ['爸爸', '奶奶'], '数组格式写入应可读')
+  await put('/api/settings', { familyMembers: '["爸爸","奶奶"]' })
+  d = await j(await fetch(`${base}/api/dashboard?now=2027-03-01T09:00:00`))
+  assert.deepEqual(d.mom.family.map(x => x.member), ['爸爸', '奶奶'], '字符串格式写入应可读')
+  // 2. 写操作默认取首位
+  const pr = await j(await post('/api/mom/peace?now=2027-03-01T09:00:00', { note: 'x' }))
+  assert.equal(pr.date, '2027-03-01')
+  const pt = await j(await fetch(`${base}/api/mom/peace/today?now=2027-03-01T09:10:00`))
+  assert.equal(pt.peace, true, '名单首位的报平安应可读回')
+  // 3. 删一个不误伤
+  const dr = await del('/api/mom/member/' + encodeURIComponent('奶奶'))
+  assert.equal(dr.status, 200)
+  const s = await j(await fetch(`${base}/api/settings`))
+  assert.deepEqual(s.familyMembers, ['爸爸'], '删一个不误伤（剩爸爸）')
+  // 4. 空名单才拦
+  await put('/api/settings', { familyMembers: [] })
+  const pr2 = await post('/api/mom/peace?now=2027-03-01T09:00:00', { note: 'x' })
+  assert.equal(pr2.status, 400)
+  const e = await pr2.json()
+  assert.ok(e.error.includes('请先在设置里添加家人'), e.error)
 })

@@ -196,6 +196,7 @@ import { reactive, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useSettingsStore } from '../stores/settings'
 import { get, post, put, del } from '../api'
+import { toMemberArray } from '../utils/member.js'
 import DropUpload from '../components/DropUpload.vue'
 
 const store = useSettingsStore()
@@ -214,7 +215,7 @@ const periodsError = ref('')
 onMounted(async () => {
   if (!store.loaded) await store.load()
   Object.assign(f, store.s)
-  try { familyMembers.value = JSON.parse(store.s.familyMembers || '[]') } catch { familyMembers.value = [] }
+  familyMembers.value = toMemberArray(store.s.familyMembers)
   info.value = await get('/api/settings/info')
 })
 
@@ -282,7 +283,7 @@ async function addMember() {
   if (!n) return ElMessage.warning('请输入称呼')
   if (familyMembers.value.includes(n)) return ElMessage.warning('已有该称呼')
   familyMembers.value.push(n)
-  await store.save({ familyMembers: JSON.stringify(familyMembers.value) })
+  await store.save({ familyMembers: [...familyMembers.value] })
   newMember.value = ''
   ElMessage.success('已添加，导航「家人」组已更新')
 }
@@ -306,7 +307,7 @@ async function confirmRemoveMember() {
     ElMessage.success(`已移除「${name}」并删除其健康数据`)
   } else {
     familyMembers.value = familyMembers.value.filter(x => x !== name)
-    await store.save({ familyMembers: JSON.stringify(familyMembers.value) })
+    await store.save({ familyMembers: [...familyMembers.value] })
     ElMessage.success(`已移除「${name}」，数据保留`)
   }
   delMemberOpen.value = false

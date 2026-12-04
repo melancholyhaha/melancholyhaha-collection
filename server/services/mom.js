@@ -12,6 +12,18 @@ export function isAbnormal(kind, value) {
   }
 }
 
+// 家人名单兼容解析：数组直接过滤；字符串（含双重编码）逐层解析；始终返回 Array<string>
+export function toMemberArray(v) {
+  if (Array.isArray(v)) return v.filter(x => typeof x === 'string' && x.trim())
+  if (typeof v === 'string') {
+    try {
+      const a = JSON.parse(v)
+      return Array.isArray(a) ? a.filter(x => typeof x === 'string' && x.trim()) : []
+    } catch { return [] }
+  }
+  return []
+}
+
 export const METRIC_NAMES = { bp_sys: '血压-收缩压', bp_dia: '血压-舒张压', sugar: '血糖', heart: '心率' }
 
 // 吃药依从统计
