@@ -1651,3 +1651,10 @@ test('Z6: 番茄钟未开始时不显示「放弃」按钮', async () => {
   assert.ok(/<el-button v-if="running \|\| secondsLeft < totalSeconds"[^>]*@click="giveUp">放弃<\/el-button>/.test(src), '放弃按钮应只在运行或暂停中出现')
   assert.ok(!/<el-button size="large" round @click="giveUp">/.test(src), '不应再有无条件的放弃按钮')
 })
+test('Z7: 饮食页环形进度入卡片容器（与目标卡等高对齐）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/DietPage.vue', 'utf8')
+  assert.ok(/<div class="ring-box">[\s\S]*?<el-progress type="dashboard"[\s\S]*?<\/div>/.test(src), '环形进度应有卡片容器包裹')
+  assert.ok(/\.ring-box \{[\s\S]*?border: 1px solid/.test(src), '环形容器应有边框背景（不悬空）')
+  assert.ok(/\.diet-top \{ display: flex; gap: 24px; align-items: stretch;/.test(src), 'diet-top 应 stretch 等高（底部对齐）')
+})

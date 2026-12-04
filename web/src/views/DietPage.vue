@@ -31,12 +31,14 @@
               目标热量 <b>{{ goals?.target_calories }}</b> kcal<template v-if="dietUi === 'fitness'"> · 蛋白质 <b>{{ goals?.target_protein }}</b> g<span class="tip">（增肌蛋白 1.6g/kg / 减脂缺口 -400）</span></template>
             </div>
           </div>
-          <el-progress type="dashboard" :percentage="calPct" :color="calColor" :width="170" :stroke-width="14">
-            <template #default>
-              <div class="ring-num">{{ totals.calories }}</div>
-              <div class="ring-label">已摄入 / {{ goals?.target_calories }} kcal</div>
-            </template>
-          </el-progress>
+          <div class="ring-box">
+            <el-progress type="dashboard" :percentage="calPct" :color="calColor" :width="170" :stroke-width="14">
+              <template #default>
+                <div class="ring-num">{{ totals.calories }}</div>
+                <div class="ring-label">已摄入 / {{ goals?.target_calories }} kcal</div>
+              </template>
+            </el-progress>
+          </div>
           <div class="protein-box" v-if="dietUi === 'fitness'">
             <div class="ring-num">{{ totals.protein }}g</div>
             <div class="ring-label">蛋白质 / {{ goals?.target_protein }}g</div>
@@ -281,15 +283,19 @@ onMounted(loadAll)
 </script>
 
 <style scoped>
-.diet-top { display: flex; gap: 24px; align-items: center; margin-bottom: 18px; flex-wrap: wrap; }
+.diet-top { display: flex; gap: 24px; align-items: stretch; margin-bottom: 18px; flex-wrap: wrap; }
 .goal-box { border: 1px solid var(--el-border-color); border-radius: 12px; padding: 12px 18px; }
+.ring-box {
+  border: 1px solid var(--el-border-color); border-radius: 12px; padding: 12px 18px;
+  display: flex; align-items: center; justify-content: center;
+}
 .goal-title { font-weight: 700; margin-bottom: 8px; }
 .goal-mode { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .goal-detail b { color: var(--el-color-primary); }
 .tip { color: var(--el-text-color-secondary); font-size: 12px; margin: 0 4px; }
 .ring-num { font-size: 30px; font-weight: 700; }
 .ring-label { font-size: 12px; color: var(--el-text-color-secondary); }
-.protein-box { text-align: center; }
+.protein-box { text-align: center; display: flex; flex-direction: column; justify-content: center; }
 .meal-card { min-height: 200px; }
 .meal-head { display: flex; justify-content: space-between; }
 .meal-sum { color: var(--el-text-color-secondary); font-size: 13px; }
