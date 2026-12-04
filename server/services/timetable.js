@@ -101,25 +101,41 @@ export function expandCourse(c) {
 
 // 规范化 AI 返回或草稿 → 数据库字段（显式传入的非法值直接报错，不静默钳制、不静默兜底）
 export function normalizeDraft(d) {
+  const errors = []
   const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
-  const timeErrors = []
   const rawStart = d.startTime ?? d.start_time
   const rawEnd = d.endTime ?? d.end_time
   let start_time = '08:00'
   let end_time = '09:40'
   if (rawStart !== undefined && rawStart !== null && rawStart !== '') {
     const s = String(rawStart).slice(0, 5)
-    if (!TIME_RE.test(s)) timeErrors.push('上课时间格式应为 HH:mm（24 小时制，如 08:00）')
+    if (!TIME_RE.test(s)) errors.push('上课时间格式应为 HH:mm（24 小时制，如 08:00）')
     else start_time = s
   }
   if (rawEnd !== undefined && rawEnd !== null && rawEnd !== '') {
     const e = String(rawEnd).slice(0, 5)
-    if (!TIME_RE.test(e)) timeErrors.push('上课时间格式应为 HH:mm（24 小时制，如 08:00）')
+    if (!TIME_RE.test(e)) errors.push('上课时间格式应为 HH:mm（24 小时制，如 08:00）')
     else end_time = e
   }
-  if (start_time >= end_time) timeErrors.push('结束时间必须晚于开始时间')
-  if (timeErrors.length) {
-    const e = new Error(timeErrors.join('；'))
+  if (start_time >= end_time) errors.push('结束时间必须晚于开始时间')
+  // 周次：显式传值必须是 1-30 的整数；不传默认 1-20
+  let week_start = 1
+  let week_end = 20
+  const rawWs = d.weekStart ?? d.week_start
+  const rawWe = d.weekEnd ?? d.week_end
+  if (rawWs !== undefined && rawWs !== null && rawWs !== '') {
+    const w = Number(rawWs)
+    if (!Number.isInteger(w) || w < 1 || w > 30) errors.push(`开始周必须是 1-30 的整数（收到 ${rawWs}）`)
+    else week_start = w
+  }
+  if (rawWe !== undefined && rawWe !== null && rawWe !== '') {
+    const w = Number(rawWe)
+    if (!Number.isInteger(w) || w < 1 || w > 30) errors.push(`结束周必须是 1-30 的整数（收到 ${rawWe}）`)
+    else week_end = w
+  }
+  if (errors.length === 0 && week_start > week_end) errors.push(`开始周 ${week_start} 晚于结束周 ${week_end}`)
+  if (errors.length) {
+    const e = new Error(errors.join('；'))
     e.statusCode = 400
     throw e
   }
@@ -134,8 +150,8 @@ export function normalizeDraft(d) {
     start_time,
     end_time,
     week_type: weekType,
-    week_start: Math.max(1, Number(d.weekStart ?? d.week_start) || 1),
-    week_end: Math.min(25, Number(d.weekEnd ?? d.week_end) || 20),
+    week_start,
+    week_end,
     color: String(d.color || '#409EFF').slice(0, 9)
   }
 }
