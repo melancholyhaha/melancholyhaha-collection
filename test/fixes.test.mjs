@@ -1413,3 +1413,13 @@ test('W1: 证件卡片三分支展示（无 null 字样）', async () => {
   await del(`/api/stuff/documents/${r2.id}`)
   await del(`/api/stuff/documents/${r3.id}`)
 })
+test('W2: 待办右侧人话时间（今天/明天/MM-DD + 悬停完整）', async () => {
+  const fs2 = await import('node:fs')
+  const src = fs2.readFileSync('web/src/views/TodosPage.vue', 'utf8')
+  assert.ok(src.includes(':title="t.due_at"'), '悬停应显示完整时间')
+  assert.ok(src.includes('humanDue(t.due_at)'), '右侧应显示人话格式')
+  assert.ok(/今天 \$\{t \|\| ''\}`\.trim\(\)/.test(src), '今天分支')
+  assert.ok(/明天 \$\{t \|\| ''\}`\.trim\(\)/.test(src), '明天分支')
+  assert.ok(src.includes('d.slice(5)'), '远期显示 MM-DD')
+  assert.ok(src.includes('dt.getFullYear()'), '应使用本地时区（避免 toISOString UTC 错位）')
+})

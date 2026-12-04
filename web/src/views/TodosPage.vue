@@ -22,7 +22,7 @@
         <el-checkbox :model-value="!!t.done" @change="toggleTodo(t)" />
         <span class="todo-title">{{ t.title }}</span>
         <el-tag v-if="t.level !== 'none'" :type="tagType(t.level)" size="small">{{ t.text }}</el-tag>
-        <span class="todo-due">{{ t.due_at || '' }}</span>
+        <span class="todo-due" :title="t.due_at">{{ humanDue(t.due_at) }}</span>
         <el-button text size="small" @click="editTodo(t)">编辑</el-button>
         <el-button text type="danger" size="small" @click="delTodo(t)">删除</el-button>
       </div>
@@ -92,6 +92,19 @@ async function loadPage() {
 function openAddTodo() {
   Object.assign(todoEditForm, { id: null, title: '', due_at: '' })
   todoEditOpen.value = true
+}
+
+// 截止时间人话格式：今天/明天/MM-DD，悬停 title 显示完整时间（本地时区，避免 toISOString UTC 错位）
+function humanDue(s) {
+  if (!s) return ''
+  const [d, t] = String(s).split(' ')
+  const p = n => String(n).padStart(2, '0')
+  const fmt = dt => `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}`
+  const today = fmt(new Date())
+  const tomorrow = fmt(new Date(Date.now() + 86400000))
+  if (d === today) return `今天 ${t || ''}`.trim()
+  if (d === tomorrow) return `明天 ${t || ''}`.trim()
+  return `${d.slice(5)} ${t || ''}`.trim()
 }
 
 async function addTodo() {
