@@ -6,6 +6,10 @@
     <div class="fin-top">
       <el-date-picker v-model="month" type="month" value-format="YYYY-MM" :clearable="false" style="width: 140px" @change="loadAll" />
       <div class="total-box" :class="budget?.total?.level">
+        <div class="total-actions">
+          <el-button type="primary" size="small" :icon="Plus" @click="addOpen = true">记一笔</el-button>
+          <el-button size="small" :icon="Setting" @click="openBudget">设置预算</el-button>
+        </div>
         <div class="total-label">{{ month }} 总预算</div>
         <div class="total-num" v-if="budget?.total?.limit">
           剩 <b>{{ budget.total.remaining }}</b> / {{ budget.total.limit }} · 已用 {{ percentUsed }}%
@@ -21,15 +25,18 @@
         <el-tag v-if="budget?.total?.level === 'red'" type="danger" style="margin-top: 6px">⚠ 预算剩余不足 10%！</el-tag>
         <el-tag v-else-if="budget?.total?.level === 'orange'" type="warning" style="margin-top: 6px">剩余不足 20%</el-tag>
       </div>
-      <div v-for="c in budget?.categories || []" :key="c.category" class="cat-card" :class="c.level">
-        <div class="cat-name">{{ c.category }}</div>
-        <div class="cat-spent">¥{{ c.spent }}</div>
-        <div class="cat-limit">/ {{ c.limit }}</div>
-        <el-progress :percentage="c.limit ? Math.min(100, Math.round(c.spent / c.limit * 100)) : 0" :color="levelColor(c.level)" :stroke-width="6" :show-text="false" />
-      </div>
-      <el-button type="primary" size="large" class="add-btn" :icon="Plus" @click="addOpen = true">记一笔</el-button>
-      <el-button size="large" class="add-btn" :icon="Setting" @click="openBudget">设置预算</el-button>
     </div>
+
+    <el-row class="cat-row" :gutter="10">
+      <el-col v-for="c in budget?.categories || []" :key="c.category" :xs="12" :sm="8" :md="6" :lg="4">
+        <div class="cat-card" :class="c.level">
+          <div class="cat-name">{{ c.category }}</div>
+          <div class="cat-spent">¥{{ c.spent }}</div>
+          <div class="cat-limit">/ {{ c.limit }}</div>
+          <el-progress :percentage="c.limit ? Math.min(100, Math.round(c.spent / c.limit * 100)) : 0" :color="levelColor(c.level)" :stroke-width="6" :show-text="false" />
+        </div>
+      </el-col>
+    </el-row>
 
     <!-- 收支流水 -->
     <div class="list-head">收支流水（{{ month }}）</div>
@@ -154,8 +161,10 @@ onMounted(loadAll)
 <style scoped>
 .fin-top { display: flex; gap: 10px; align-items: stretch; margin-bottom: 16px; flex-wrap: wrap; }
 .total-box {
-  border: 1px solid var(--el-border-color); border-radius: 10px; padding: 10px 16px; min-width: 220px;
+  position: relative; border: 1px solid var(--el-border-color); border-radius: 10px; padding: 10px 16px; min-width: 300px;
 }
+.total-actions { position: absolute; top: 8px; right: 10px; }
+.cat-row { margin-bottom: 12px; }
 .total-box.red { border-color: var(--el-color-danger); }
 .total-box.orange { border-color: var(--el-color-warning); }
 .total-label { font-size: 13px; color: var(--el-text-color-secondary); }
@@ -164,14 +173,14 @@ onMounted(loadAll)
 .income-line .pos { color: var(--el-color-success); }
 .income-line .neg { color: var(--el-color-danger); }
 .cat-card {
-  border: 1px solid var(--el-border-color); border-radius: 10px; padding: 8px 12px; min-width: 100px;
+  border: 1px solid var(--el-border-color); border-radius: 10px; padding: 8px 12px; width: 100%; box-sizing: border-box; margin-bottom: 8px;
 }
 .cat-card.red { border-color: var(--el-color-danger); }
 .cat-card.orange { border-color: var(--el-color-warning); }
 .cat-name { font-weight: 600; }
 .cat-spent { font-size: 18px; }
 .cat-limit { font-size: 12px; color: var(--el-text-color-secondary); }
-.add-btn { align-self: center; height: 56px; }
+
 .list-head { font-weight: 600; margin: 14px 0 10px; }
 .amount-input { display: flex; align-items: center; gap: 8px; font-size: 24px; margin-bottom: 14px; }
 .cat-picker { display: flex; gap: 8px; flex-wrap: wrap; }
