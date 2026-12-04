@@ -184,6 +184,58 @@ router.get('/peace/today', (req, res) => {
   res.json({ peace: !!row, note: row?.note || '', date: row?.date || null })
 })
 
+// ---------- 家人删除与孤儿数据 ----------
+// 删除家人：一个事务里清掉该家人的全部健康数据，并从 settings.familyMembers 移除（体检文件在事务外清理）
+router.delete('/member/:name', (req, res) => {
+  const db = getDb()
+  const member = String(req.params.name).slice(0, 20)
+  if (!member) return res.status(400).json({ error: '家人称呼必填' })
+  const files = db.prepare('SELECT file FROM checkup_photos WHERE member = ?').all(member)
+  const tx = db.transaction(() => {
+    db.prepare('DELETE FROM med_logs WHERE med_id IN (SELECT id FROM medications WHERE member = ?)').run(member)
+    db.prepare('DELETE FROM medications WHERE member = ?').run(member)
+    db.prepare('DELETE FROM health_metrics WHERE member = ?').run(member)
+    db.prepare('DELETE FROM peace_records WHERE member = ?').run(member)
+    db.prepare('DELETE FROM checkup_photos WHERE member = ?').run(member)
+    db.prepare('DELETE FROM emergency_contacts WHERE member = ?').run(member)
+    db.prepare('DELETE FROM steps_sleep WHERE member = ?').run(member)
+    // 药物已删，遗留的用药提醒规则一并清理
+    db.prepare("DELETE FROM reminders WHERE type = 'medication' AND ref_id NOT IN (SELECT id FROM medications)").run()
+    // 从名单移除
+    const members = parseFamilyList(db).filter(m => m !== member)
+    const kv = db.prepare('SELECT key FROM settings WHERE key = ?').get('familyMembers')
+    if (kv) db.prepare('UPDATE settings SET value = ? WHERE key = ?').run(JSON.stringify(members), 'familyMembers')
+    else db.prepare('INSERT INTO settings(key, value) VALUES(?, ?)').run('familyMembers', JSON.stringify(members))
+  })
+  tx()
+  for (const f of files) {
+    try { fs.unlinkSync(path.join(UPLOADS_DIR, f.file.replace(/^uploads\//, ''))) } catch { /* 文件可能已不存在 */ }
+  }
+  res.json({ ok: true, member, dataRemoved: true })
+})
+
+// 孤儿家人：有健康数据但不在名单中（供设置页展示并按需清理）
+router.get('/orphan-members', (req, res) => {
+  const db = getDb()
+  const members = parseFamilyList(db)
+  const notIn = members.length ? `WHERE member NOT IN (${members.map(() => '?').join(',')})` : ''
+  const rows = db.prepare(`
+    SELECT member,
+      SUM(peace) AS peace, SUM(metrics) AS metrics, SUM(meds) AS meds,
+      SUM(photos) AS photos, SUM(contacts) AS contacts, SUM(steps) AS steps
+    FROM (
+      SELECT member, 1 AS peace, 0 AS metrics, 0 AS meds, 0 AS photos, 0 AS contacts, 0 AS steps FROM peace_records
+      UNION ALL SELECT member, 0, 1, 0, 0, 0, 0 FROM health_metrics
+      UNION ALL SELECT member, 0, 0, 1, 0, 0, 0 FROM medications
+      UNION ALL SELECT member, 0, 0, 0, 1, 0, 0 FROM checkup_photos
+      UNION ALL SELECT member, 0, 0, 0, 0, 1, 0 FROM emergency_contacts
+      UNION ALL SELECT member, 0, 0, 0, 0, 0, 1 FROM steps_sleep
+    ) ${notIn}
+    GROUP BY member ORDER BY member
+  `).all(...members)
+  res.json(rows)
+})
+
 // ---------- 体检报告（base64 图片存档） ----------
 const CHECKUP_DIR = path.join(UPLOADS_DIR, 'checkup')
 fs.mkdirSync(CHECKUP_DIR, { recursive: true })

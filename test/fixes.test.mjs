@@ -1023,6 +1023,42 @@ test('Q2: memberOf 默认取名单首位，空名单报错', async () => {
   const e2 = await r2.json()
   assert.ok(e2.error.includes('请先在设置里添加家人'), e2.error)
 })
+
+test('Q1: 删除家人（事务清数据+移除名单）与孤儿数据管理', async () => {
+  await put('/api/settings', { familyMembers: JSON.stringify(['奶奶', '爷爷']) })
+  await post('/api/mom/peace?now=2027-03-01T09:00:00', { note: '奶奶很好', member: '奶奶' })
+  await post('/api/mom/metrics', { kind: 'bp_sys', value: 150, member: '奶奶' })
+  const med = await j(await post('/api/mom/medications?member=奶奶', { name: '奶奶的药', dose: '1片', times: ['08:00'] }))
+  await post('/api/mom/med-logs/take', { med_id: med.id, date: '2027-03-01', time_label: '08:00' })
+  // 删除「奶奶」并清数据
+  const r = await del('/api/mom/member/' + encodeURIComponent('奶奶'))
+  assert.equal(r.status, 200)
+  const peace = await j(await fetch(`${base}/api/mom/peace/today?member=${encodeURIComponent('奶奶')}&now=2027-03-01T09:00:00`))
+  assert.equal(peace.peace, false, '奶奶的报平安数据应已删除')
+  const metrics = await j(await fetch(`${base}/api/mom/metrics?member=${encodeURIComponent('奶奶')}`))
+  assert.equal(metrics.length, 0, '奶奶的指标应已删除')
+  const meds = await j(await fetch(`${base}/api/mom/medications?member=${encodeURIComponent('奶奶')}`))
+  assert.equal(meds.length, 0, '奶奶的药物应已删除')
+  // 名单已被接口同步移除
+  const s = await j(await fetch(`${base}/api/settings`))
+  assert.ok(!s.familyMembers.includes('奶奶'), '名单应不含奶奶')
+  assert.ok(s.familyMembers.includes('爷爷'), '爷爷应保留')
+  // 方案 B 兜底：爷爷数据保留 → 名单移除 → 孤儿列表可见并可清理
+  await post('/api/mom/peace?now=2027-03-01T09:00:00', { note: '爷爷很好', member: '爷爷' })
+  await put('/api/settings', { familyMembers: '[]' })
+  const orphans = await j(await fetch(`${base}/api/mom/orphan-members`))
+  const gp = orphans.find(x => x.member === '爷爷')
+  assert.ok(gp && gp.peace >= 1, '孤儿家人应可见（爷爷报平安数据保留）')
+  await del('/api/mom/member/' + encodeURIComponent('爷爷'))
+  const orphans2 = await j(await fetch(`${base}/api/mom/orphan-members`))
+  assert.ok(!orphans2.some(x => x.member === '爷爷'), '孤儿数据删除后不再显示')
+  // 前端结构断言
+  const fs2 = await import('node:fs')
+  const set = fs2.readFileSync('web/src/views/SettingsPage.vue', 'utf8')
+  assert.ok(set.includes('delMemberOpen'), '删除家人应有选项弹窗')
+  assert.ok(set.includes('/api/mom/member/'), '应调用删除家人接口')
+  assert.ok(set.includes('orphan-members'), '设置页应展示孤儿家人')
+})
 test('Q3: 报平安 triggerKey 含家人名（多人不互相覆盖）', async () => {
   await put('/api/settings', { familyMembers: JSON.stringify(['爸爸', '奶奶']) })
   await post('/api/mom/peace?now=2027-03-01T09:00:00', { note: '爸爸很好', member: '爸爸' })

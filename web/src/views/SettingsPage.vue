@@ -89,6 +89,21 @@
         </div>
         <div v-if="!familyMembers.length" class="tip" style="margin-top: 8px">默认没有家人，可在此或直接在左侧导航「家人」组里添加。</div>
         <div class="tip" style="margin-top: 8px">每位家人的用药 / 体检 / 报平安数据独立保存；移除家人仅隐藏导航入口，数据保留。</div>
+        <div v-if="orphans.length" style="margin-top: 14px">
+          <div class="tip" style="margin-bottom: 6px">以下家人有历史数据但不在名单中：</div>
+          <div v-for="o in orphans" :key="o.member" class="family-row">
+            <span class="family-name">{{ o.member }}（历史数据）</span>
+            <el-button text type="danger" size="small" @click="deleteOrphanData(o.member)">删除其数据</el-button>
+          </div>
+        </div>
+        <el-dialog v-model="delMemberOpen" title="移除家人" width="420px">
+          <p style="margin-top: 0">移除「{{ delMemberForm.name }}」后，左侧导航将不再显示其页面。</p>
+          <el-checkbox v-model="delMemberForm.delData">同时删除该家人的健康数据（报平安 / 用药 / 体检等，不可恢复）</el-checkbox>
+          <template #footer>
+            <el-button @click="delMemberOpen = false">取消</el-button>
+            <el-button type="danger" @click="confirmRemoveMember">移除</el-button>
+          </template>
+        </el-dialog>
       </el-tab-pane>
 
       <el-tab-pane label="妈妈信息" name="mom">
@@ -180,7 +195,7 @@
 import { reactive, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useSettingsStore } from '../stores/settings'
-import { get, post, put } from '../api'
+import { get, post, put, del } from '../api'
 import DropUpload from '../components/DropUpload.vue'
 
 const store = useSettingsStore()
@@ -272,10 +287,41 @@ async function addMember() {
   ElMessage.success('已添加，导航「家人」组已更新')
 }
 
-async function removeMember(name) {
-  await ElMessageBox.confirm(`移除「${name}」？其页面数据仍保留，重新添加可恢复入口。`, '确认', { type: 'warning' })
-  familyMembers.value = familyMembers.value.filter(x => x !== name)
-  await store.save({ familyMembers: JSON.stringify(familyMembers.value) })
+// 移除家人：弹窗提供「同时删除健康数据」选项（默认勾选）
+const delMemberOpen = ref(false)
+const delMemberForm = reactive({ name: '', delData: true })
+const orphans = ref([])
+
+function removeMember(name) {
+  delMemberForm.name = name
+  delMemberForm.delData = true
+  delMemberOpen.value = true
+}
+
+async function confirmRemoveMember() {
+  const name = delMemberForm.name
+  if (delMemberForm.delData) {
+    await del(`/api/mom/member/${encodeURIComponent(name)}`)
+    familyMembers.value = familyMembers.value.filter(x => x !== name)
+    ElMessage.success(`已移除「${name}」并删除其健康数据`)
+  } else {
+    familyMembers.value = familyMembers.value.filter(x => x !== name)
+    await store.save({ familyMembers: JSON.stringify(familyMembers.value) })
+    ElMessage.success(`已移除「${name}」，数据保留`)
+  }
+  delMemberOpen.value = false
+  loadOrphans()
+}
+
+async function loadOrphans() {
+  orphans.value = await get('/api/mom/orphan-members')
+}
+
+async function deleteOrphanData(name) {
+  await ElMessageBox.confirm(`删除「${name}」的全部健康数据？该操作不可恢复。`, '确认', { type: 'warning' })
+  await del(`/api/mom/member/${encodeURIComponent(name)}`)
+  ElMessage.success('已删除')
+  loadOrphans()
 }
 
 async function onTest() {
