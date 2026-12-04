@@ -4,10 +4,10 @@
 export function isAbnormal(kind, value) {
   const v = Number(value)
   switch (kind) {
-    case 'bp_sys': return v > 140
-    case 'bp_dia': return v > 90
-    case 'sugar': return v > 7.0
-    case 'heart': return v > 100 || v < 50
+    case 'bp_sys': return v > 140 || v < 90
+    case 'bp_dia': return v > 90 || v < 60
+    case 'sugar':  return v > 7.0 || v < 3.9
+    case 'heart':  return v > 100 || v < 60
     default: return false
   }
 }

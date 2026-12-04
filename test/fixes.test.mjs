@@ -1315,3 +1315,15 @@ test('S5: 物品清单 category 字段落库', async () => {
   assert.equal(item.category, '日用品', 'category 应保存并可读回')
   await del(`/api/stuff/items/${r.id}`)
 })
+test('T1: 健康指标上下限告警（4 指标各 3 样本）', async () => {
+  const { isAbnormal } = await import('../server/services/mom.js')
+  const cases = [
+    ['bp_sys', 80, true], ['bp_sys', 120, false], ['bp_sys', 150, true],
+    ['bp_dia', 50, true], ['bp_dia', 75, false], ['bp_dia', 100, true],
+    ['sugar', 3.0, true], ['sugar', 6.8, false], ['sugar', 9.5, true],
+    ['heart', 55, true], ['heart', 75, false], ['heart', 110, true]
+  ]
+  for (const [kind, value, expected] of cases) {
+    assert.equal(isAbnormal(kind, value), expected, `${kind}=${value} 应为 ${expected}`)
+  }
+})
