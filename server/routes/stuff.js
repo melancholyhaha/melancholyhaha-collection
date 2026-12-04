@@ -51,15 +51,39 @@ router.delete('/items/:id', (req, res) => {
 
 // ---------- 校园卡 ----------
 router.get('/card', (req, res) => {
-  res.json(getDb().prepare('SELECT * FROM campus_card_records ORDER BY date DESC, id DESC').all())
+  const rows = getDb().prepare('SELECT * FROM campus_card_records ORDER BY date ASC, id ASC').all()
+  // 按 (date,id) 顺序链式补算缺失的 balance（历史数据不回写，仅展示）
+  let bal = 0
+  const out = rows.map(r => {
+    if (r.balance === null || r.balance === undefined) {
+      bal = Math.round((bal + (r.kind === 'recharge' ? r.amount : -r.amount)) * 100) / 100
+      return { ...r, balance: bal }
+    }
+    bal = r.balance
+    return r
+  })
+  res.json(out.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id))
 })
 
 router.post('/card', (req, res) => {
   const db = getDb()
   const { amount, kind = 'consume', balance = null, date, note = '' } = req.body || {}
   if (!(amount > 0) || !['recharge', 'consume'].includes(kind)) return res.status(400).json({ error: '金额需大于0，类型须为充值/消费' })
-  const info = db.prepare('INSERT INTO campus_card_records(date, amount, kind, balance, note) VALUES(?,?,?,?,?)')
-    .run(date || todayStr(), amount, kind, balance, note)
+  // 余额链：手填以手填为准（标记手动修正）；留空自动按上一笔链式计算
+  let bal
+  let manual = 0
+  if (balance !== undefined && balance !== null && balance !== '') {
+    bal = Number(balance)
+    if (!Number.isFinite(bal) || bal < 0) return res.status(400).json({ error: '余额应为不小于 0 的数字' })
+    manual = 1
+  } else {
+    const d = date || todayStr()
+    const prev = db.prepare('SELECT balance FROM campus_card_records WHERE date <= ? ORDER BY date DESC, id DESC LIMIT 1').get(d)
+    const baseBal = prev?.balance ?? 0
+    bal = Math.round((baseBal + (kind === 'recharge' ? amount : -amount)) * 100) / 100
+  }
+  const info = db.prepare('INSERT INTO campus_card_records(date, amount, kind, balance, manual, note) VALUES(?,?,?,?,?,?)')
+    .run(date || todayStr(), amount, kind, bal, manual, note)
   res.json({ ok: true, id: info.lastInsertRowid })
 })
 

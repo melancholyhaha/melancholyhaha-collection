@@ -79,6 +79,10 @@ function migrate(db) {
     try { db.exec('ALTER TABLE todos ADD COLUMN client_id TEXT') } catch { /* 新库已含该列 */ }
     db.pragma('user_version = 7')
   }
+  if (v < 8) {
+    try { db.exec('ALTER TABLE campus_card_records ADD COLUMN manual INTEGER NOT NULL DEFAULT 0') } catch { /* 新库已含该列 */ }
+    db.pragma('user_version = 8')
+  }
   seed(db)
 }
 

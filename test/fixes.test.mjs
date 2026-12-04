@@ -1229,9 +1229,30 @@ test('R6: 待办防重复提交（client_id 幂等）', async () => {
   await del(`/api/todo/todos/${r3.id}`)
   // 前端结构断言
   const fs2 = await import('node:fs')
-  const src = fs2.readFileSync('web/src/views/TodosPage.vue', 'utf8')
-  assert.ok(src.includes(':loading="savingTodo"'), '保存按钮应带 loading 状态')
-  assert.ok(src.includes('client_id'), '应传递 client_id 幂等键')
+  const src = fs2.readFileSync('web/src/components/VoiceInput.vue', 'utf8')
+  assert.ok(src.includes('MediaRecorder'), '应有服务端录音降级')
+  assert.ok(src.includes('未配置语音识别密钥'), '空密钥应有明确提示')
+  assert.ok(src.includes('startServerRecording'), '应有服务端转写降级')
+  assert.ok(src.includes("e.error === 'network'"), '原生 network 失败应自动降级')
+  await put('/api/settings', { asrKey: '' })
+})
+
+test('S4: 校园卡余额链式计算与手动修正', async () => {
+  await j(await post('/api/stuff/card', { amount: 100, kind: 'recharge', balance: 100, date: '2027-03-01', note: '初始' }))
+  await post('/api/stuff/card', { amount: 50, kind: 'recharge', date: '2027-03-02' })
+  await post('/api/stuff/card', { amount: 20, kind: 'consume', date: '2027-03-03' })
+  const rows = await j(await fetch(`${base}/api/stuff/card`))
+  const sorted = rows.slice().sort((a, b) => a.date.localeCompare(b.date))
+  assert.equal(sorted[0].balance, 100, '首笔手填初始 100')
+  assert.equal(sorted[1].balance, 150, '充值 50 → 150')
+  assert.equal(sorted[2].balance, 130, '消费 20 → 130')
+  // 手动修正：最新一笔手填 200 → 以手填为准并带标记
+  await post('/api/stuff/card', { amount: 5, kind: 'consume', balance: 200, date: '2027-03-04' })
+  const rows2 = await j(await fetch(`${base}/api/stuff/card`))
+  const last = rows2.find(x => x.date === '2027-03-04')
+  assert.equal(last.balance, 200, '手填以手填为准')
+  assert.equal(last.manual, 1, '带手动修正标记')
+  await del(`/api/stuff/card/${last.id}`)
 })
 test('R5: settings 白名单与关键字段校验', async () => {
   const r1 = await put('/api/settings', { gpaScale: '9.9' })

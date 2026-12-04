@@ -1,5 +1,5 @@
 // 全量建表 SQL（幂等，各业务阶段随实现启用）
-export const SCHEMA_VERSION = 6
+export const SCHEMA_VERSION = 8
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS settings (
@@ -303,6 +303,7 @@ CREATE TABLE IF NOT EXISTS campus_card_records (
   amount REAL NOT NULL,
   kind TEXT NOT NULL DEFAULT 'consume',
   balance REAL,
+  manual INTEGER NOT NULL DEFAULT 0,
   note TEXT DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS travel_templates (

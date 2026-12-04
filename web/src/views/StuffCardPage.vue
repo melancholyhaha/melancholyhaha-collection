@@ -15,7 +15,9 @@
       <el-table-column prop="amount" label="金额" width="100">
         <template #default="{ row }">¥{{ row.amount }}</template>
       </el-table-column>
-      <el-table-column prop="balance" label="余额" width="90" />
+      <el-table-column label="余额" width="120">
+        <template #default="{ row }">{{ row.balance }}<el-tag v-if="row.manual" size="small" style="margin-left: 4px">修正</el-tag></template>
+      </el-table-column>
       <el-table-column prop="note" label="备注" />
       <el-table-column label="" width="70">
         <template #default="{ row }">
@@ -36,7 +38,7 @@
             <el-radio-button value="consume">消费</el-radio-button>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="卡内余额"><el-input-number v-model="cardForm.balance" :min="0" style="width: 160px" /></el-form-item>
+        <el-form-item label="卡内余额"><el-input-number v-model="cardForm.balance" :min="0" style="width: 160px" /><span class="tip">留空自动计算；手填=手动修正</span></el-form-item>
         <el-form-item label="日期"><el-date-picker v-model="cardForm.date" type="date" value-format="YYYY-MM-DD" /></el-form-item>
         <el-form-item label="备注"><el-input v-model="cardForm.note" /></el-form-item>
       </el-form>
