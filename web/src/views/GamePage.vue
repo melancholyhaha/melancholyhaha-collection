@@ -96,7 +96,7 @@
           <el-input v-model="newWish.name" placeholder="想买的游戏" style="width: 200px" />
           <el-input v-model="newWish.note" placeholder="备注（等打折）" style="width: 220px" />
           <el-button type="primary" @click="addWish">加入心愿单</el-button>
-          <span class="tip">（自动打折提醒二期提供）</span>
+
         </div>
         <el-table :data="wishlist" size="small" style="max-width: 560px">
           <el-table-column prop="name" label="游戏" />

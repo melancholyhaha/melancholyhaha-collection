@@ -69,7 +69,7 @@
 
     <!-- 体检报告 -->
     <el-card shadow="never" class="sec-card">
-      <template #header><b>📋 体检报告存档</b><span class="sec-sub">拍照保存，关键指标自动提取二期提供</span></template>
+      <template #header><b>📋 体检报告存档</b><span class="sec-sub">拍照存档，随时翻看</span></template>
       <div class="photo-add">
         <DropUpload accept="image/*" @file="onPhotoFile" style="min-width: 260px" />
         <el-input v-model="photoNote" placeholder="备注（如 2026 年度体检）" style="width: 220px" />

@@ -1423,6 +1423,26 @@ test('W2: 待办右侧人话时间（今天/明天/MM-DD + 悬停完整）', asy
   assert.ok(src.includes('d.slice(5)'), '远期显示 MM-DD')
   assert.ok(src.includes('dt.getFullYear()'), '应使用本地时区（避免 toISOString UTC 错位）')
 })
+
+
+test('X2: 开发备注不外漏（二期提供已删）', async () => {
+  const fs2 = await import('node:fs')
+  const src = fs2.readFileSync('web/src/views/FamilyPage.vue', 'utf8')
+  assert.ok(src.includes('拍照存档，随时翻看'), '应为已实现功能描述')
+  assert.ok(!src.includes('二期'), '不应出现二期备注')
+  // 全项目 web/src 模板中不出现「二期」（排除 // 注释行）
+  const path = await import('node:path')
+  const root = path.resolve('web/src')
+  const walk = dir => fs2.readdirSync(dir, { withFileTypes: true }).flatMap(e => {
+    const full = path.join(dir, e.name)
+    return e.isDirectory() ? walk(full) : /\.(vue|js)$/.test(e.name) ? [full] : []
+  })
+  const offenders = walk(root).flatMap(f => {
+    const lines = fs2.readFileSync(f, 'utf8').split(/\r?\n/)
+    return lines.map((line, i) => ({ f, i: i + 1, line })).filter(x => /二期/.test(x.line) && !/\/\//.test(x.line))
+  })
+  assert.equal(offenders.length, 0, 'web/src 模板不应残留二期备注：' + JSON.stringify(offenders.slice(0, 3)))
+})
 test('W3: dashboard list 排除正在上的课', async () => {
   const p = n => String(n).padStart(2, '0')
   const d = new Date()
