@@ -5,6 +5,7 @@ import { dueInfo } from '../services/todo.js'
 import { budgetLevel, byCategory } from '../services/finance.js'
 import { calcGoals } from '../services/diet.js'
 import { PART_NAMES } from '../services/fitness.js'
+import { resolveNow } from '../services/time.js'
 
 const router = Router()
 
@@ -21,7 +22,7 @@ const toMin = t => { const [H, M] = String(t).split(':').map(Number); return H *
 router.get('/', (req, res) => {
   const db = getDb()
   const s = loadSettings(db)
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const today = todayStr(now)
   const weekday = now.getDay() === 0 ? 7 : now.getDay()
   const nowMinutes = now.getHours() * 60 + now.getMinutes()
@@ -146,7 +147,7 @@ router.get('/', (req, res) => {
 // 心情一句话（写入当天日记，不改已有 mood）
 router.post('/mood', (req, res) => {
   const db = getDb()
-  const today = req.query.now ? todayStr(new Date(String(req.query.now))) : todayStr()
+  const today = todayStr(resolveNow(req))
   const content = String(req.body?.content || '').slice(0, 200)
   const cur = db.prepare('SELECT * FROM diaries WHERE date = ?').get(today)
   const mood = req.body?.mood ?? cur?.mood ?? 4

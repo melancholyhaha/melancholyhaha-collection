@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { resolveNow } from '../services/time.js'
 import { getDb, todayStr } from '../db/index.js'
 
 const router = Router()
@@ -6,7 +7,7 @@ const router = Router()
 // 当天日记（一条，upsert）
 router.get('/today', (req, res) => {
   const db = getDb()
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const row = db.prepare('SELECT * FROM diaries WHERE date = ?').get(todayStr(now))
   res.json({ diary: row || null })
 })
@@ -30,7 +31,7 @@ router.get('/list', (req, res) => {
 // 近 30 天情绪曲线
 router.get('/mood-curve', (req, res) => {
   const db = getDb()
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const p = n => String(n).padStart(2, '0')
   const days = []
   for (let i = 29; i >= 0; i--) {
@@ -45,7 +46,7 @@ router.get('/mood-curve', (req, res) => {
 // 去年的今天
 router.get('/last-year', (req, res) => {
   const db = getDb()
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const p = n => String(n).padStart(2, '0')
   const today = todayStr(now)
   const ly = `${now.getFullYear() - 1}-${p(now.getMonth() + 1)}-${p(now.getDate())}`

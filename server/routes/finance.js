@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { getDb, todayStr } from '../db/index.js'
 import { CATEGORIES, INCOME_KINDS, budgetLevel, byCategory, monthOf, topExpenses, daysUntil } from '../services/finance.js'
 import { aaSettle } from '../services/todo.js'
+import { resolveNow } from '../services/time.js'
 
 const router = Router()
 
@@ -33,7 +34,7 @@ router.delete('/expenses/:id', (req, res) => {
 // ---------- 预算 ----------
 router.get('/budgets', (req, res) => {
   const db = getDb()
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const month = monthOf(todayStr(now))
   const budgets = db.prepare('SELECT * FROM budgets').all()
   const expenses = db.prepare('SELECT * FROM expense_records').all().filter(r => monthOf(r.date) === month)
@@ -95,7 +96,7 @@ router.delete('/incomes/:id', (req, res) => {
 // ---------- 订阅 ----------
 router.get('/subscriptions', (req, res) => {
   const db = getDb()
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const rows = db.prepare('SELECT * FROM subscriptions ORDER BY next_charge_date').all()
   res.json(rows.map(r => ({ ...r, daysUntilCharge: daysUntil(r.next_charge_date, now), expiring: (daysUntil(r.next_charge_date, now) ?? 99) <= 7 })))
 })

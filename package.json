@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "start": "node server/index.js",
-    "test": "node --test \"test/*.test.mjs\""
+    "test": "set ALLOW_TIME_TRAVEL=1&& node --test \"test/*.test.mjs\""
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",

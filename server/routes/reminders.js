@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { getDb, todayStr } from '../db/index.js'
 import { computeDueReminders } from '../services/reminder.js'
+import { resolveNow } from '../services/time.js'
 
 const router = Router()
 
@@ -48,7 +49,7 @@ router.delete('/:id', (req, res) => {
 router.get('/pending', (req, res) => {
   const db = getDb()
   const rules = db.prepare('SELECT * FROM reminders WHERE enabled = 1').all()
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const due = computeDueReminders(rules, now)
   const insert = db.prepare(
     'INSERT OR IGNORE INTO notification_log(reminder_id, type, title, trigger_key, fire_at, created_at) VALUES(?,?,?,?,?,?)'

@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { getDb, todayStr } from '../db/index.js'
 import { setVolume, volumeByDate, trainingStreak, PARTS, PART_NAMES, isBetterPr } from '../services/fitness.js'
+import { resolveNow } from '../services/time.js'
 
 const router = Router()
 
@@ -94,7 +95,7 @@ router.get('/prs', (req, res) => {
 // ---------- 今日排练 ----------
 router.get('/today', (req, res) => {
   const db = getDb()
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const weekday = now.getDay() === 0 ? 7 : now.getDay()
   const part = db.prepare('SELECT part FROM workout_plan WHERE weekday = ?').get(weekday)?.part || 'rest'
   const exercises = part === 'rest' ? [] : db.prepare('SELECT * FROM exercises WHERE part = ? ORDER BY id').all(part)
@@ -104,7 +105,7 @@ router.get('/today', (req, res) => {
 // ---------- 容量对比（本周 vs 上周） ----------
 router.get('/volume', (req, res) => {
   const db = getDb()
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const fmt = d => todayStr(d)
   const daysAgo = n => { const d = new Date(now); d.setDate(d.getDate() - n); return d }
   const weekStart = fmt(daysAgo(6))
@@ -156,7 +157,7 @@ router.post('/logs', (req, res) => {
 // ---------- 连续打卡 ----------
 router.get('/streak', (req, res) => {
   const db = getDb()
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const p = n => String(n).padStart(2, '0')
   const fmt = d => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
   const today = fmt(now)

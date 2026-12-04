@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { resolveNow } from '../services/time.js'
 import { getDb, todayStr } from '../db/index.js'
 
 const router = Router()
@@ -66,7 +67,7 @@ router.post('/sessions', (req, res) => {
 router.get('/budget-status', (req, res) => {
   const db = getDb()
   const s = loadSettings(db)
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const today = todayStr(now)
   const played = db.prepare('SELECT COALESCE(SUM(minutes), 0) AS m FROM game_sessions WHERE date = ?').get(today).m
   const budget = Number(s.gameBudgetMinutes ?? 120)
@@ -121,7 +122,7 @@ router.delete('/wishlist/:id', (req, res) => {
 // ---------- 本周娱乐 vs 学习（自然周：周一为起点） ----------
 router.get('/week-compare', (req, res) => {
   const db = getDb()
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const p = n => String(n).padStart(2, '0')
   const fmt = d => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
   const monday = new Date(now)

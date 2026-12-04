@@ -3,13 +3,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { getDb, todayStr, UPLOADS_DIR } from '../db/index.js'
 import { daysUntil } from '../services/finance.js'
+import { resolveNow } from '../services/time.js'
 
 const router = Router()
 
 // ---------- 证件 ----------
 router.get('/documents', (req, res) => {
   const db = getDb()
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const rows = db.prepare('SELECT * FROM documents ORDER BY expire_date').all()
   res.json(rows.map(r => {
     const days = daysUntil(r.expire_date, now)

@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { getDb, todayStr, UPLOADS_DIR } from '../db/index.js'
 import { isAbnormal, METRIC_NAMES, medCompliance } from '../services/mom.js'
+import { resolveNow } from '../services/time.js'
 
 const router = Router()
 
@@ -75,7 +76,7 @@ router.delete('/medications/:id', (req, res) => {
 router.get('/med-logs/week', (req, res) => {
   const db = getDb()
   const member = memberOf(req)
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const today = todayStr(now)
   const weekDates = []
   for (let i = 6; i >= 0; i--) {
@@ -139,7 +140,7 @@ router.delete('/metrics/:id', (req, res) => {
 router.post('/peace', (req, res) => {
   const db = getDb()
   const member = memberOf(req)
-  const today = req.query.now ? todayStr(new Date(String(req.query.now))) : todayStr()
+  const today = todayStr(resolveNow(req))
   const note = req.body?.note || `${member}今天很好`
   db.prepare('INSERT INTO peace_records(member, date, note, created_at) VALUES(?,?,?,?) ON CONFLICT(member, date) DO UPDATE SET note=excluded.note')
     .run(member, today, note, new Date().toISOString())
@@ -151,7 +152,7 @@ router.post('/peace', (req, res) => {
 router.get('/peace/today', (req, res) => {
   const db = getDb()
   const member = memberOf(req)
-  const today = req.query.now ? todayStr(new Date(String(req.query.now))) : todayStr()
+  const today = todayStr(resolveNow(req))
   const row = db.prepare('SELECT * FROM peace_records WHERE member = ? AND date = ?').get(member, today)
   res.json({ peace: !!row, note: row?.note || '', date: row?.date || null })
 })

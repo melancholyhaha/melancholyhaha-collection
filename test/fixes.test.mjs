@@ -917,6 +917,27 @@ test('O4: 粘贴解析置信度与警告', async () => {
   assert.equal(r.summary.parsed, 2, '解析出课程草稿的行数（raw 行不计）')
   assert.equal(r.summary.lowConfidence, 2)
 })
+
+test('P7: ?now= 时间旅行开关（ALLOW_TIME_TRAVEL）', async () => {
+  const { resolveNow } = await import('../server/services/time.js')
+  const fake = { query: { now: '2030-01-01T10:00:00' } }
+  const saved = process.env.ALLOW_TIME_TRAVEL
+  // 未开启 → 忽略伪造时间，用真实时间
+  process.env.ALLOW_TIME_TRAVEL = ''
+  const real = resolveNow(fake)
+  assert.equal(real.getFullYear(), new Date().getFullYear(), '未开启时应使用真实时间')
+  // 开启 → 生效
+  process.env.ALLOW_TIME_TRAVEL = '1'
+  const travel = resolveNow(fake)
+  assert.equal(travel.toISOString().slice(0, 4), '2030', '开启后应使用伪造时间')
+  process.env.ALLOW_TIME_TRAVEL = saved ?? '1'
+  // 服务级：测试环境已开启 → dashboard 接受伪造时间
+  const r = await j(await fetch(`${base}/api/dashboard?now=2030-01-01T10:00:00`))
+  assert.ok(r.date.startsWith('2030-01-01'), '测试环境下 ?now= 应生效')
+  // package.json test script 应注入环境变量
+  const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+  assert.ok(pkg.scripts.test.includes('ALLOW_TIME_TRAVEL=1'), 'npm test 应注入 ALLOW_TIME_TRAVEL')
+})
 test('P5: 习惯打卡补打卡与日期校验', async () => {
   const h = await j(await post('/api/todo/habits', { name: 'P5习惯', schedule: [] }))
   try {

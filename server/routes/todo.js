@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { getDb, todayStr } from '../db/index.js'
 import { dueInfo, habitStreak, habitStreakScheduled } from '../services/todo.js'
+import { resolveNow } from '../services/time.js'
 
 const router = Router()
 
@@ -16,7 +17,7 @@ router.get('/todos', (req, res) => {
   const db = getDb()
   const s = loadSettings(db)
   const redHours = Number(s.ddlRedHours ?? 24)
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const rows = db.prepare('SELECT * FROM todos ORDER BY done, due_at IS NULL, due_at').all()
   res.json(rows.map(t => ({ ...t, ...dueInfo(t.due_at, redHours, now) })))
 })
@@ -53,7 +54,7 @@ router.delete('/todos/:id', (req, res) => {
 // ---------- 考试倒计时 ----------
 router.get('/exams', (req, res) => {
   const db = getDb()
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate())
   const rows = db.prepare('SELECT * FROM exams ORDER BY exam_date').all()
   res.json(rows.map(e => {
@@ -152,7 +153,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
 router.post('/habits/:id/check', (req, res) => {
   const db = getDb()
-  const today = req.query.now ? todayStr(new Date(String(req.query.now))) : todayStr()
+  const today = todayStr(resolveNow(req))
   // 打卡日期：body.date > query.date > 今天（支持补打卡，不允许未来、最多补 90 天）
   const raw = req.body?.date ?? req.query.date
   let date
@@ -199,7 +200,7 @@ router.post('/pomodoros', (req, res) => {
 
 router.get('/pomodoros/week', (req, res) => {
   const db = getDb()
-  const now = req.query.now ? new Date(String(req.query.now)) : new Date()
+  const now = resolveNow(req)
   const p = n => String(n).padStart(2, '0')
   const monday = new Date(now)
   const day = monday.getDay() === 0 ? 7 : monday.getDay()
