@@ -134,12 +134,19 @@ export function normalizeDraft(d) {
     else week_end = w
   }
   if (errors.length === 0 && week_start > week_end) errors.push(`开始周 ${week_start} 晚于结束周 ${week_end}`)
+  // 星期：显式传值必须是 1-7 的整数（非法报错，不静默改数）；不传默认 1（AI 导入容错）
+  let weekday = 1
+  const rawWd = d.weekday
+  if (rawWd !== undefined && rawWd !== null && rawWd !== '') {
+    const w = Number(rawWd)
+    if (!Number.isInteger(w) || w < 1 || w > 7) errors.push('星期必须是 1-7')
+    else weekday = w
+  }
   if (errors.length) {
     const e = new Error(errors.join('；'))
     e.statusCode = 400
     throw e
   }
-  const weekday = Math.min(7, Math.max(1, Number(d.weekday) || 1))
   const wt = d.weekType ?? d.week_type
   const weekType = ['all', 'odd', 'even'].includes(wt) ? wt : 'all'
   return {
