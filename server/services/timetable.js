@@ -99,8 +99,30 @@ export function expandCourse(c) {
   }))
 }
 
-// 规范化 AI 返回或草稿 → 数据库字段
+// 规范化 AI 返回或草稿 → 数据库字段（显式传入的非法值直接报错，不静默钳制、不静默兜底）
 export function normalizeDraft(d) {
+  const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
+  const timeErrors = []
+  const rawStart = d.startTime ?? d.start_time
+  const rawEnd = d.endTime ?? d.end_time
+  let start_time = '08:00'
+  let end_time = '09:40'
+  if (rawStart !== undefined && rawStart !== null && rawStart !== '') {
+    const s = String(rawStart).slice(0, 5)
+    if (!TIME_RE.test(s)) timeErrors.push('上课时间格式应为 HH:mm（24 小时制，如 08:00）')
+    else start_time = s
+  }
+  if (rawEnd !== undefined && rawEnd !== null && rawEnd !== '') {
+    const e = String(rawEnd).slice(0, 5)
+    if (!TIME_RE.test(e)) timeErrors.push('上课时间格式应为 HH:mm（24 小时制，如 08:00）')
+    else end_time = e
+  }
+  if (start_time >= end_time) timeErrors.push('结束时间必须晚于开始时间')
+  if (timeErrors.length) {
+    const e = new Error(timeErrors.join('；'))
+    e.statusCode = 400
+    throw e
+  }
   const weekday = Math.min(7, Math.max(1, Number(d.weekday) || 1))
   const wt = d.weekType ?? d.week_type
   const weekType = ['all', 'odd', 'even'].includes(wt) ? wt : 'all'
@@ -109,8 +131,8 @@ export function normalizeDraft(d) {
     classroom: String(d.classroom || '').slice(0, 40),
     teacher: String(d.teacher || '').slice(0, 30),
     weekday,
-    start_time: String(d.startTime || d.start_time || '08:00').slice(0, 5),
-    end_time: String(d.endTime || d.end_time || '09:40').slice(0, 5),
+    start_time,
+    end_time,
     week_type: weekType,
     week_start: Math.max(1, Number(d.weekStart ?? d.week_start) || 1),
     week_end: Math.min(25, Number(d.weekEnd ?? d.week_end) || 20),

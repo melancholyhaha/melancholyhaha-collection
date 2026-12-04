@@ -63,7 +63,8 @@ router.get('/courses', (req, res) => {
 router.post('/courses', (req, res) => {
   const db = getDb()
   const b = req.body || {}
-  const secs = normalizeCourseSections(b)
+  let secs
+  try { secs = normalizeCourseSections(b) } catch (e) { return res.status(e.statusCode || 400).json({ error: e.message }) }
   const expandedExisting = expandAll(db)
   const conflicts = []
   secs.forEach((s, sectionIndex) => {
@@ -84,7 +85,8 @@ router.put('/courses/:id', (req, res) => {
   const cur = db.prepare('SELECT * FROM courses WHERE id = ?').get(req.params.id)
   if (!cur) return res.status(404).json({ error: '课程不存在' })
   const b = req.body || {}
-  const secs = normalizeCourseSections(b, cur)
+  let secs
+  try { secs = normalizeCourseSections(b, cur) } catch (e) { return res.status(e.statusCode || 400).json({ error: e.message }) }
   const expandedExisting = expandAll(db).filter(x => x.id !== cur.id)
   const conflicts = []
   secs.forEach((s, sectionIndex) => {
@@ -148,7 +150,7 @@ name(课程名), weekday(1-7，1=周一), startTime(HH:MM), endTime(HH:MM), week
     const courses = expandAll(db)
     res.json(arr.map(d => { const n = normalizeDraft(d); return { ...n, conflicts: findConflictsFor(n, courses) } }))
   } catch (e) {
-    res.status(502).json({ error: String(e.message || e) })
+    res.status(e.statusCode || 502).json({ error: String(e.message || e) })
   }
 })
 
@@ -186,8 +188,9 @@ router.post('/import-drafts', (req, res) => {
   const settings = loadSettings(db)
   const expandedExisting = expandAll(db)
   const groups = []
-  for (const raw of drafts) {
-    const sec = normalizeDraft(raw)
+  for (let i = 0; i < drafts.length; i++) {
+    let sec
+    try { sec = normalizeDraft(drafts[i]) } catch (e) { return res.status(e.statusCode || 400).json({ error: `第 ${i + 1} 行：${e.message}` }) }
     const key = `${sec.name}||${sec.teacher}`
     const g = groups.find(x => x.key === key)
     if (g) g.sections.push(sec)
