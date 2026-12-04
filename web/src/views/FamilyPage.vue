@@ -64,7 +64,14 @@
         <el-date-picker v-model="vital.date" type="date" value-format="YYYY-MM-DD" size="large" style="width: 170px" />
         <el-button type="primary" size="large" @click="saveVitals">保存记录</el-button>
       </div>
-      <div ref="metricChartRef" class="metric-chart" />
+      <div class="metric-block">
+        <div class="metric-title">血压</div>
+        <div ref="bpChartRef" class="metric-chart" />
+      </div>
+      <div class="metric-block">
+        <div class="metric-title">血糖 / 心率</div>
+        <div ref="shChartRef" class="metric-chart" />
+      </div>
     </el-card>
 
     <!-- 体检报告 -->
@@ -166,8 +173,10 @@ const contacts = ref([])
 const contactForm = reactive({ name: '', phone: '' })
 const stepsForm = reactive({ date: new Date().toISOString().slice(0, 10), steps: null, sleep_hours: null })
 const stepsRows = ref([])
-let chart = null
-const metricChartRef = ref(null)
+let bpChart = null
+let shChart = null
+const bpChartRef = ref(null)
+const shChartRef = ref(null)
 
 // 语音识别文本 → 填入对应字段
 function onVoice(text, field) {
@@ -196,32 +205,78 @@ async function loadAll() {
 async function loadMetrics() {
   const rows = await get(`/api/mom/metrics?member=${encodeURIComponent(member.value)}`)
   await nextTick()
-  renderChart(rows)
+  renderBpChart(rows)
+  renderSugarHeartChart(rows)
 }
 
-function renderChart(rows) {
-  if (!metricChartRef.value) return
-  if (!chart) chart = echarts.init(metricChartRef.value)
+function renderBpChart(rows) {
+  if (!bpChartRef.value) return
+  if (!bpChart) bpChart = echarts.init(bpChartRef.value)
   const pick = kind => rows.filter(r => r.kind === kind).map(r => ({
     value: r.value,
     itemStyle: r.abnormal ? { color: '#F56C6C' } : undefined,
-    symbolSize: r.abnormal ? 11 : 6
+    symbolSize: r.abnormal ? 10 : 6
   }))
-  chart.setOption({
+  const hasData = rows.some(r => r.kind === 'bp_sys' || r.kind === 'bp_dia')
+  bpChart.setOption({
     tooltip: { trigger: 'axis' },
-    legend: { data: ['收缩压', '舒张压', '血糖', '心率'] },
-    grid: { left: 50, right: 55, bottom: 30, top: 40 },
-    xAxis: { type: 'category', data: [...new Set(rows.map(r => r.date))].sort() },
+    legend: { data: ['收缩压', '舒张压'], top: 0, itemWidth: 14, itemHeight: 8, textStyle: { fontSize: 12 } },
+    grid: { left: 48, right: 20, top: 36, bottom: 28 },
+    xAxis: { type: 'category', data: [...new Set(rows.map(r => r.date))].sort(), axisLabel: { fontSize: 11 } },
+    yAxis: {
+      type: 'value', min: 50, max: 200, interval: 30,
+      name: 'mmHg', nameTextStyle: { fontSize: 11, color: '#909399' },
+      axisLabel: { fontSize: 11 }
+    },
+    series: [
+      {
+        name: '收缩压', type: 'line', data: pick('bp_sys'), smooth: true,
+        markArea: {
+          silent: true,
+          itemStyle: { color: 'rgba(103,194,58,0.10)' },
+          data: [[{ yAxis: 90 }, { yAxis: 140 }]]
+        }
+      },
+      { name: '舒张压', type: 'line', data: pick('bp_dia'), smooth: true },
+      ...(hasData ? [] : [{ name: '空态', type: 'line', data: [], silent: true }])
+    ],
+    graphic: hasData ? [] : [{
+      type: 'text', left: 'center', top: 'middle', style: {
+        text: '本周还没有血压记录', fill: '#909399', fontSize: 13
+      }
+    }]
+  })
+}
+
+function renderSugarHeartChart(rows) {
+  if (!shChartRef.value) return
+  if (!shChart) shChart = echarts.init(shChartRef.value)
+  const pick = kind => rows.filter(r => r.kind === kind).map(r => ({
+    value: r.value,
+    itemStyle: r.abnormal ? { color: '#F56C6C' } : undefined,
+    symbolSize: r.abnormal ? 10 : 6
+  }))
+  const hasData = rows.some(r => r.kind === 'sugar' || r.kind === 'heart')
+  shChart.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['血糖', '心率'], top: 0, itemWidth: 14, itemHeight: 8, textStyle: { fontSize: 12 } },
+    grid: { left: 48, right: 48, top: 36, bottom: 28 },
+    xAxis: { type: 'category', data: [...new Set(rows.map(r => r.date))].sort(), axisLabel: { fontSize: 11 } },
     yAxis: [
-      { type: 'value', name: '血压', scale: true },
-      { type: 'value', name: '血糖/心率', scale: true }
+      { type: 'value', name: 'mmol/L', min: 0, max: 15, interval: 3, position: 'left',
+        nameTextStyle: { fontSize: 11, color: '#909399' }, axisLabel: { fontSize: 11 } },
+      { type: 'value', name: 'bpm', min: 40, max: 140, interval: 20, position: 'right',
+        nameTextStyle: { fontSize: 11, color: '#909399' }, axisLabel: { fontSize: 11 } }
     ],
     series: [
-      { name: '收缩压', type: 'line', data: pick('bp_sys'), yAxisIndex: 0, smooth: true },
-      { name: '舒张压', type: 'line', data: pick('bp_dia'), yAxisIndex: 0, smooth: true },
-      { name: '血糖', type: 'line', data: pick('sugar'), yAxisIndex: 1, smooth: true },
+      { name: '血糖', type: 'line', data: pick('sugar'), yAxisIndex: 0, smooth: true },
       { name: '心率', type: 'line', data: pick('heart'), yAxisIndex: 1, smooth: true }
-    ]
+    ],
+    graphic: hasData ? [] : [{
+      type: 'text', left: 'center', top: 'middle', style: {
+        text: '本周还没有血糖/心率记录', fill: '#909399', fontSize: 13
+      }
+    }]
   })
 }
 
@@ -340,7 +395,7 @@ async function saveSteps() {
   ElMessage.success('已保存')
 }
 
-function onResize() { chart?.resize() }
+function onResize() { bpChart?.resize(); shChart?.resize() }
 onMounted(async () => {
   loadAll()
   window.addEventListener('resize', onResize)
@@ -349,7 +404,7 @@ onMounted(async () => {
     asrConfigured.value = !!String(s.asrKey || '').trim()
   } catch { asrConfigured.value = false }
 })
-onUnmounted(() => { window.removeEventListener('resize', onResize); chart?.dispose() })
+onUnmounted(() => { window.removeEventListener('resize', onResize); bpChart?.dispose(); shChart?.dispose() })
 watch(() => route.params.member, () => { loadAll() })
 </script>
 
@@ -372,7 +427,10 @@ watch(() => route.params.member, () => { loadAll() })
 .vital-item label { display: block; color: var(--el-text-color-secondary); font-size: 13px; margin-bottom: 4px; }
 .vital-input { display: flex; gap: 6px; align-items: center; }
 .vital-input .el-input { width: 150px; }
-.metric-chart { width: 100%; height: 280px; }
+.metric-block { margin-bottom: 16px; }
+.metric-block:last-child { margin-bottom: 0; }
+.metric-title { font-size: 13px; color: #606266; margin: 0 0 6px 2px; }
+.metric-chart { width: 100%; height: 220px; }
 .photo-add { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
 .photo-list { display: flex; gap: 12px; flex-wrap: wrap; }
 .photo-item { width: 150px; border: 1px solid var(--el-border-color); border-radius: 8px; padding: 8px; text-align: center; }
