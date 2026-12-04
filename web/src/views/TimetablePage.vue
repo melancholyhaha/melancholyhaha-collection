@@ -382,7 +382,8 @@ async function parseText() {
   if (!pasteText.value.trim()) return ElMessage.warning('请先粘贴课表文字')
   parsing.value = true
   try {
-    drafts.value = await post('/api/timetable/parse-text', { text: pasteText.value })
+    const res = await post('/api/timetable/parse-text', { text: pasteText.value })
+    drafts.value = res.items || []
     if (!drafts.value.length) ElMessage.warning('未解析出课程，请检查格式（每行一门课，需包含星期）')
   } finally { parsing.value = false }
 }

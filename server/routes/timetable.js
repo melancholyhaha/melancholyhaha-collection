@@ -130,7 +130,13 @@ router.post('/parse-text', (req, res) => {
   const periods = Array.isArray(s.periods) && s.periods.length ? s.periods.map(p => [p.start, p.end]) : null
   const drafts = parseTimetableText(req.body?.text || '', periods)
   const courses = expandAll(db)
-  res.json(drafts.map(d => ({ ...d, conflicts: findConflictsFor(d, courses) })))
+  const items = drafts.map(d => ({ ...d, conflicts: findConflictsFor(d, courses) }))
+  const summary = {
+    total: items.length,
+    parsed: items.filter(d => d.name).length,
+    lowConfidence: items.filter(d => d.confidence === 'low').length
+  }
+  res.json({ items, summary })
 })
 
 // 截图 AI 解析

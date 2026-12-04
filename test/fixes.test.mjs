@@ -252,14 +252,14 @@ test('A1: 作息表默认 11 节 + 自定义后解析适配', async () => {
   assert.equal(per.periods.length, 11)
   // 默认解析：第1-2节 → 08:00-09:40
   const d1 = await j(await post('/api/timetable/parse-text', { text: '高等数学; 周一; 第1-2节; 1-16周' }))
-  assert.equal(d1[0].startTime, '08:00')
-  assert.equal(d1[0].endTime, '09:40')
+  assert.equal(d1.items[0].startTime, '08:00')
+  assert.equal(d1.items[0].endTime, '09:40')
   // 自定义作息表（第 1 节改 08:30-09:15）→ 解析自动适配
   const custom = s0.periods.map((p, i) => i === 0 ? { start: '08:30', end: '09:15' } : p)
   await put('/api/settings', { periods: custom })
   const d2 = await j(await post('/api/timetable/parse-text', { text: '高等数学; 周一; 第1-2节; 1-16周' }))
-  assert.equal(d2[0].startTime, '08:30')
-  assert.equal(d2[0].endTime, '09:40')
+  assert.equal(d2.items[0].startTime, '08:30')
+  assert.equal(d2.items[0].endTime, '09:40')
   const per2 = await j(await fetch(`${base}/api/timetable/periods`))
   assert.equal(per2.periods[0].start, '08:30')
   await put('/api/settings', { periods: s0.periods })
@@ -887,4 +887,33 @@ test('O3: weekday 越界报错不静默', async () => {
   const r4body = await r4.json()
   assert.equal(r4body.sections[0].weekday, 1, '不传 weekday 默认 1')
   await del(`/api/timetable/courses/${r4body.id}`)
+})
+test('O4: 粘贴解析置信度与警告', async () => {
+  const r = await j(await post('/api/timetable/parse-text', {
+    text: '体育 周二 下午 操场\n随便写的 没有时间\n高等数学(C) 周三 10:00-11:35 A302 孙老师 1-16周'
+  }))
+  const items = r.items
+  assert.equal(items.length, 3, '三行都应返回（不丢行）')
+  const a = items[0]
+  assert.equal(a.confidence, 'low')
+  assert.ok(a.warnings.some(w => w.includes('未识别到具体时间')), JSON.stringify(a.warnings))
+  assert.equal(a.startTime, '14:00', '下午应兜底 14:00')
+  assert.equal(a.classroom, '操场', '操场应归教室而非老师')
+  assert.equal(a.teacher, '')
+  const b = items[1]
+  assert.equal(b.raw, '随便写的 没有时间')
+  assert.ok(b.warnings.includes('无法解析'))
+  const c = items[2]
+  assert.equal(c.confidence, 'high')
+  assert.equal(c.warnings.length, 0)
+  assert.equal(c.weekday, 3)
+  assert.equal(c.startTime, '10:00')
+  assert.equal(c.endTime, '11:35')
+  assert.equal(c.classroom, 'A302')
+  assert.equal(c.teacher, '孙老师')
+  assert.equal(c.weekStart, 1)
+  assert.equal(c.weekEnd, 16)
+  assert.equal(r.summary.total, 3)
+  assert.equal(r.summary.parsed, 2, '解析出课程草稿的行数（raw 行不计）')
+  assert.equal(r.summary.lowConfidence, 2)
 })

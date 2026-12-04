@@ -47,8 +47,8 @@ function matchWeeks(f) {
   return null
 }
 
-// 解析教务系统课表粘贴文字 → 课程草稿数组
 // 解析教务系统课表粘贴文字 → 课程草稿数组（periods 可传自定义作息表，缺省用默认）
+// 每条带 confidence('high'|'low') 与 warnings；完全无法解析的行返回 {raw,...} 不丢弃
 export function parseTimetableText(text, periods = PERIODS) {
   const per = Array.isArray(periods) && periods.length ? periods : PERIODS
   const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean)
@@ -56,26 +56,45 @@ export function parseTimetableText(text, periods = PERIODS) {
   for (const line of lines) {
     const fields = line.split(/[;；|｜\t]+| {2,}/).map(s => s.trim()).filter(Boolean)
     const fields2 = fields.length >= 2 ? fields : line.split(/\s+/).map(s => s.trim()).filter(Boolean)
-    if (!fields2.length) continue
+    if (!fields2.length) { drafts.push({ raw: line, confidence: 'low', warnings: ['无法解析'] }); continue }
+    const warnings = []
     const draft = { name: '', weekday: 0, startTime: '', endTime: '', weekType: 'all', weekStart: 1, weekEnd: 20, classroom: '', teacher: '', raw: line }
     const rest = []
+    let timeFromWords = ''
     for (const f of fields2) {
       const wd = matchWeekday(f)
       if (wd) { draft.weekday = wd; continue }
       const tm = matchTimeRange(f, per)
       if (tm) { draft.startTime = tm[0]; draft.endTime = tm[1]; continue }
+      if (/^(上午|下午|晚上)$/.test(f)) { timeFromWords = { 上午: per[0][0], 下午: '14:00', 晚上: '19:00' }[f]; continue }
       const wk = matchWeeks(f)
       if (wk) { draft.weekStart = wk[0]; draft.weekEnd = wk[1]; draft.weekType = wk[2]; continue }
       rest.push(f)
     }
-    if (!draft.weekday || !rest.length) continue
-    if (!draft.startTime) { draft.startTime = per[0][0]; draft.endTime = per[0][1] }
+    // 时间：具体时间 > 段落词兜底 > 默认节次
+    if (!draft.startTime && timeFromWords) {
+      draft.startTime = timeFromWords
+      const slot = per.find(x => x[0] === timeFromWords)
+      draft.endTime = slot ? slot[1] : timeFromWords
+      warnings.push(`未识别到具体时间，已按 ${timeFromWords} 填充`)
+    }
+    if (!draft.startTime) { draft.startTime = per[0][0]; draft.endTime = per[0][1]; warnings.push('未识别到具体时间，已按 08:00 填充') }
+    if (!draft.weekday || !rest.length) { drafts.push({ raw: line, confidence: 'low', warnings: ['无法解析'] }); continue }
     draft.name = rest[0]
     for (const f of rest.slice(1)) {
-      if (!draft.classroom && !/老师|教授|讲师/.test(f) && (/(楼|室|区|栋|馆|层)/.test(f) || /^[A-Za-z\u4e00-\u9fa5]{1,4}-?\d{3,4}$/.test(f))) draft.classroom = f
+      if (!draft.classroom && !/老师|教授|讲师/.test(f) && (/(楼|室|区|栋|馆|层|操场|球场)/.test(f) || /^[A-Za-z\u4e00-\u9fa5]{1,4}-?\d{3,4}$/.test(f))) draft.classroom = f
       else if (!draft.teacher && /老师|教授|讲师/.test(f)) draft.teacher = f
     }
     if (!draft.teacher && rest.length >= 3) draft.teacher = rest[rest.length - 1]
+    // 有效字段数（名称/星期/时间/教室或老师/周次）少于 3 个 → 提示人工确认
+    let valid = 1
+    if (draft.weekday) valid++
+    if (draft.startTime) valid++
+    if (draft.classroom || draft.teacher) valid++
+    if (draft.weekStart !== 1 || draft.weekEnd !== 20 || draft.weekType !== 'all') valid++
+    if (valid < 3) warnings.push('这行信息不完整，请人工确认')
+    draft.confidence = warnings.length ? 'low' : 'high'
+    draft.warnings = warnings
     drafts.push(draft)
   }
   return drafts

@@ -54,9 +54,10 @@ test('A4: 竖线分隔 + 点分隔时间 + B203 教室', () => {
   assert.equal(d2[0].endTime, '09:30')
 })
 
-test('A4: 无法识别星期的行被跳过', () => {
+test('A4: 无法识别星期的行返回 raw 不丢弃', () => {
   const d = tt.parseTimetableText('这只是随便一行文字\n没有课表信息')
-  assert.equal(d.length, 0)
+  assert.equal(d.length, 2)
+  assert.ok(d.every(x => x.confidence === 'low' && x.warnings.includes('无法解析')))
 })
 
 test('A3 核心: 时间重叠冲突 / 单双周语义 / 部分周次重叠冲突', () => {
@@ -147,13 +148,13 @@ test('GET /week: 周次过滤 + 统计', async () => {
 test('A4 API: parse-text 返回草稿含冲突标记', async () => {
   await post('/api/timetable/courses', { name: '基线课', weekday: 1, startTime: '08:00', endTime: '09:40', weekStart: 1, weekEnd: 16, weekType: 'all', force: true })
   const d = await j(await post('/api/timetable/parse-text', { text: '冲突课; 周一; 08:30-09:30; 1-16周' }))
-  assert.equal(d.length, 1)
-  assert.ok(d[0].conflicts.length >= 1, JSON.stringify(d[0]))
+  assert.equal(d.items.length, 1)
+  assert.ok(d.items[0].conflicts.length >= 1, JSON.stringify(d.items[0]))
 })
 
 test('A4 API: import-drafts 冲突跳过 / force 全部入库', async () => {
   const text = '新课程甲; 周三; 08:00-09:40; 1-16周\n冲突课程乙; 周一; 08:00-09:40; 1-16周'
-  const drafts = await j(await post('/api/timetable/parse-text', { text }))
+  const drafts = (await j(await post('/api/timetable/parse-text', { text }))).items
   assert.equal(drafts.length, 2)
   const r1 = await j(await post('/api/timetable/import-drafts', { drafts, force: false }))
   assert.equal(r1.imported, 1, JSON.stringify(r1))
