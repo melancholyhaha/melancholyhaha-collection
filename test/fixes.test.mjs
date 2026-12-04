@@ -463,11 +463,11 @@ test('G2: 首页今日课程展开多节次（不漏课）', async () => {
   assert.ok(c.id, '课程应创建成功')
   try {
     const d = await j(await fetch(`${base}/api/dashboard?now=2026-12-01T09:30:00`))
+    // W3 后：09:30 第一节进行中 → ongoing 展示第一节，list 排除之，仅剩第二节
+    assert.equal(d.courses.ongoing?.name, 'G2多节次课', '进行中的第一节应由 ongoing 展示')
     const rows = d.courses.list.filter(x => x.name === 'G2多节次课')
-    assert.equal(rows.length, 2, '同一门课的两个节次都应出现在今日课程中')
-    assert.equal(new Set(rows.map(x => x._key)).size, 2, '每节次应有唯一渲染 key')
-    assert.equal(d.courses.next?.name, 'G2多节次课', '下一节应能命中该课程')
-    assert.ok(d.courses.remainingToday >= 1, '剩余节数不含正在上的（09:30 时第一节进行中，只剩第二节）')
+    assert.equal(rows.length, 1, 'list 应排除正在上的那节（只剩第二节）')
+    assert.equal(d.courses.remainingToday, 1, '剩余节数不含进行中（只剩第二节）')
     const fs = await import('node:fs')
     const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
     assert.ok(/c\._key \|\| c\.id/.test(src), '首页课程行应使用唯一 key')
@@ -1422,4 +1422,25 @@ test('W2: 待办右侧人话时间（今天/明天/MM-DD + 悬停完整）', asy
   assert.ok(/明天 \$\{t \|\| ''\}`\.trim\(\)/.test(src), '明天分支')
   assert.ok(src.includes('d.slice(5)'), '远期显示 MM-DD')
   assert.ok(src.includes('dt.getFullYear()'), '应使用本地时区（避免 toISOString UTC 错位）')
+})
+test('W3: dashboard list 排除正在上的课', async () => {
+  const p = n => String(n).padStart(2, '0')
+  const d = new Date()
+  const today = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  const weekday = d.getDay() === 0 ? 7 : d.getDay()
+  await put('/api/settings', { semesterStart: '' })
+  await post('/api/timetable/courses', { name: 'W3高数', color: '#409EFF', sections: [{ weekday, startTime: '15:15', endTime: '16:00', weekType: 'all', weekStart: 1, weekEnd: 20 }] })
+  // 上课中（15:30 在 15:15-16:00 内）→ ongoing 有值，list 不含该节
+  const mid = await j(await fetch(`${base}/api/dashboard?now=${today}T15:30:00`))
+  assert.equal(mid.courses.ongoing?.name, 'W3高数', '上课中 ongoing 有值')
+  const key = mid.courses.ongoing?._key
+  assert.ok(key, 'ongoing 应带 _key')
+  assert.ok(!mid.courses.list.some(c => c._key === key), 'list 应排除正在上的那节')
+  assert.equal(mid.courses.remainingToday, 0, 'remainingToday 不含正在上的')
+  // 课已结束（20:00）→ ongoing 为 null，list 保留当天全部课程
+  const late = await j(await fetch(`${base}/api/dashboard?now=${today}T20:00:00`))
+  assert.equal(late.courses.ongoing, null, '课已结束 ongoing 为 null')
+  assert.equal(late.courses.list.length, 1, '无课时段 list 保留当天全部课程')
+  const all = await j(await fetch(`${base}/api/timetable/courses`))
+  for (const c of all.filter(x => x.name === 'W3高数')) await del(`/api/timetable/courses/${c.id}`)
 })

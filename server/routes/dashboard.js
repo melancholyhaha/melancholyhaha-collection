@@ -133,7 +133,7 @@ router.get('/', (req, res) => {
     date: `${today} 星期${'日一二三四五六'[now.getDay()]}`,
     week,
     courses: {
-      list: todayCourses,
+      list: todayCourses.filter(c => !ongoing || c._key !== ongoing._key),
       ongoing: ongoing ? { ...ongoing, minutesLeft: toMin(ongoing.end_time) - nowMinutes } : null,
       next: nextCourse ? { ...nextCourse, minutesLeft: toMin(nextCourse.start_time) - nowMinutes } : null,
       tomorrow: tomorrowCourse ? { name: tomorrowCourse.name, start_time: tomorrowCourse.start_time, end_time: tomorrowCourse.end_time, weekday: tomorrowCourse.weekday } : null,
