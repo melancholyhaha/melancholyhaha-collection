@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS todos (
   due_at TEXT,
   done INTEGER NOT NULL DEFAULT 0,
   done_at TEXT,
+  client_id TEXT,
   created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS exams (

@@ -75,6 +75,10 @@ function migrate(db) {
     } catch { /* 已重建 */ }
     db.pragma('user_version = 6')
   }
+  if (v < 7) {
+    try { db.exec('ALTER TABLE todos ADD COLUMN client_id TEXT') } catch { /* 新库已含该列 */ }
+    db.pragma('user_version = 7')
+  }
   seed(db)
 }
 

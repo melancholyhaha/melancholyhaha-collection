@@ -24,9 +24,15 @@ router.get('/todos', (req, res) => {
 
 router.post('/todos', (req, res) => {
   const db = getDb()
-  const { title, due_at = null } = req.body || {}
+  const { title, due_at = null, client_id } = req.body || {}
   if (!title) return res.status(400).json({ error: '标题必填' })
-  const info = db.prepare('INSERT INTO todos(title, due_at, created_at) VALUES(?,?,?)').run(title, due_at, new Date().toISOString())
+  // 防重复提交：client_id 幂等（同一 client_id 重复提交返回已存在记录）
+  const cid = client_id ? String(client_id).slice(0, 64) : null
+  if (cid) {
+    const exist = db.prepare('SELECT * FROM todos WHERE client_id = ?').get(cid)
+    if (exist) return res.json({ ok: true, id: exist.id, duplicated: true })
+  }
+  const info = db.prepare('INSERT INTO todos(title, due_at, client_id, created_at) VALUES(?,?,?,?)').run(title, due_at, cid, new Date().toISOString())
   res.json({ ok: true, id: info.lastInsertRowid })
 })
 

@@ -37,7 +37,7 @@
       </el-form>
       <template #footer>
         <el-button @click="todoEditOpen = false">取消</el-button>
-        <el-button type="primary" @click="saveTodoEdit">保存</el-button>
+        <el-button type="primary" :loading="savingTodo" :disabled="savingTodo" @click="saveTodoEdit">保存</el-button>
       </template>
     </el-dialog>
 
@@ -66,6 +66,7 @@ const examOpen = ref(false)
 const examForm = reactive({ name: '', exam_date: '' })
 const todoEditOpen = ref(false)
 const todoEditForm = reactive({ id: null, title: '', due_at: '' })
+const savingTodo = ref(false)
 
 const groups = computed(() => {
   const g = { red: [], orange: [], normal: [], none: [], done: [] }
@@ -119,14 +120,22 @@ function editTodo(t) {
 
 async function saveTodoEdit() {
   if (!todoEditForm.title) return ElMessage.warning('标题必填')
-  if (todoEditForm.id) {
-    await put(`/api/todo/todos/${todoEditForm.id}`, { title: todoEditForm.title, due_at: todoEditForm.due_at || null })
-  } else {
-    await post('/api/todo/todos', { title: todoEditForm.title, due_at: todoEditForm.due_at || null })
+  // 防重复提交：请求进行中禁用保存按钮
+  savingTodo.value = true
+  try {
+    if (todoEditForm.id) {
+      await put(`/api/todo/todos/${todoEditForm.id}`, { title: todoEditForm.title, due_at: todoEditForm.due_at || null })
+    } else {
+      // client_id 幂等键：连点两次也不会新建两条
+      const cid = (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : `r6-${Date.now()}-${Math.random().toString(36).slice(2)}`
+      await post('/api/todo/todos', { title: todoEditForm.title, due_at: todoEditForm.due_at || null, client_id: cid })
+    }
+    todoEditOpen.value = false
+    ElMessage.success('已保存')
+    loadPage()
+  } finally {
+    savingTodo.value = false
   }
-  todoEditOpen.value = false
-  ElMessage.success('已保存')
-  loadPage()
 }
 
 async function addExam() {

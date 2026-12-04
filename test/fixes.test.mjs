@@ -1192,6 +1192,28 @@ test('R4: 日记心情拒绝式校验与内容长度上限', async () => {
   const list = await j(await fetch(`${base}/api/diary/list`))
   assert.equal(list.find(x => x.date === '2027-03-13').mood, 4, '不传 mood 默认 4')
 })
+
+test('R6: 待办防重复提交（client_id 幂等）', async () => {
+  const cid = 'r6-uuid-123'
+  const r1 = await j(await post('/api/todo/todos', { title: 'R6待办', client_id: cid }))
+  assert.ok(r1.id > 0)
+  assert.equal(r1.duplicated, undefined)
+  const r2 = await j(await post('/api/todo/todos', { title: 'R6待办', client_id: cid }))
+  assert.equal(r2.duplicated, true)
+  assert.equal(r2.id, r1.id, '第二次返回同一条记录')
+  const list = await j(await fetch(`${base}/api/todo/todos`))
+  assert.equal(list.filter(x => x.title === 'R6待办').length, 1, '只产生一条记录')
+  // 无 client_id → 正常新增
+  const r3 = await j(await post('/api/todo/todos', { title: 'R6无幂等' }))
+  assert.equal(r3.duplicated, undefined)
+  await del(`/api/todo/todos/${r1.id}`)
+  await del(`/api/todo/todos/${r3.id}`)
+  // 前端结构断言
+  const fs2 = await import('node:fs')
+  const src = fs2.readFileSync('web/src/views/TodosPage.vue', 'utf8')
+  assert.ok(src.includes(':loading="savingTodo"'), '保存按钮应带 loading 状态')
+  assert.ok(src.includes('client_id'), '应传递 client_id 幂等键')
+})
 test('R5: settings 白名单与关键字段校验', async () => {
   const r1 = await put('/api/settings', { gpaScale: '9.9' })
   assert.equal(r1.status, 400)
