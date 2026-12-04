@@ -3,6 +3,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { getDb, DATA_DIR, UPLOADS_DIR, ROOT } from './db/index.js'
+import { validateDates } from './middleware/validate-dates.js'
 import settingsRoutes from './routes/settings.js'
 import remindersRoutes from './routes/reminders.js'
 import aiRoutes from './routes/ai.js'
@@ -21,6 +22,7 @@ import dashboardRoutes from './routes/dashboard.js'
 export function createApp() {
   const app = express()
   app.use(express.json({ limit: '30mb' }))
+  app.use(validateDates)
   getDb()
 
   app.get('/api/health', (req, res) => res.json({ ok: true, app: 'life-manager' }))
