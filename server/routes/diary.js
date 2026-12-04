@@ -15,10 +15,13 @@ router.get('/today', (req, res) => {
 router.post('/', (req, res) => {
   const db = getDb()
   const { content = '', mood = 4, date } = req.body || {}
+  const m = Number(mood)
+  if (!Number.isInteger(m) || m < 1 || m > 7) return res.status(400).json({ error: '心情只能是 1-7' })
+  if (String(content).length > 5000) return res.status(400).json({ error: '日记内容不能超过 5000 字' })
   const d = date || todayStr()
   db.prepare(`INSERT INTO diaries(date, content, mood, created_at) VALUES(?,?,?,?)
     ON CONFLICT(date) DO UPDATE SET content=excluded.content, mood=excluded.mood`)
-    .run(d, content, Math.min(7, Math.max(1, Number(mood) || 4)), new Date().toISOString())
+    .run(d, content, m, new Date().toISOString())
   res.json({ ok: true, date: d })
 })
 
