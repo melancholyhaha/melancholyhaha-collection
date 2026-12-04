@@ -5,7 +5,7 @@
       <el-progress type="dashboard" :percentage="percent" :color="mode === 'focus' ? '#409EFF' : '#67C23A'" :width="220" :stroke-width="14">
         <template #default>
           <div class="clock-num">{{ mmss }}</div>
-          <div class="clock-mode">{{ mode === 'focus' ? '专注中' : '休息中' }}</div>
+          <div class="clock-mode">{{ clockMode }}</div>
         </template>
       </el-progress>
       <div class="focus-btns">
@@ -51,6 +51,10 @@ const durations = reactive({ focusMin: 25, breakMin: 5 })
 
 const mmss = computed(() => `${String(Math.floor(secondsLeft.value / 60)).padStart(2, '0')}:${String(secondsLeft.value % 60).padStart(2, '0')}`)
 const percent = computed(() => Math.round((1 - secondsLeft.value / totalSeconds.value) * 100))
+const clockMode = computed(() => {
+  if (!running.value) return secondsLeft.value < totalSeconds.value ? '已暂停' : `准备${mode.value === 'focus' ? '专注' : '休息'}`
+  return mode.value === 'focus' ? '专注中' : '休息中'
+})
 
 function savePomoState() {
   try { localStorage.setItem(POMO_KEY, JSON.stringify({ mode: mode.value, secondsLeft: secondsLeft.value, totalSeconds: totalSeconds.value, running: running.value, savedAt: Date.now() })) } catch { /* ignore */ }
@@ -66,7 +70,8 @@ function restorePomo() {
       mode.value = r.mode
       secondsLeft.value = r.secondsLeft
       totalSeconds.value = r.totalSeconds
-      if (r.running) startTimer()
+      // 恢复时不自动续跑，保持「已暂停」态（按钮为「继续」）
+      running.value = false
       ElMessage.info(`已恢复上次的${r.mode === 'focus' ? '专注' : '休息'}计时`)
     } else if (saved) {
       clearPomoState()

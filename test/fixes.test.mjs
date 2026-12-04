@@ -1424,6 +1424,17 @@ test('W2: 待办右侧人话时间（今天/明天/MM-DD + 悬停完整）', asy
   assert.ok(src.includes('dt.getFullYear()'), '应使用本地时区（避免 toISOString UTC 错位）')
 })
 
+test('X1: 番茄钟 clockMode 三态与恢复暂停', async () => {
+  const fs2 = await import('node:fs')
+  const src = fs2.readFileSync('web/src/views/FocusPage.vue', 'utf8')
+  assert.ok(/已暂停' : `准备/.test(src), '未开始/暂停态文案')
+  assert.ok(/`准备\$\{mode\.value === 'focus' \? '专注' : '休息'\}`/.test(src), '准备态含 mode')
+  assert.ok(src.includes("return mode.value === 'focus' ? '专注中' : '休息中'"), '进行中态文案')
+  assert.ok(/\{\{ clockMode \}\}/.test(src), '圆环应引用 clockMode')
+  assert.ok(!/\{\{ mode === 'focus' \? '专注中' : '休息中' \}\}/.test(src), '不应保留旧的内联三元')
+  assert.ok(/running\.value = false\s*\n\s*ElMessage\.info/.test(src), '恢复后应为已暂停（不自动续跑）')
+})
+
 
 test('X2: 开发备注不外漏（二期提供已删）', async () => {
   const fs2 = await import('node:fs')
