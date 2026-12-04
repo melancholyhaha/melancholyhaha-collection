@@ -1260,3 +1260,10 @@ test('S1: asr 降级通道与空密钥提示', async () => {
   assert.ok(src.includes("e.error === 'network'"), '原生 network 失败应自动降级')
   await put('/api/settings', { asrKey: '' })
 })
+test('S2: 情绪曲线 y 轴标签渲染配置', async () => {
+  const fs2 = await import('node:fs')
+  const src = fs2.readFileSync('web/src/views/DiaryPage.vue', 'utf8')
+  assert.ok(/axisLabel: \{ fontSize: 16, width: 42, overflow: 'truncate', margin: 8, formatter: v => moods\[v - 1\]/.test(src), 'y 轴标签应加大字号与宽度防裁剪')
+  assert.ok(/grid: \{ left: 64/.test(src), 'grid 左侧应预留标签空间')
+  assert.ok(/formatter: v => moods\[v - 1\] \|\| ''/.test(src), 'emoji 标签映射保留')
+})

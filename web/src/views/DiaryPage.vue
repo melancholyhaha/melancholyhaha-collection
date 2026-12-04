@@ -76,8 +76,9 @@ function renderChart(curve) {
   if (!chart) chart = echarts.init(moodChartRef.value)
   chart.setOption({
     tooltip: { trigger: 'axis', formatter: (ps) => `${ps[0].axisValue}<br/>心情：${ps[0].value ? moods[ps[0].value - 1] : '未记录'}` },
+    grid: { left: 64, right: 30, top: 30, bottom: 30 },
     xAxis: { type: 'category', data: curve.map(c => c.date.slice(5)) },
-    yAxis: { type: 'value', min: 0.5, max: 7.5, interval: 1, axisLabel: { formatter: v => moods[v - 1] || '' } },
+    yAxis: { type: 'value', min: 0.5, max: 7.5, interval: 1, axisLabel: { fontSize: 16, width: 42, overflow: 'truncate', margin: 8, formatter: v => moods[v - 1] || '' } },
     series: [{
       type: 'line', smooth: true, connectNulls: true,
       data: curve.map(c => c.mood),
