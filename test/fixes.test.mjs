@@ -1539,3 +1539,9 @@ test('Y2: 移动端响应式（抽屉侧栏/单列九宫格/表格横滚/日期�
   assert.ok(/home-top/.test(media[0]) && /flex-direction:\s*column/.test(media[0]), '顶部应纵向排列')
   assert.ok(!/style="width: 260px"/.test(home), '心情输入不应固定 260px（防溢出）')
 })
+test('Z1: 课表节次轴表头显示「节次」而非月份', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/TimetablePage.vue', 'utf8')
+  assert.ok(/<div class="axis-month">节次<\/div>/.test(src), '节次轴表头应为「节次」')
+  assert.ok(!/monthLabel/.test(src), 'monthLabel（X月标签）应彻底移除')
+})
