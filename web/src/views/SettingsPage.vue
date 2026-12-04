@@ -390,4 +390,14 @@ async function doReset() {
 .mono { font-family: Consolas, monospace; font-size: 13px; color: var(--el-text-color-regular); }
 .period-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .period-label { width: 70px; color: var(--el-text-color-regular); font-size: 14px; }
+
+/* 移动端（<=768px）：tab 横向可滑、表单 label 上置 */
+@media (max-width: 768px) {
+  .set-tabs :deep(.el-tabs__nav-scroll) { overflow-x: auto; }
+  .set-tabs :deep(.el-tabs__nav) { white-space: nowrap; }
+  .set-tabs :deep(.el-tabs__nav-wrap::after) { display: none; }
+  .set-tabs :deep(.el-tabs__item) { padding: 0 10px; font-size: 13px; }
+  .set-tabs :deep(.el-form-item) { flex-direction: column; align-items: stretch; }
+  .set-tabs :deep(.el-form-item__label) { width: auto !important; text-align: left; padding-bottom: 4px; }
+}
 </style>

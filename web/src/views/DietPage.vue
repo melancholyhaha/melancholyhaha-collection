@@ -46,7 +46,7 @@
 
         <!-- 三餐卡片 -->
         <el-row :gutter="14">
-          <el-col v-for="m in meals" :key="m.key" :span="8">
+          <el-col v-for="m in meals" :key="m.key" :xs="24" :sm="8">
             <el-card shadow="never" class="meal-card">
               <template #header>
                 <div class="meal-head">
@@ -308,4 +308,11 @@ onMounted(loadAll)
 .shop-row.done .shop-name { text-decoration: line-through; color: var(--el-text-color-secondary); }
 .shop-name { flex: 1; }
 .income-add { display: flex; gap: 8px; margin-bottom: 14px; }
+
+/* 移动端（<=768px）：三餐行换行，食物选择器独占一行 */
+@media (max-width: 768px) {
+  .meal-actions { flex-wrap: wrap; }
+  .meal-actions .el-select { flex: 1 1 100% !important; }
+  .diet-date-bar .tip { display: none; }
+}
 </style>

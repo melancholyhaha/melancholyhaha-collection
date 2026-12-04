@@ -19,11 +19,13 @@
           </span>
         </span>
       </div>
-      <el-button :type="h.checkedToday ? 'success' : 'default'" round :disabled="!isPlannedToday(h) && !h.checkedToday" @click="toggleHabit(h)">
-        {{ h.checkedToday ? '✓ 今日已打卡' : (isPlannedToday(h) ? '今日打卡' : '今日无需打卡') }}
-      </el-button>
-      <el-button text size="small" @click="editHabit(h)">设置</el-button>
-      <el-button text type="danger" size="small" @click="delHabit(h)">删除</el-button>
+      <div class="habit-actions">
+        <el-button :type="h.checkedToday ? 'success' : 'default'" round :disabled="!isPlannedToday(h) && !h.checkedToday" @click="toggleHabit(h)">
+          {{ h.checkedToday ? '✓ 今日已打卡' : (isPlannedToday(h) ? '今日打卡' : '今日无需打卡') }}
+        </el-button>
+        <el-button text size="small" @click="editHabit(h)">设置</el-button>
+        <el-button text type="danger" size="small" @click="delHabit(h)">删除</el-button>
+      </div>
     </div>
 
     <el-empty v-if="!habits.length" description="还没有习惯，从一个小目标开始">
@@ -154,4 +156,14 @@ onMounted(loadPage)
 .flex-1 { flex: 1; display: flex; align-items: center; }
 .preset { margin-left: 4px; }
 .tip { color: var(--el-text-color-secondary); font-size: 12px; }
+
+/* 移动端（<=768px）：习惯行纵向堆叠，名字不再竖排 */
+@media (max-width: 768px) {
+  .habit-row { flex-direction: column; align-items: stretch; }
+  .habit-row .flex-1 { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .habit-name { white-space: normal; word-break: break-word; margin-right: 0; }
+  .dot-week { margin-left: 0; flex-wrap: wrap; }
+  .habit-actions { display: flex; justify-content: flex-end; gap: 8px; width: 100%; }
+  .habit-actions .el-button { margin-left: 0; }
+}
 </style>
