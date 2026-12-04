@@ -81,6 +81,18 @@ router.get('/pending', (req, res) => {
       const parts = String(u.triggerKey).split('-')
       if (parts[2]) u.date = parts[2]
     }
+    // 报平安通知标题动态取最新备注（覆盖报平安后与记录保持一致，避免两处数据不一致）
+    if (u.type === 'peace' && String(u.triggerKey || '').startsWith('peace-')) {
+      const rest = String(u.triggerKey).slice('peace-'.length)
+      const mDate = rest.slice(-10)
+      if (/^\d{4}-\d{2}-\d{2}$/.test(mDate)) {
+        const mMember = rest.slice(0, rest.length - mDate.length - 1)
+        if (mMember) {
+          const row = db.prepare('SELECT note FROM peace_records WHERE member = ? AND date = ?').get(mMember, mDate)
+          if (row) u.title = `${mMember}已报平安：${row.note}`
+        }
+      }
+    }
     return u
   })
   res.json({ fresh, unacked })

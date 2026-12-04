@@ -1051,3 +1051,13 @@ test('Q5: 无药物时依从率返回 null（不再显示 100%）', async () => 
   assert.equal(w.compliance.rate, null, '接口无药物时 rate 应为 null')
   assert.equal(w.compliance.total, 0)
 })
+test('Q6: 报平安覆盖后通知标题显示最新备注', async () => {
+  await put('/api/settings', { familyMembers: JSON.stringify(['爸爸']) })
+  await post('/api/mom/peace?now=2027-03-01T09:00:00', { note: '测试1', member: '爸爸' })
+  await post('/api/mom/peace?now=2027-03-01T09:10:00', { note: '测试2', member: '爸爸' })
+  const p = await j(await fetch(`${base}/api/reminders/pending?now=2027-03-01T09:20:00`))
+  // unacked 是全局累计列表，按本测试的 triggerKey 精确过滤（同一人同一天一条）
+  const mine = p.unacked.filter(u => u.triggerKey === 'peace-爸爸-2027-03-01')
+  assert.equal(mine.length, 1, '同一人同一天应只有一条通知')
+  assert.ok(mine[0].title.includes('测试2'), `标题应显示最新备注：${mine[0].title}`)
+})
