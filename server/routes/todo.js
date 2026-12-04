@@ -189,7 +189,14 @@ router.get('/pomodoros/today', (req, res) => {
 
 router.post('/pomodoros', (req, res) => {
   const db = getDb()
-  const minutes = Number(req.body?.minutes) || 25
+  // 时长：显式传值必须是 1-180 的整数（非法拒绝，不静默钳制）；不传默认 25
+  const rawMinutes = req.body?.minutes
+  let minutes = 25
+  if (rawMinutes !== undefined && rawMinutes !== null && rawMinutes !== '') {
+    const m = Number(rawMinutes)
+    if (!Number.isInteger(m) || m < 1 || m > 180) return res.status(400).json({ error: '番茄钟时长应在 1-180 分钟之间' })
+    minutes = m
+  }
   const todo_id = req.body?.todo_id || null
   const now = new Date()
   const date = req.body?.date || todayStr(now)
