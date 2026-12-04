@@ -38,9 +38,10 @@ router.get('/items', (req, res) => {
 
 router.post('/items', (req, res) => {
   const db = getDb()
-  const { name, location = '', warranty_until = null, note = '' } = req.body || {}
+  const { name, category = '', location = '', warranty_until = null, note = '' } = req.body || {}
   if (!name) return res.status(400).json({ error: '名称必填' })
-  const info = db.prepare('INSERT INTO items(name, location, warranty_until, note) VALUES(?,?,?,?)').run(name, location, warranty_until, note)
+  const cat = String(category).slice(0, 30)
+  const info = db.prepare('INSERT INTO items(name, category, location, warranty_until, note) VALUES(?,?,?,?,?)').run(name, cat, location, warranty_until, note)
   res.json({ ok: true, id: info.lastInsertRowid })
 })
 

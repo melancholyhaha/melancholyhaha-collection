@@ -83,6 +83,10 @@ function migrate(db) {
     try { db.exec('ALTER TABLE campus_card_records ADD COLUMN manual INTEGER NOT NULL DEFAULT 0') } catch { /* 新库已含该列 */ }
     db.pragma('user_version = 8')
   }
+  if (v < 9) {
+    try { db.exec('ALTER TABLE items ADD COLUMN category TEXT DEFAULT \'\'') } catch { /* 新库已含该列 */ }
+    db.pragma('user_version = 9')
+  }
   seed(db)
 }
 

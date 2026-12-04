@@ -1307,3 +1307,11 @@ test('S2: 情绪曲线 y 轴标签渲染配置', async () => {
   assert.ok(/grid: \{ left: 64/.test(src), 'grid 左侧应预留标签空间')
   assert.ok(/formatter: v => moods\[v - 1\] \|\| ''/.test(src), 'emoji 标签映射保留')
 })
+test('S5: 物品清单 category 字段落库', async () => {
+  const r = await j(await post('/api/stuff/items', { name: 'S5雨伞', category: '日用品', location: '宿舍' }))
+  assert.ok(r.id > 0)
+  const list = await j(await fetch(`${base}/api/stuff/items`))
+  const item = list.find(x => x.id === r.id)
+  assert.equal(item.category, '日用品', 'category 应保存并可读回')
+  await del(`/api/stuff/items/${r.id}`)
+})
