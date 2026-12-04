@@ -172,7 +172,7 @@ router.post('/peace', (req, res) => {
   db.prepare('INSERT INTO peace_records(member, date, note, created_at) VALUES(?,?,?,?) ON CONFLICT(member, date) DO UPDATE SET note=excluded.note')
     .run(member, today, note, new Date().toISOString())
   db.prepare('INSERT OR IGNORE INTO notification_log(reminder_id, type, title, trigger_key, fire_at, created_at) VALUES(NULL, ?, ?, ?, ?, ?)')
-    .run('peace', `${member}已报平安：${note}`, `peace-${today}`, today, new Date().toISOString())
+    .run('peace', `${member}已报平安：${note}`, `peace-${member}-${today}`, today, new Date().toISOString())
   res.json({ ok: true, date: today, note })
 })
 
