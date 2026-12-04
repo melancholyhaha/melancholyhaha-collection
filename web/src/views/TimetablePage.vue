@@ -23,7 +23,7 @@
 
     <div class="tt-grid-wrap">
       <div class="tt-axis">
-        <div class="axis-month">节次</div>
+        <div class="axis-month">{{ monthLabel }}</div>
         <div v-for="(p, i) in periodsList" :key="i" class="axis-cell" :style="{ height: rowH + 'px' }">
           <span class="axis-num">{{ i + 1 }}</span>
           <span class="axis-time">{{ p.start }}</span>
@@ -301,6 +301,7 @@ const weekDates = computed(() => {
   return out
 })
 
+const monthLabel = computed(() => (weekDates.value.length ? `${weekDates.value[0].month}月` : ''))
 
 // ---- 课程编辑 ----
 const editOpen = ref(false)

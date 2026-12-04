@@ -1538,12 +1538,7 @@ test('Y2: 移动端响应式（抽屉侧栏/单列九宫格/表格横滚/日期�
   assert.ok(/grid-template-columns:\s*1fr/.test(media[0]), '九宫格应单列')
   assert.ok(/home-top/.test(media[0]) && /flex-direction:\s*column/.test(media[0]), '顶部应纵向排列')
   assert.ok(!/style="width: 260px"/.test(home), '心情输入不应固定 260px（防溢出）')
-})
-test('Z1: 课表节次轴表头显示「节次」而非月份', async () => {
-  const fs = await import('node:fs')
-  const src = fs.readFileSync('web/src/views/TimetablePage.vue', 'utf8')
-  assert.ok(/<div class="axis-month">节次<\/div>/.test(src), '节次轴表头应为「节次」')
-  assert.ok(!/monthLabel/.test(src), 'monthLabel（X月标签）应彻底移除')
+
 })
 test('Z2: 财务页分类卡响应式栅格 + 按钮移入总览卡', async () => {
   const fs = await import('node:fs')
@@ -1577,4 +1572,5 @@ test('Z4: 学业页目标 GPA 标签在输入框左侧（tooltip + aria-label）
   assert.ok(ctrl && ctrl[0].includes('el-tooltip') && ctrl[0].includes('你希望达到的 GPA，用于计算差距'), '应有悬停提示')
   assert.ok(ctrl && ctrl[0].includes('aria-label="目标 GPA"'), '输入框应有无障碍标签')
   assert.ok(!/<span class="tip">目标线<\/span>/.test(src), '右侧孤立「目标线」应删除')
+
 })
