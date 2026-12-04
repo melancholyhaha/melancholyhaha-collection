@@ -917,3 +917,46 @@ test('O4: 粘贴解析置信度与警告', async () => {
   assert.equal(r.summary.parsed, 2, '解析出课程草稿的行数（raw 行不计）')
   assert.equal(r.summary.lowConfidence, 2)
 })
+test('P5: 习惯打卡补打卡与日期校验', async () => {
+  const h = await j(await post('/api/todo/habits', { name: 'P5习惯', schedule: [] }))
+  try {
+    const p = x => String(x).padStart(2, '0')
+    const fmt = d => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+    // 默认打卡今天 → checked true + 实际日期
+    const r1 = await j(await post(`/api/todo/habits/${h.id}/check`, {}))
+    assert.equal(r1.checked, true)
+    assert.equal(r1.date, fmt(new Date()), '默认操作今天')
+    // 连按两次同一天 → true 然后 false
+    const r2 = await j(await post(`/api/todo/habits/${h.id}/check`, {}))
+    assert.equal(r2.checked, false)
+    assert.equal(r2.date, fmt(new Date()))
+    // 补打卡昨天
+    const yd = fmt(new Date(Date.now() - 86400000))
+    const r3 = await j(await post(`/api/todo/habits/${h.id}/check`, { date: yd }))
+    assert.equal(r3.checked, true)
+    assert.equal(r3.date, yd)
+    // 格式错误
+    const r4 = await post(`/api/todo/habits/${h.id}/check`, { date: '2026/12/01' })
+    assert.equal(r4.status, 400)
+    const e4 = await r4.json()
+    assert.ok(e4.error.includes('日期格式应为 YYYY-MM-DD'), e4.error)
+    // 未来日期
+    const r5 = await post(`/api/todo/habits/${h.id}/check`, { date: '2030-06-01' })
+    assert.equal(r5.status, 400)
+    const e5 = await r5.json()
+    assert.ok(e5.error.includes('不能给未来日期打卡'), e5.error)
+    // 90 天外
+    const od = fmt(new Date(Date.now() - 91 * 86400000))
+    const r6 = await post(`/api/todo/habits/${h.id}/check`, { date: od })
+    assert.equal(r6.status, 400)
+    const e6 = await r6.json()
+    assert.ok(e6.error.includes('只能补 90 天内的打卡'), e6.error)
+    // 边界：正好 90 天前 → 允许
+    const ed = fmt(new Date(Date.now() - 90 * 86400000))
+    const r7 = await j(await post(`/api/todo/habits/${h.id}/check`, { date: ed }))
+    assert.equal(r7.checked, true)
+    assert.equal(r7.date, ed)
+  } finally {
+    await del(`/api/todo/habits/${h.id}`)
+  }
+})

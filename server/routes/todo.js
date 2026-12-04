@@ -137,16 +137,34 @@ router.delete('/habits/:id', (req, res) => {
   res.json({ ok: true })
 })
 
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
 router.post('/habits/:id/check', (req, res) => {
   const db = getDb()
   const today = req.query.now ? todayStr(new Date(String(req.query.now))) : todayStr()
-  const exist = db.prepare('SELECT id FROM habit_checks WHERE habit_id = ? AND date = ?').get(req.params.id, today)
+  // 打卡日期：body.date > query.date > 今天（支持补打卡，不允许未来、最多补 90 天）
+  const raw = req.body?.date ?? req.query.date
+  let date
+  if (raw !== undefined && raw !== null && raw !== '') {
+    const s = String(raw).slice(0, 10)
+    if (!DATE_RE.test(s)) return res.status(400).json({ error: '日期格式应为 YYYY-MM-DD' })
+    date = s
+  } else {
+    date = today
+  }
+  if (date > today) return res.status(400).json({ error: '不能给未来日期打卡' })
+  const base = new Date(`${today}T00:00:00`)
+  const minD = new Date(base.getTime() - 90 * 86400000)
+  const p = n => String(n).padStart(2, '0')
+  const minDate = `${minD.getFullYear()}-${p(minD.getMonth() + 1)}-${p(minD.getDate())}`
+  if (date < minDate) return res.status(400).json({ error: '只能补 90 天内的打卡' })
+  const exist = db.prepare('SELECT id FROM habit_checks WHERE habit_id = ? AND date = ?').get(req.params.id, date)
   if (exist) {
     db.prepare('DELETE FROM habit_checks WHERE id = ?').run(exist.id)
-    return res.json({ ok: true, checked: false })
+    return res.json({ ok: true, checked: false, date })
   }
-  db.prepare('INSERT INTO habit_checks(habit_id, date) VALUES(?,?)').run(req.params.id, today)
-  res.json({ ok: true, checked: true })
+  db.prepare('INSERT INTO habit_checks(habit_id, date) VALUES(?,?)').run(req.params.id, date)
+  res.json({ ok: true, checked: true, date })
 })
 
 // ---------- 番茄钟 ----------
