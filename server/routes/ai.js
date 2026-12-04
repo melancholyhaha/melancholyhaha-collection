@@ -12,7 +12,11 @@ function loadSettings(db) {
 }
 
 router.post('/test', async (req, res) => {
-  const s = { ...loadSettings(getDb()), ...(req.body || {}) }
+  // 密钥只从数据库读取，不接受前端传回（前端表单显示的是掩码）；baseUrl/模型允许即时覆盖便于测试
+  const body = req.body || {}
+  delete body.aiKey
+  delete body.asrKey
+  const s = { ...loadSettings(getDb()), ...body }
   const result = await testConnection(s)
   res.json(result)
 })

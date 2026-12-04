@@ -30,13 +30,15 @@ test('A2 核心: settings 写入后立即持久化到磁盘文件', async () => 
   assert.equal(r.status, 200)
   const s = await j(await fetch(`${base}/api/settings`))
   assert.equal(s.theme, 'light')
-  assert.equal(s.aiKey, 'k-test-123')
+  assert.equal(s.aiKey, '****', '接口层 10 位 key 应整体掩码（Y1 脱敏）')
   // 用第二个只读连接打开同一 db 文件，验证 WAL 已提交落盘
   const Database = (await import('better-sqlite3')).default
   const db2 = new Database(DB_PATH, { readonly: true })
   const row = db2.prepare("SELECT value FROM settings WHERE key = 'theme'").get()
+  const rowAi = db2.prepare("SELECT value FROM settings WHERE key = 'aiKey'").get()
   db2.close()
   assert.equal(JSON.parse(row.value), 'light')
+  assert.equal(JSON.parse(rowAi.value), 'k-test-123', '磁盘应存完整明文（脱敏只在接口层）')
 })
 
 test('主题默认深色（未设置时 dark）', () => {
@@ -106,14 +108,15 @@ test('AI: parseJsonLoose 容错解析', () => {
 
 test('AI: testConnection mock 成功/失败', async () => {
   ai._setFetcher(async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: '成功' } }] }) }))
-  const ok = await j(await post('/api/ai/test', { aiKey: 'fake', aiBaseUrl: 'https://mock/api' }))
+  const ok = await j(await post('/api/ai/test', { aiBaseUrl: 'https://mock/api' }))
   assert.equal(ok.ok, true)
   ai._setFetcher(async () => ({ ok: false, status: 401, text: async () => 'unauthorized' }))
-  const bad = await j(await post('/api/ai/test', { aiKey: 'fake', aiBaseUrl: 'https://mock/api' }))
+  const bad = await j(await post('/api/ai/test', { aiBaseUrl: 'https://mock/api' }))
   assert.equal(bad.ok, false)
   assert.match(bad.error, /401/)
   ai._resetFetcher()
-  const noKey = await j(await post('/api/ai/test', { aiKey: '' }))
+  await put('/api/settings', { aiKey: '' })
+  const noKey = await j(await post('/api/ai/test', {}))
   assert.equal(noKey.ok, false)
   assert.match(noKey.error, /未配置/)
 })

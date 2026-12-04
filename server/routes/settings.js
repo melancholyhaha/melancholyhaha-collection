@@ -76,6 +76,13 @@ const SETTING_RULES = {
   }
 }
 
+const MASK_KEYS = ['aiKey', 'asrKey']
+function maskKey(v) {
+  const s = String(v || '')
+  if (s.length < 12) return s ? '****' : ''
+  return s.slice(0, 6) + '****' + s.slice(-4)
+}
+
 router.get('/', (req, res) => {
   const db = getDb()
   const rows = db.prepare('SELECT key, value FROM settings').all()
@@ -83,6 +90,8 @@ router.get('/', (req, res) => {
   for (const r of rows) {
     try { out[r.key] = JSON.parse(r.value) } catch { out[r.key] = r.value }
   }
+  // 密钥脱敏：GET 只返回掩码（前 6 后 4），完整 key 不出接口
+  for (const k of MASK_KEYS) if (out[k]) out[k] = maskKey(out[k])
   res.json(out)
 })
 
@@ -95,6 +104,8 @@ router.put('/', (req, res) => {
   const entries = []
   for (const [k, v] of Object.entries(body)) {
     if (!(k in SETTINGS_DEFAULTS)) continue
+    // 掩码防护：前端未修改密钥时提交的是掩码（含 ****），跳过该字段避免覆盖真值
+    if ((k === 'aiKey' || k === 'asrKey') && String(v || '').includes('****')) continue
     let val = v
     const rule = SETTING_RULES[k]
     if (rule) {

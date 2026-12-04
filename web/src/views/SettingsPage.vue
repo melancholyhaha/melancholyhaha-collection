@@ -260,7 +260,11 @@ const TAB_FIELDS = {
 
 async function saveTab(name) {
   const payload = {}
-  for (const k of TAB_FIELDS[name] || []) payload[k] = f[k]
+  for (const k of TAB_FIELDS[name] || []) {
+    // 掩码防护：未修改的密钥（含 ****）不提交，避免覆盖真值
+    if ((k === 'aiKey' || k === 'asrKey') && String(f[k] || '').includes('****')) continue
+    payload[k] = f[k]
+  }
   await store.save(payload)
   ElMessage.success('已保存')
 }
@@ -329,7 +333,7 @@ async function onTest() {
   testing.value = true
   testResult.value = null
   try {
-    testResult.value = await post('/api/ai/test', { aiBaseUrl: f.aiBaseUrl, aiKey: f.aiKey, aiModel: f.aiModel })
+    testResult.value = await post('/api/ai/test', { aiBaseUrl: f.aiBaseUrl, aiModel: f.aiModel })
   } catch (e) {
     testResult.value = { ok: false, error: String(e.message || e) }
   }

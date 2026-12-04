@@ -717,7 +717,7 @@ test('L3: 设置页每个 tab 保存键只保存本页字段', async () => {
   assert.ok(/const TAB_FIELDS = \{/.test(src), '应有按 tab 的字段映射')
   assert.ok(/ai: \['aiBaseUrl', 'aiKey', 'aiModel', 'asrKey'\]/.test(src), 'AI tab 字段集')
   assert.ok(/notify: \['leadMinutes', 'ddlRedHours', 'gameBudgetMinutes', 'medReminderOn'\]/.test(src), '提醒 tab 字段集')
-  assert.ok(/async function saveTab\(name\) \{[\s\S]*?for \(const k of TAB_FIELDS\[name\] \|\| \[\]\) payload\[k\] = f\[k\]/.test(src), '保存键只收集本 tab 字段')
+  assert.ok(/async function saveTab\(name\) \{[\s\S]*?for \(const k of TAB_FIELDS\[name\] \|\| \[\]\) \{[\s\S]*?payload\[k\] = f\[k\]/.test(src), '保存键只收集本 tab 字段')
   assert.ok(!/@click="save"/.test(src), '不应再有全量保存按钮')
   for (const t of ['ai', 'term', 'notify', 'me', 'mom', 'periods']) {
     assert.ok(src.includes(`saveTab('${t}')`), `tab ${t} 应挂独立保存`)
@@ -1487,4 +1487,38 @@ test('W3: dashboard list 排除正在上的课', async () => {
   assert.equal(late.courses.list.length, 1, '无课时段 list 保留当天全部课程')
   const all = await j(await fetch(`${base}/api/timetable/courses`))
   for (const c of all.filter(x => x.name === 'W3高数')) await del(`/api/timetable/courses/${c.id}`)
+})
+test('Y1: settings 密钥脱敏与掩码防护', async () => {
+  const realKey = 'sk-ws-H.XDDXRLH.fAu7.MEYCIQDkzGq-lj7ydYfkVSTKpt-UQsAE5nKbWIxmSbIquiCjSwIhAI2nR9ZcLkj6sWhJuGUc7RJEYa9qfeO-yxy36-La7Or5'
+  const expectAi = realKey.slice(0, 6) + '****' + realKey.slice(-4)
+  await put('/api/settings', { aiKey: realKey, asrKey: 'asr-test-12345678' })
+  const expectAsr = 'asr-test-12345678'.slice(0, 6) + '****' + 'asr-test-12345678'.slice(-4)
+  // GET 脱敏
+  const s = await j(await fetch(`${base}/api/settings`))
+  assert.equal(s.aiKey, expectAi, 'aiKey 应显示前6后4掩码')
+  assert.equal(s.asrKey, expectAsr, 'asrKey 应显示前6后4掩码')
+  assert.ok(!JSON.stringify(s).includes(realKey), 'GET 不应含完整 key')
+  // PUT 掩码 → 库不变
+  await put('/api/settings', { aiKey: expectAi })
+  const s2 = await j(await fetch(`${base}/api/settings`))
+  assert.equal(s2.aiKey, expectAi, 'PUT 掩码后库仍显示掩码（说明库值未变）')
+  // ai/test 用库真 key（mock 上游验证 Authorization）
+  const http = (await import('node:http')).default
+  let lastAuth = ''
+  const mock = http.createServer((req, res) => {
+    let b = ''
+    req.on('data', c => b += c)
+    req.on('end', () => { lastAuth = req.headers.authorization || ''; res.end(JSON.stringify({ choices: [{ message: { content: '成功' } }] })) })
+  })
+  await new Promise(resolve => mock.listen(0, resolve))
+  const mockUrl = `http://127.0.0.1:${mock.address().port}`
+  await put('/api/settings', { aiBaseUrl: mockUrl })
+  const t = await post('/api/ai/test', { aiBaseUrl: mockUrl })
+  assert.equal(t.status, 200)
+  const tb = await t.json()
+  assert.equal(tb.ok, true, '测试连接应成功（mock）')
+  assert.ok(lastAuth === `Bearer ${realKey}`, 'AI 调用应使用库中真 key（非掩码）')
+  mock.close()
+  // 清理
+  await put('/api/settings', { aiBaseUrl: 'https://open.bigmodel.cn/api/paas/v4', aiKey: '', asrKey: '' })
 })
