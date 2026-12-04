@@ -103,13 +103,21 @@
         </el-card>
       </el-col>
 
-      <!-- 妈妈 -->
+      <!-- 家人 -->
       <el-col v-if="cardOn('mom')" :span="8">
-        <el-card shadow="never" class="h-card" @click="go('/family/' + encodeURIComponent(d.mom?.member || '妈妈'))">
-          <template #header><b>❤️ {{ d.mom?.member || '妈妈' }} 今天</b></template>
-          <div class="mom-light"><span class="lamp" :class="lampClass(medDone)">药</span> {{ medDone === 'done' ? '药都吃了' : medDone === 'partial' ? '部分药还没吃' : '还没到吃药时间' }}</div>
-          <div class="mom-light"><span class="lamp" :class="d.mom?.metricsRecorded ? 'on' : ''">健</span> {{ d.mom?.metricsRecorded ? '血压已记录' : '血压还没录' }}</div>
-          <div class="mom-light"><span class="lamp" :class="d.mom?.peace ? 'on' : ''">安</span> {{ d.mom?.peace ? '已报平安 ❤' : '还没报平安' }}</div>
+        <el-card shadow="never" class="h-card" @click="go('/family/' + encodeURIComponent(d.mom?.family?.length ? d.mom.family[0].member : (d.mom?.member || '妈妈')))">
+          <template #header><b>❤️ 家人今天</b></template>
+          <div v-if="(d.mom?.family?.length || 0) > 1" class="family-multi">
+            <div v-for="f in d.mom.family" :key="f.member" class="family-line">
+              <span class="family-name">{{ f.member }}</span>
+              <span class="family-status">{{ f.peace ? '✅ 已报平安' : '⏳ 未报平安' }} · {{ f.medStatus === 'done' ? '💊 药已吃' : f.medStatus === 'partial' ? '💊 药未齐' : '💊 未到吃药时间' }}</span>
+            </div>
+          </div>
+          <template v-else>
+            <div class="mom-light"><span class="lamp" :class="medDone === 'done' ? 'on' : medDone === 'partial' ? 'partial' : ''">药</span> {{ medDone === 'done' ? '药都吃了' : medDone === 'partial' ? '部分药还没吃' : '还没到吃药时间' }}</div>
+            <div class="mom-light"><span class="lamp" :class="d.mom?.metricsRecorded ? 'on' : ''">健</span> {{ d.mom?.metricsRecorded ? '血压已记录' : '血压还没录' }}</div>
+            <div class="mom-light"><span class="lamp" :class="d.mom?.peace ? 'on' : ''">安</span> {{ d.mom?.peace ? '已报平安 ❤' : '还没报平安' }}</div>
+          </template>
         </el-card>
       </el-col>
 
