@@ -1454,6 +1454,19 @@ test('X2: 开发备注不外漏（二期提供已删）', async () => {
   })
   assert.equal(offenders.length, 0, 'web/src 模板不应残留二期备注：' + JSON.stringify(offenders.slice(0, 3)))
 })
+
+test('X3: 语音 A 方案（asrKey 空时隐藏麦克风与设置项）', async () => {
+  const fs2 = await import('node:fs')
+  const fam = fs2.readFileSync('web/src/views/FamilyPage.vue', 'utf8')
+  assert.ok(fam.includes('asrConfigured'), '家人页应有语音配置状态')
+  assert.ok((fam.match(/v-if="asrConfigured"/g) || []).length >= 3, '三个麦克风应按配置条件渲染')
+  assert.ok(fam.includes("s.asrKey"), '挂载时应读取 asrKey 判断')
+  const set = fs2.readFileSync('web/src/views/SettingsPage.vue', 'utf8')
+  assert.ok(!set.includes('语音识别 Key'), '设置页不应再有语音识别 Key 输入项')
+  assert.ok(set.includes('audio/transcriptions'), '语音说明应与实际实现一致')
+  const vi = fs2.readFileSync('web/src/components/VoiceInput.vue', 'utf8')
+  assert.ok(vi.includes('未配置语音识别密钥'), 'VoiceInput 保留空密钥防御提示')
+})
 test('W3: dashboard list 排除正在上的课', async () => {
   const p = n => String(n).padStart(2, '0')
   const d = new Date()

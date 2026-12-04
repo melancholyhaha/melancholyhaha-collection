@@ -13,8 +13,8 @@
           <el-form-item label="模型名">
             <el-input v-model="f.aiModel" placeholder="glm-4v-flash" />
           </el-form-item>
-          <el-form-item label="语音识别 Key">
-            <el-input v-model="f.asrKey" type="password" show-password placeholder="可选，讯飞/百度兜底通道" />
+          <el-form-item label="语音转写">
+            <span class="tip">可选；需配置支持 audio/transcriptions 的地址与密钥后，家人页语音才会启用</span>
           </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="testing" @click="onTest">测试连接</el-button>

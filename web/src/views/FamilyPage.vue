@@ -44,21 +44,21 @@
           <label>血压（收缩/舒张）</label>
           <div class="vital-input">
             <el-input v-model="vital.bp" placeholder="如 135/85" size="large" @focus="focusField = 'bp'" />
-            <VoiceInput circle @result="t => onVoice(t, 'bp')" />
+            <VoiceInput v-if="asrConfigured" circle @result="t => onVoice(t, 'bp')" />
           </div>
         </div>
         <div class="vital-item">
           <label>血糖（mmol/L）</label>
           <div class="vital-input">
             <el-input v-model="vital.sugar" placeholder="如 6.5" size="large" />
-            <VoiceInput circle @result="t => onVoice(t, 'sugar')" />
+            <VoiceInput v-if="asrConfigured" circle @result="t => onVoice(t, 'sugar')" />
           </div>
         </div>
         <div class="vital-item">
           <label>心率（次/分）</label>
           <div class="vital-input">
             <el-input v-model="vital.heart" placeholder="如 76" size="large" />
-            <VoiceInput circle @result="t => onVoice(t, 'heart')" />
+            <VoiceInput v-if="asrConfigured" circle @result="t => onVoice(t, 'heart')" />
           </div>
         </div>
         <el-date-picker v-model="vital.date" type="date" value-format="YYYY-MM-DD" size="large" style="width: 170px" />
@@ -161,6 +161,7 @@ const photoDataUrl = ref('')
 const photoNote = ref('')
 const apptForm = reactive({ title: '', at: '' })
 const appointments = ref([])
+const asrConfigured = ref(false)
 const contacts = ref([])
 const contactForm = reactive({ name: '', phone: '' })
 const stepsForm = reactive({ date: new Date().toISOString().slice(0, 10), steps: null, sleep_hours: null })
@@ -340,7 +341,14 @@ async function saveSteps() {
 }
 
 function onResize() { chart?.resize() }
-onMounted(() => { loadAll(); window.addEventListener('resize', onResize) })
+onMounted(async () => {
+  loadAll()
+  window.addEventListener('resize', onResize)
+  try {
+    const s = await get('/api/settings')
+    asrConfigured.value = !!String(s.asrKey || '').trim()
+  } catch { asrConfigured.value = false }
+})
 onUnmounted(() => { window.removeEventListener('resize', onResize); chart?.dispose() })
 watch(() => route.params.member, () => { loadAll() })
 </script>
