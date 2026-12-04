@@ -18,7 +18,11 @@
       <el-col v-if="cardOn('courses')" :span="8">
         <el-card shadow="never" class="h-card" @click="go('/timetable')">
           <template #header><b>📚 今日课程</b><el-tag v-if="d.courses?.remainingToday" size="small" style="margin-left: 8px">还剩 {{ d.courses.remainingToday }} 节</el-tag></template>
-          <div v-if="d.courses?.next" class="next-course">
+          <div v-if="d.courses?.ongoing" class="next-course">
+            ⏰ 正在上 {{ d.courses.ongoing.name }}（{{ d.courses.ongoing.start_time }}-{{ d.courses.ongoing.end_time }}）
+            <el-tag size="small" type="danger">还剩 {{ countdownText(d.courses.ongoing.minutesLeft) }} 分钟</el-tag>
+          </div>
+          <div v-else-if="d.courses?.next" class="next-course">
             ⏰ 下一节 {{ d.courses.next.name }}（{{ d.courses.next.start_time }}）
             <el-tag size="small" type="danger" v-if="d.courses.next.minutesLeft > 0">还有 {{ countdownText(d.courses.next.minutesLeft) }}</el-tag>
             <el-tag size="small" type="warning" v-else>进行中</el-tag>

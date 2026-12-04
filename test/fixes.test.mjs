@@ -467,7 +467,7 @@ test('G2: 首页今日课程展开多节次（不漏课）', async () => {
     assert.equal(rows.length, 2, '同一门课的两个节次都应出现在今日课程中')
     assert.equal(new Set(rows.map(x => x._key)).size, 2, '每节次应有唯一渲染 key')
     assert.equal(d.courses.next?.name, 'G2多节次课', '下一节应能命中该课程')
-    assert.ok(d.courses.remainingToday >= 2, '剩余节数应按节次统计')
+    assert.ok(d.courses.remainingToday >= 1, '剩余节数不含正在上的（09:30 时第一节进行中，只剩第二节）')
     const fs = await import('node:fs')
     const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
     assert.ok(/c\._key \|\| c\.id/.test(src), '首页课程行应使用唯一 key')
@@ -1072,6 +1072,25 @@ test('Q3: 报平安 triggerKey 含家人名（多人不互相覆盖）', async (
   assert.ok(titles.some(t => t.includes('奶奶已报平安')), JSON.stringify(titles))
   const keys = peaceRows.map(u => u.triggerKey)
   assert.equal(new Set(keys).size, keys.length, 'triggerKey 应每人独立（不互相覆盖）')
+})
+
+test('S3: dashboard ongoing/next/remainingToday', async () => {
+  await post('/api/timetable/courses', { name: 'S3第一节', color: '#409EFF', sections: [{ weekday: 1, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20 }] })
+  await post('/api/timetable/courses', { name: 'S3第二节', color: '#67C23A', sections: [{ weekday: 1, startTime: '10:00', endTime: '11:40', weekType: 'all', weekStart: 1, weekEnd: 20 }] })
+  // 上课中（09:00 在第一节内）→ ongoing=第一节、next=第二节、remainingToday 不含 ongoing
+  const d1 = await j(await fetch(`${base}/api/dashboard?now=2027-03-01T09:00:00`))
+  assert.equal(d1.courses.ongoing?.name, 'S3第一节')
+  assert.equal(d1.courses.ongoing?.minutesLeft, 40, '还剩 40 分钟到结束')
+  assert.equal(d1.courses.next?.name, 'S3第二节', '上课中 next 指向后一节')
+  assert.equal(d1.courses.remainingToday, 1, 'remainingToday 不含正在上的')
+  // 两节课之间（09:50）→ ongoing null、next=第二节
+  const d2 = await j(await fetch(`${base}/api/dashboard?now=2027-03-01T09:50:00`))
+  assert.equal(d2.courses.ongoing, null)
+  assert.equal(d2.courses.next?.name, 'S3第二节')
+  assert.equal(d2.courses.remainingToday, 1, '第一节已结束，只剩第二节')
+  // 清理
+  const all = await j(await fetch(`${base}/api/timetable/courses`))
+  for (const c of all.filter(x => x.name.startsWith('S3'))) await del(`/api/timetable/courses/${c.id}`)
 })
 test('Q5: 无药物时依从率返回 null（不再显示 100%）', async () => {
   const { medCompliance } = await import('../server/services/mom.js')

@@ -35,8 +35,9 @@ router.get('/', (req, res) => {
     .map(c => ({ ...c, _key: `${c.id}-${c.sectionIndex}` }))
   const todayCourses = filterWeekCourses(allCourses, week).filter(c => Number(c.weekday) === weekday)
     .sort((a, b) => toMin(a.start_time) - toMin(b.start_time))
-  const nextCourse = todayCourses.find(c => toMin(c.end_time) > nowMinutes)
-  const remainingToday = todayCourses.filter(c => toMin(c.end_time) > nowMinutes).length
+  const ongoing = todayCourses.find(c => toMin(c.start_time) <= nowMinutes && toMin(c.end_time) > nowMinutes) || null
+  const nextCourse = todayCourses.find(c => toMin(c.start_time) > nowMinutes) || null
+  const remainingToday = todayCourses.filter(c => c !== ongoing && toMin(c.end_time) > nowMinutes).length
   // 今天没有剩余课时，给出明天第一节（前端只展示时间与课程名，不显示倒计时）
   let tomorrowCourse = null
   if (!nextCourse) {
@@ -133,6 +134,7 @@ router.get('/', (req, res) => {
     week,
     courses: {
       list: todayCourses,
+      ongoing: ongoing ? { ...ongoing, minutesLeft: toMin(ongoing.end_time) - nowMinutes } : null,
       next: nextCourse ? { ...nextCourse, minutesLeft: toMin(nextCourse.start_time) - nowMinutes } : null,
       tomorrow: tomorrowCourse ? { name: tomorrowCourse.name, start_time: tomorrowCourse.start_time, end_time: tomorrowCourse.end_time, weekday: tomorrowCourse.weekday } : null,
       remainingToday
