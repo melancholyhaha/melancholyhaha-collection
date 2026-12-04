@@ -13,7 +13,10 @@
         <el-tag size="small" v-if="h.start_date || h.end_date">{{ (h.start_date || '…') + ' ~ ' + (h.end_date || '至今') }}</el-tag>
         <el-tag type="danger" size="small" v-if="h.streak > 0">🔥 连续 {{ h.streak }} 天</el-tag>
         <span class="dot-week">
-          <span v-for="(c, i) in last7(h)" :key="i" class="dot" :class="{ on: c }" />
+          <span v-for="(c, i) in last7(h)" :key="i" class="dot-cell">
+            <span class="dot-label">{{ c.label }}</span>
+            <span class="dot" :class="{ on: c.checked, today: c.today }" :title="`${c.label} ${c.checked ? '已打卡' : '未打卡'}`" />
+          </span>
         </span>
       </div>
       <el-button :type="h.checkedToday ? 'success' : 'default'" round :disabled="!isPlannedToday(h) && !h.checkedToday" @click="toggleHabit(h)">
@@ -119,10 +122,15 @@ async function saveHabitEdit() {
 function last7(h) {
   const dates = new Set(h.monthDates || [])
   const out = []
+  const names = ['日', '一', '二', '三', '四', '五', '六']
   for (let i = 6; i >= 0; i--) {
     const d = new Date(); d.setDate(d.getDate() - i)
     const p = n => String(n).padStart(2, '0')
-    out.push(dates.has(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`))
+    out.push({
+      checked: dates.has(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`),
+      label: names[d.getDay()],
+      today: i === 0
+    })
   }
   return out
 }
@@ -137,9 +145,12 @@ onMounted(loadPage)
   border-bottom: 1px solid var(--el-border-color-lighter);
 }
 .habit-name { font-weight: 600; margin-right: 10px; }
-.dot-week { margin-left: 10px; display: inline-flex; gap: 4px; }
+.dot-week { margin-left: 10px; display: inline-flex; gap: 6px; }
+.dot-cell { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+.dot-label { font-size: 11px; color: var(--el-text-color-secondary); line-height: 1; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--el-fill-color-darker); display: inline-block; }
 .dot.on { background: var(--el-color-success); }
+.dot.today { outline: 2px solid var(--el-color-primary); outline-offset: 1px; }
 .flex-1 { flex: 1; display: flex; align-items: center; }
 .preset { margin-left: 4px; }
 .tip { color: var(--el-text-color-secondary); font-size: 12px; }
