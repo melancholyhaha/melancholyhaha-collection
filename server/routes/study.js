@@ -19,9 +19,13 @@ router.get('/grades', (req, res) => {
 router.post('/grades', (req, res) => {
   const db = getDb()
   const { course, credit, score, category = 'required', term = '' } = req.body || {}
-  if (!course || !(credit > 0) || score === undefined || score === null) return res.status(400).json({ error: '课程/学分/分数必填' })
+  if (!course || score === undefined || score === null) return res.status(400).json({ error: '课程/学分/分数必填' })
+  const s = Number(score)
+  if (!Number.isFinite(s) || s < 0 || s > 100) return res.status(400).json({ error: '分数应在 0-100 之间' })
+  const c = Number(credit)
+  if (!Number.isFinite(c) || c <= 0 || c > 20) return res.status(400).json({ error: '学分应在 0-20 之间' })
   const info = db.prepare('INSERT INTO grade_records(course, credit, score, category, term, created_at) VALUES(?,?,?,?,?,?)')
-    .run(course, credit, score, category, term, new Date().toISOString())
+    .run(course, c, s, category, term, new Date().toISOString())
   res.json({ ok: true, id: info.lastInsertRowid })
 })
 
@@ -30,8 +34,12 @@ router.put('/grades/:id', (req, res) => {
   const cur = db.prepare('SELECT * FROM grade_records WHERE id = ?').get(req.params.id)
   if (!cur) return res.status(404).json({ error: '记录不存在' })
   const b = req.body || {}
+  const s = Number(b.score !== undefined ? b.score : cur.score)
+  if (!Number.isFinite(s) || s < 0 || s > 100) return res.status(400).json({ error: '分数应在 0-100 之间' })
+  const c = Number(b.credit !== undefined ? b.credit : cur.credit)
+  if (!Number.isFinite(c) || c <= 0 || c > 20) return res.status(400).json({ error: '学分应在 0-20 之间' })
   db.prepare('UPDATE grade_records SET course=?, credit=?, score=?, category=?, term=? WHERE id=?').run(
-    b.course ?? cur.course, b.credit ?? cur.credit, b.score ?? cur.score, b.category ?? cur.category, b.term ?? cur.term, cur.id
+    b.course ?? cur.course, c, s, b.category ?? cur.category, b.term ?? cur.term, cur.id
   )
   res.json({ ok: true })
 })
