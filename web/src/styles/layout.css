@@ -1,0 +1,2 @@
+/* 布局层：页面容器底色与留白。平板/手机的 padding 在响应式阶段统一处理 */
+.el-main { background: var(--bg-page); padding: var(--s-6); }
