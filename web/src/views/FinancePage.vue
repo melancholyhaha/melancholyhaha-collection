@@ -31,9 +31,9 @@
       <el-col v-for="c in budget?.categories || []" :key="c.category" :xs="12" :sm="8" :md="6" :lg="4">
         <div class="cat-card" :class="c.level">
           <div class="cat-name">{{ c.category }}</div>
-          <div class="cat-spent">¥{{ c.spent }}</div>
+          <div class="cat-spent" :class="{ over: c.level === 'red' }">¥{{ c.spent }}</div>
           <div class="cat-limit">/ {{ c.limit }}</div>
-          <el-progress :percentage="c.limit ? Math.min(100, Math.round(c.spent / c.limit * 100)) : 0" :color="levelColor(c.level)" :stroke-width="6" :show-text="false" />
+          <el-progress :percentage="c.limit ? Math.min(100, Math.round(c.spent / c.limit * 100)) : 0" :color="levelColor(c.level)" :stroke-width="4" :show-text="false" />
         </div>
       </el-col>
     </el-row>
@@ -49,9 +49,16 @@
         <template #default="{ row }">¥{{ row.amount }}</template>
       </el-table-column>
       <el-table-column prop="note" label="备注" />
-      <el-table-column label="" width="70">
+      <el-table-column label="" width="56">
         <template #default="{ row }">
-          <el-button text type="danger" size="small" @click="delExpense(row)">删除</el-button>
+          <el-dropdown trigger="click" @command="cmd => cmd === 'del' && delExpense(row)">
+            <span class="row-more" title="更多操作"><el-icon><MoreFilled /></el-icon></span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="del">删除这条支出</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </template>
       </el-table-column>
     </el-table>
@@ -97,7 +104,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Setting } from '@element-plus/icons-vue'
+import { Plus, Setting, MoreFilled } from '@element-plus/icons-vue'
 import { get, post, put, del } from '../api'
 
 const categories = ['吃饭', '交通', '日用', '社交', '学习', '游戏']
@@ -178,7 +185,10 @@ onMounted(loadAll)
 .cat-card.red { border-color: var(--el-color-danger); }
 .cat-card.orange { border-color: var(--el-color-warning); }
 .cat-name { font-weight: 600; }
-.cat-spent { font-size: 18px; }
+.cat-spent { font-size: 18px; font-variant-numeric: tabular-nums; }
+.cat-spent.over { color: var(--danger-500); font-weight: 700; }
+.row-more { cursor: pointer; color: var(--text-3); display: inline-flex; padding: 4px; border-radius: 6px; }
+.row-more:hover { color: var(--danger-500); background: var(--bg-subtle); }
 .cat-limit { font-size: 12px; color: var(--el-text-color-secondary); }
 
 .list-head { font-weight: 600; margin: 14px 0 10px; }

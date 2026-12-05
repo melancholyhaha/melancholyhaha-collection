@@ -43,3 +43,6 @@
 }
 .el-card__body { padding: var(--s-5); }
 .el-card__header { padding: var(--s-4) var(--s-5); border-bottom-color: var(--border); }
+/* 表格统一：淡表头底、行间 1px 分隔（默认已无斑马纹/外边框） */
+.el-table { --el-table-border-color: var(--border); --el-table-header-bg-color: var(--bg-subtle); }
+.el-table th.el-table__cell { font-weight: 600; color: var(--text-2); }
