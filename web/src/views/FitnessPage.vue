@@ -128,6 +128,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import * as echarts from 'echarts'
 import { get, post, put, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import { chartColors } from '../utils/chart-theme'
 
 const partNames = { push: '推（胸肩三头）', pull: '拉（背二头）', legs: '腿', upper: '上肢', lower: '下肢', full: '全身', rest: '休息' }
 const tab = ref('today')
@@ -217,12 +218,14 @@ async function delBody(b) {
 function renderChart() {
   if (!bodyChartRef.value) return
   if (!chart) chart = echarts.init(bodyChartRef.value)
+  const theme = chartColors()
   const rows = bodies.value
   chart.setOption({
-    tooltip: { trigger: 'axis' },
-    legend: { data: ['体重kg', '体脂%'] },
-    xAxis: { type: 'category', data: rows.map(r => r.date) },
-    yAxis: { type: 'value', scale: true },
+    color: theme.series,
+    tooltip: { trigger: 'axis', backgroundColor: theme.tooltipBg, borderColor: theme.tooltipBorder, textStyle: { color: theme.tooltipText } },
+    legend: { data: ['体重kg', '体脂%'], textStyle: { color: theme.text } },
+    xAxis: { type: 'category', data: rows.map(r => r.date), axisLabel: { color: theme.text }, axisLine: { lineStyle: { color: theme.axis } } },
+    yAxis: { type: 'value', scale: true, axisLabel: { color: theme.text }, splitLine: { lineStyle: { color: theme.split } } },
     series: [
       { name: '体重kg', type: 'line', smooth: true, data: rows.map(r => r.weight) },
       { name: '体脂%', type: 'line', smooth: true, data: rows.map(r => r.bodyfat) }

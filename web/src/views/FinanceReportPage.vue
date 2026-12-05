@@ -33,6 +33,7 @@ import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import { get } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import { chartColors } from '../utils/chart-theme'
 
 const month = ref(new Date().toISOString().slice(0, 7))
 const report = ref(null)
@@ -48,12 +49,14 @@ async function loadPage() {
 function renderPie() {
   if (!pieRef.value) return
   if (!chart) chart = echarts.init(pieRef.value)
+  const theme = chartColors()
   chart.setOption({
-    tooltip: { trigger: 'item', formatter: '{b}: ¥{c} ({d}%)' },
+    color: theme.series,
+    tooltip: { trigger: 'item', formatter: '{b}: ¥{c} ({d}%)', backgroundColor: theme.tooltipBg, borderColor: theme.tooltipBorder, textStyle: { color: theme.tooltipText } },
     series: [{
       type: 'pie', radius: ['38%', '68%'],
       data: (report.value?.byCategory || []).map(c => ({ name: c.category, value: c.amount })),
-      label: { formatter: '{b}\n¥{c}' }
+      label: { formatter: '{b}\n¥{c}', color: theme.text }
     }]
   })
 }

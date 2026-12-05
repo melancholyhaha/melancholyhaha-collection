@@ -50,6 +50,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import * as echarts from 'echarts'
 import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import { chartColors } from '../utils/chart-theme'
 
 
 const moods = ['😭', '😢', '😕', '😐', '🙂', '😄', '🤩']
@@ -75,16 +76,18 @@ async function loadAll() {
 function renderChart(curve) {
   if (!moodChartRef.value) return
   if (!chart) chart = echarts.init(moodChartRef.value)
+  const theme = chartColors()
   chart.setOption({
-    tooltip: { trigger: 'axis', formatter: (ps) => `${ps[0].axisValue}<br/>心情：${ps[0].value ? moods[ps[0].value - 1] : '未记录'}` },
+    color: theme.series,
+    tooltip: { trigger: 'axis', formatter: (ps) => `${ps[0].axisValue}<br/>心情：${ps[0].value ? moods[ps[0].value - 1] : '未记录'}`, backgroundColor: theme.tooltipBg, borderColor: theme.tooltipBorder, textStyle: { color: theme.tooltipText } },
     grid: { left: 64, right: 30, top: 30, bottom: 30 },
-    xAxis: { type: 'category', data: curve.map(c => c.date.slice(5)) },
+    xAxis: { type: 'category', data: curve.map(c => c.date.slice(5)), axisLabel: { color: theme.text }, axisLine: { lineStyle: { color: theme.axis } } },
     yAxis: { type: 'value', min: 1, max: 7, interval: 1, axisLabel: { fontSize: 16, width: 42, overflow: 'truncate', margin: 8, formatter: v => moods[v - 1] || '' } },
     series: [{
       type: 'line', smooth: true, connectNulls: true,
       data: curve.map(c => c.mood),
-      lineStyle: { color: 'var(--warn-500)' },
-      itemStyle: { color: 'var(--warn-500)' },
+      lineStyle: { color: theme.warn },
+      itemStyle: { color: theme.warn },
       symbolSize: 8
     }]
   })

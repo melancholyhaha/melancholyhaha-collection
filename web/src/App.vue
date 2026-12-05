@@ -40,6 +40,9 @@ onMounted(() => {
 
 <style>
 html, body, #app { margin: 0; height: 100%; }
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
+html.dark img { filter: brightness(.9); }
 .shell { height: 100vh; }
 .side { border-right: 1px solid var(--border); background: var(--bg-card); }
 .main { background: var(--bg-page); }
