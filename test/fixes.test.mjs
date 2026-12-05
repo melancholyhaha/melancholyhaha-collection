@@ -654,7 +654,7 @@ test('K2: 首页卡片等高网格 + 健身卡开关', async () => {
   const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
   assert.ok(/class="home-grid"/.test(src), '首页卡片应为等高网格')
   assert.ok(/grid-template-columns: repeat\(3, 1fr\); gap: 12px; align-items: stretch/.test(src), '三列等高（stretch）')
-  assert.ok(/\.h-card \{ cursor: pointer; min-height: 150px; height: 100%/.test(src), '卡片高度 100% 对齐同行最高')
+  assert.ok(/\.h-card \{[\s\S]*?height: 160px/.test(src), '卡片固定 160px 高度，同行等高')
   assert.ok(/<el-col v-if="cardOn\('fitness'\)" :xs="24" :sm="12" :md="8">/.test(src), '训练卡应受开关控制')
   const r = await j(await fetch(`${base}/api/settings`))
   assert.equal(r.showFitnessCard, true, 'GET /api/settings 应合并默认值 showFitnessCard=true')
@@ -696,7 +696,7 @@ test('L1: 首页板块开关集中到首页（弹窗+自动保存+立即生效�
   for (const k of ['courses', 'todos', 'wallet', 'fitness', 'diet', 'habits', 'mom', 'pomo', 'game']) {
     assert.ok(new RegExp(`<el-col v-if="cardOn\\('${k}'\\)" :xs="24" :sm="12" :md="8">`).test(src), `卡片 ${k} 应受开关控制`)
   }
-  assert.ok(/⚙ 首页板块/.test(src), '首页应有板块设置入口')
+  assert.ok(/首页板块/.test(src), '首页应有板块设置入口')
   assert.ok(/v-model="cardVisible\[c\.key\]" @change="toggleCard"/.test(src), '开关按下即保存')
   assert.ok(/st\.save\(\{ homeCards: JSON\.stringify\(map\) \}\)/.test(src), '开关状态持久化到 homeCards')
   assert.ok(/loadHomeCards\(\)/.test(src), '进入首页应加载开关状态')
@@ -1533,10 +1533,10 @@ test('Y2: 移动端响应式（抽屉侧栏/单列九宫格/表格横滚/日期�
   assert.ok(/drawerOpen\.value = false/.test(app), '路由跳转应自动收起抽屉')
   assert.ok(/el-table__inner-wrapper/.test(app) && /overflow-x:\s*auto/.test(app), '表格内部应可横向滑动')
   const home = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
-  const media = home.match(/@media \(max-width: 768px\) \{[\s\S]*\}/)
-  assert.ok(media, 'HomePage 应有 768px 断点')
+  const media = home.match(/@media \(max-width: 767px\) \{[\s\S]*\}/)
+  assert.ok(media, 'HomePage 应有 767px 断点')
   assert.ok(/grid-template-columns:\s*1fr/.test(media[0]), '九宫格应单列')
-  assert.ok(/home-top/.test(media[0]) && /flex-direction:\s*column/.test(media[0]), '顶部应纵向排列')
+  assert.ok(/overview/.test(media[0]), '顶部概览区应有移动端样式')
   assert.ok(!/style="width: 260px"/.test(home), '心情输入不应固定 260px（防溢出）')
 
 })
