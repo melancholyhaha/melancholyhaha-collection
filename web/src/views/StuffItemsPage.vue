@@ -3,7 +3,7 @@
     <PageHeader title="物品清单" subtitle="记下放哪了，找的时候不翻箱倒柜">
       <el-button v-if="items.length" type="primary" size="small" @click="itemOpen = true">添加物品</el-button>
     </PageHeader>
-    <el-table :data="items" size="small">
+    <DataList :data="items" size="small">
       <el-table-column prop="name" label="物品" width="140" />
       <el-table-column label="分类" width="100">
         <template #default="{ row }">{{ row.category || '—' }}</template>
@@ -16,7 +16,20 @@
           <el-button text type="danger" size="small" @click="delItem(row)">删除</el-button>
         </template>
       </el-table-column>
-    </el-table>
+    <template #card="{ row }">
+        <div class="dl-row">
+          <div class="dl-main">
+            <div class="dl-title">{{ row.name }}</div>
+            <div class="dl-sub">{{ row.category || '—' }} · {{ row.location || '未记录位置' }}</div>
+            <div class="dl-sub" v-if="row.warranty_until">保修至 {{ row.warranty_until }}</div>
+            <div class="dl-sub" v-if="row.note">{{ row.note }}</div>
+          </div>
+          <div class="dl-side">
+            <el-button text type="danger" size="small" @click="delItem(row)">删除</el-button>
+          </div>
+        </div>
+      </template>
+    </DataList>
     <el-empty v-if="!items.length" description="还没有物品">
       <el-button type="primary" @click="itemOpen = true">添加物品</el-button>
     </el-empty>
@@ -46,6 +59,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import DataList from '../components/DataList.vue'
 
 const items = ref([])
 const itemOpen = ref(false)

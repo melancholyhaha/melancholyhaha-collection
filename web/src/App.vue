@@ -1,6 +1,6 @@
 <template>
   <el-container class="shell">
-    <el-aside width="210px" class="side" :class="{ 'side-open': drawerOpen }">
+    <el-aside :width="isTablet ? '64px' : '210px'" class="side" :class="{ 'side-open': drawerOpen }">
       <AppSidebar />
     </el-aside>
     <div class="side-mask" :class="{ show: drawerOpen }" @click="drawerOpen = false" />
@@ -22,12 +22,14 @@ import { useNoticeStore } from './stores/notice'
 import { ref, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { Menu } from '@element-plus/icons-vue'
+import { useBreakpoint } from './composables/useBreakpoint'
 
 
 const settings = useSettingsStore()
 const notice = useNoticeStore()
 // 移动端抽屉侧栏：路由跳转后自动收起
 const route = useRoute()
+const { isTablet } = useBreakpoint()
 const drawerOpen = ref(false)
 watch(() => route.path, () => { drawerOpen.value = false })
 onMounted(() => {
@@ -78,5 +80,19 @@ html.big-font .el-tabs__item { font-size: 18px; }
   /* 表格窄屏防列压扁，内部整体可横向滑动（页面本身不出横滚条） */
   .el-table .el-table__cell { white-space: nowrap; }
   .el-table__inner-wrapper { overflow-x: auto; }
+  .el-button { min-height: 44px; }
+  .el-input__wrapper { min-height: 44px; }
+  .el-select__wrapper { min-height: 44px; }
+}
+
+/* 平板（768–1199px）：侧栏收成 64px 图标条 */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .side .brand { justify-content: center; padding: var(--s-3) 0; }
+  .side .brand-meta { display: none; }
+  .side .sidebar-menu .el-menu-item { padding: 0 !important; justify-content: center; }
+  .side .sidebar-menu .el-sub-menu__title { padding: 0 !important; justify-content: center; }
+  .side .sidebar-menu .group-title,
+  .side .sidebar-menu .menu-text { display: none; }
+  .side .family-add-item { padding: 0 !important; justify-content: center; }
 }
 </style>

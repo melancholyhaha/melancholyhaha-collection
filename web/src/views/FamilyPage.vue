@@ -117,7 +117,7 @@
 
     <!-- 紧急联系人 + 步数睡眠 -->
     <el-row :gutter="14">
-      <el-col :span="12">
+      <el-col :xs="24" :sm="12">
         <el-card shadow="never" class="sec-card">
           <template #header><b>紧急联系人</b></template>
           <div v-for="c in contacts" :key="c.id" class="appt-row">
@@ -133,7 +133,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="12">
+      <el-col :xs="24" :sm="12">
         <el-card shadow="never" class="sec-card">
           <template #header><b>步数 / 睡眠（手动填也行）</b></template>
           <div class="med-add">
@@ -142,11 +142,19 @@
             <el-input-number v-model="stepsForm.sleep_hours" :min="0" :max="16" :step="0.5" placeholder="睡眠h" style="width: 130px" />
             <el-button type="primary" @click="saveSteps">保存</el-button>
           </div>
-          <el-table :data="stepsRows" size="small" max-height="180">
+          <DataList :data="stepsRows" size="small" max-height="180">
             <el-table-column prop="date" label="日期" width="110" />
             <el-table-column prop="steps" label="步数" width="90" />
             <el-table-column prop="sleep_hours" label="睡眠h" width="80" />
-          </el-table>
+          <template #card="{ row }">
+            <div class="dl-row">
+              <div class="dl-main">
+                <div class="dl-title">{{ row.steps }} 步</div>
+                <div class="dl-sub">{{ row.date }} · 睡眠 {{ row.sleep_hours }} h</div>
+              </div>
+            </div>
+          </template>
+          </DataList>
         </el-card>
       </el-col>
     </el-row>
@@ -162,6 +170,7 @@ import { get, post, put, del } from '../api'
 import { useNoticeStore } from '../stores/notice'
 import VoiceInput from '../components/VoiceInput.vue'
 import DropUpload from '../components/DropUpload.vue'
+import DataList from '../components/DataList.vue'
 
 const route = useRoute()
 const notice = useNoticeStore()

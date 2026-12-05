@@ -43,7 +43,7 @@
 
     <!-- 收支流水 -->
     <div class="list-head">收支流水（{{ month }}）</div>
-    <el-table :data="expenses" size="small" max-height="460">
+    <DataList :data="expenses" size="small" max-height="460">
       <el-table-column prop="date" label="日期" width="110" />
       <el-table-column prop="category" label="分类" width="90">
         <template #default="{ row }">{{ row.category || '未分类' }}</template>
@@ -64,7 +64,19 @@
           </el-dropdown>
         </template>
       </el-table-column>
-    </el-table>
+    <template #card="{ row }">
+        <div class="dl-row">
+          <div class="dl-main">
+            <div class="dl-title">{{ row.note || row.category || '未分类' }}</div>
+            <div class="dl-sub">{{ row.date }} · {{ row.category || '未分类' }}</div>
+          </div>
+          <div class="dl-side">
+            <b>¥{{ row.amount }}</b>
+            <el-button text type="danger" size="small" @click="onRowCommand('del', row)">删除</el-button>
+          </div>
+        </div>
+      </template>
+    </DataList>
     <el-empty v-if="!expenses.length" description="本月还没有支出">
       <el-button type="primary" @click="addOpen = true">记一笔</el-button>
     </el-empty>
@@ -110,6 +122,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Setting, MoreFilled } from '@element-plus/icons-vue'
 import { get, post, put, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import DataList from '../components/DataList.vue'
 
 const categories = ['吃饭', '交通', '日用', '社交', '学习', '游戏']
 

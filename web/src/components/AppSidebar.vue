@@ -7,7 +7,7 @@
         <div class="brand-date">{{ todayText }}</div>
       </div>
     </div>
-    <el-menu router :default-active="route.path" :default-openeds="openGroups" class="sidebar-menu">
+    <el-menu router :default-active="route.path" :default-openeds="openGroups" :collapse="isTablet" :collapse-transition="false" class="sidebar-menu">
       <el-menu-item index="/">
         <el-icon><component :is="Icons.HomeFilled" /></el-icon>
         <span>首页</span>
@@ -49,6 +49,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { useBreakpoint } from '../composables/useBreakpoint'
 import * as Icons from '@element-plus/icons-vue'
 import { NAV_ITEMS, GROUP_ICONS } from '../nav-items.js'
 import { useSettingsStore } from '../stores/settings'
@@ -56,6 +57,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { toMemberArray } from '../utils/member.js'
 
 const route = useRoute()
+const { isTablet } = useBreakpoint()
 const st = useSettingsStore()
 if (!st.loaded) st.load()
 

@@ -48,7 +48,7 @@
           <span>成绩单存档</span>
           <el-button type="primary" size="small" @click="gradeOpen = true">录入成绩</el-button>
         </div>
-        <el-table :data="grades" size="small">
+        <DataList :data="grades" size="small">
           <el-table-column prop="course" label="课程" />
           <el-table-column prop="credit" label="学分" width="80" />
           <el-table-column prop="score" label="分数" width="80" />
@@ -65,7 +65,21 @@
               <el-button text type="danger" size="small" @click="delGrade(row)">删除</el-button>
             </template>
           </el-table-column>
-        </el-table>
+        <template #card="{ row }">
+          <div class="dl-row">
+            <div class="dl-main">
+              <div class="dl-title">{{ row.course }}</div>
+              <div class="dl-sub">{{ row.term }} · {{ { required: '必修', optional: '选修', public: '公选' }[row.category] || row.category }}</div>
+              <div class="dl-sub">{{ row.credit }} 学分 · 绩点 {{ studyGp(row.score) }}</div>
+            </div>
+            <div class="dl-side">
+              <el-tag size="small">{{ row.score }} 分</el-tag>
+              <el-button text size="small" @click="editGrade(row)">编辑</el-button>
+              <el-button text type="danger" size="small" @click="delGrade(row)">删除</el-button>
+            </div>
+          </div>
+        </template>
+        </DataList>
       </el-tab-pane>
 
       <!-- 竞赛/证书/项目 -->
@@ -175,6 +189,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import DataList from '../components/DataList.vue'
 
 const tab = ref('gpa')
 const grades = ref([])
