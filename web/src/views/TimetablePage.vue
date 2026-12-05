@@ -16,9 +16,9 @@
     </div>
 
     <div class="tt-stats">
-      <el-tag>今日还剩 {{ view.stats?.remainingToday ?? 0 }} 节</el-tag>
-      <el-tag type="warning">本周剩余 {{ view.stats?.remainingWeek ?? 0 }} 节</el-tag>
-      <el-tag type="info">本周 {{ view.stats?.weekCount ?? 0 }} 节 · 学期总课时 {{ view.stats?.totalPeriods ?? 0 }}</el-tag>
+      <span class="stat-pill">今日还剩 {{ view.stats?.remainingToday ?? 0 }} 节</span>
+      <span class="stat-pill">本周剩余 {{ view.stats?.remainingWeek ?? 0 }} 节</span>
+      <span class="stat-pill">本周 {{ view.stats?.weekCount ?? 0 }} 节 · 学期总课时 {{ view.stats?.totalPeriods ?? 0 }}</span>
     </div>
 
     <div class="tt-grid-wrap">
@@ -194,6 +194,9 @@ function byDay(d) {
 }
 
 const coursesRaw = ref([])
+// 柔和色板：新课程按现有数量取模取色，同一门课颜色始终不变
+const COURSE_PALETTE = ['#5B7CFA', '#22C55E', '#F59E0B', '#EF4444', '#8B5CF6', '#14B8A6']
+function nextAutoColor() { return COURSE_PALETTE[(coursesRaw.value.length || 0) % COURSE_PALETTE.length] }
 async function loadCoursesRaw() {
   coursesRaw.value = await get('/api/timetable/courses')
 }
@@ -314,7 +317,7 @@ function newSection(weekday = 1) {
 }
 
 function openAdd() {
-  Object.assign(form, { id: null, name: '', classroom: '', teacher: '', color: '#409EFF', sections: [newSection(view.value.weekday || 1)] })
+  Object.assign(form, { id: null, name: '', classroom: '', teacher: '', color: nextAutoColor(), sections: [newSection(view.value.weekday || 1)] })
   editOpen.value = true
 }
 
@@ -445,20 +448,23 @@ onMounted(() => {
 .tt-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .week-label { font-size: 17px; font-weight: 600; min-width: 150px; text-align: center; }
 .spacer { flex: 1; }
-.tt-stats { margin-bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+.tt-stats { margin-bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.stat-pill { background: var(--bg-subtle); border-radius: var(--r-full); padding: 4px 12px; font-size: 12px; color: var(--text-2); }
 .tt-grid-wrap { display: flex; gap: 8px; align-items: flex-start; }
-.tt-axis { width: 64px; flex-shrink: 0; }
+.tt-axis { width: 44px; flex-shrink: 0; }
 .axis-month { height: 60px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; font-weight: 700; font-size: 13px; padding-bottom: 6px; }
 .axis-cell { height: 84px; box-sizing: border-box; border-top: 1px solid var(--el-border-color-lighter); text-align: center; padding-top: 6px; }
-.axis-num { display: block; font-weight: 600; font-size: 13px; }
+.axis-num { display: block; font-weight: 600; font-size: 11px; color: var(--text-3); }
 .axis-time { display: block; font-size: 11px; line-height: 1.25; color: var(--el-text-color-secondary); }
 .tt-days-grid { flex: 1; min-width: 0; }
 .tt-date-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 4px; height: 56px; align-items: end; }
 
-.date-cell { text-align: center; padding: 4px 0 6px; border-radius: 6px; }
-.date-cell.today { background: var(--el-color-primary); color: #fff; }
-.date-dow { font-size: 12px; font-weight: 600; }
-.date-num { font-size: 15px; font-weight: 700; }
+.date-cell { text-align: center; padding: 4px 0 6px; border-radius: 8px; }
+.date-cell.today { background: var(--brand-50); }
+.date-cell.today .date-dow, .date-cell.today .date-num { color: var(--brand-600); }
+.date-cell.today::after { content: ''; display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--brand-500); margin: 3px auto 0; }
+.date-dow { font-size: 12px; font-weight: 600; color: var(--text-3); }
+.date-num { font-size: 16px; font-weight: 600; color: var(--text-1); }
 .tt-cols { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .tt-col { position: relative; border-left: 1px solid var(--el-border-color-lighter); }
 .tt-col:last-child { border-right: 1px solid var(--el-border-color-lighter); }
