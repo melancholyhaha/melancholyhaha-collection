@@ -152,7 +152,6 @@ import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as echarts from 'echarts'
 import { get, post, put, del } from '../api'
-import { chartColors } from '../utils/chart-theme'
 import DataList from '../components/DataList.vue'
 import { useNoticeStore } from '../stores/notice'
 import VoiceInput from '../components/VoiceInput.vue'
@@ -215,31 +214,28 @@ async function loadMetrics() {
 function renderBpChart(rows) {
   if (!bpChartRef.value) return
   if (!bpChart) bpChart = echarts.init(bpChartRef.value)
-  const cc = chartColors()
   const pick = kind => rows.filter(r => r.kind === kind).map(r => ({
     value: r.value,
-    itemStyle: r.abnormal ? { color: cc.danger } : undefined,
+    itemStyle: r.abnormal ? { color: '#F56C6C' } : undefined,
     symbolSize: r.abnormal ? 10 : 6
   }))
   const hasData = rows.some(r => r.kind === 'bp_sys' || r.kind === 'bp_dia')
   bpChart.setOption({
     tooltip: { trigger: 'axis' },
-    legend: { data: ['收缩压', '舒张压'], top: 0, itemWidth: 14, itemHeight: 8, textStyle: { fontSize: 12, color: cc.text } },
+    legend: { data: ['收缩压', '舒张压'], top: 0, itemWidth: 14, itemHeight: 8, textStyle: { fontSize: 12 } },
     grid: { left: 48, right: 20, top: 36, bottom: 28 },
-    xAxis: { type: 'category', data: [...new Set(rows.map(r => r.date))].sort(), axisLabel: { fontSize: 11, color: cc.text }, axisLine: { lineStyle: { color: cc.axis } } },
+    xAxis: { type: 'category', data: [...new Set(rows.map(r => r.date))].sort(), axisLabel: { fontSize: 11 } },
     yAxis: {
       type: 'value', min: 50, max: 200, interval: 30,
-      name: 'mmHg', nameTextStyle: { fontSize: 11, color: cc.text },
-      axisLabel: { fontSize: 11, color: cc.text },
-      axisLine: { lineStyle: { color: cc.axis } },
-      splitLine: { lineStyle: { color: cc.split } }
+      name: 'mmHg', nameTextStyle: { fontSize: 11, color: '#909399' },
+      axisLabel: { fontSize: 11 }
     },
     series: [
       {
         name: '收缩压', type: 'line', data: pick('bp_sys'), smooth: true,
         markArea: {
           silent: true,
-          itemStyle: { color: cc.area },
+          itemStyle: { color: 'rgba(103,194,58,0.10)' },
           data: [[{ yAxis: 90 }, { yAxis: 140 }]]
         }
       },
@@ -248,7 +244,7 @@ function renderBpChart(rows) {
     ],
     graphic: hasData ? [] : [{
       type: 'text', left: 'center', top: 'middle', style: {
-        text: '本周还没有血压记录', fill: cc.text, fontSize: 13
+        text: '本周还没有血压记录', fill: '#909399', fontSize: 13
       }
     }]
   })
@@ -257,25 +253,22 @@ function renderBpChart(rows) {
 function renderSugarHeartChart(rows) {
   if (!shChartRef.value) return
   if (!shChart) shChart = echarts.init(shChartRef.value)
-  const cc = chartColors()
   const pick = kind => rows.filter(r => r.kind === kind).map(r => ({
     value: r.value,
-    itemStyle: r.abnormal ? { color: cc.danger } : undefined,
+    itemStyle: r.abnormal ? { color: '#F56C6C' } : undefined,
     symbolSize: r.abnormal ? 10 : 6
   }))
   const hasData = rows.some(r => r.kind === 'sugar' || r.kind === 'heart')
   shChart.setOption({
     tooltip: { trigger: 'axis' },
-    legend: { data: ['血糖', '心率'], top: 0, itemWidth: 14, itemHeight: 8, textStyle: { fontSize: 12, color: cc.text } },
+    legend: { data: ['血糖', '心率'], top: 0, itemWidth: 14, itemHeight: 8, textStyle: { fontSize: 12 } },
     grid: { left: 48, right: 48, top: 36, bottom: 28 },
-    xAxis: { type: 'category', data: [...new Set(rows.map(r => r.date))].sort(), axisLabel: { fontSize: 11, color: cc.text }, axisLine: { lineStyle: { color: cc.axis } } },
+    xAxis: { type: 'category', data: [...new Set(rows.map(r => r.date))].sort(), axisLabel: { fontSize: 11 } },
     yAxis: [
       { type: 'value', name: 'mmol/L', min: 0, max: 15, interval: 3, position: 'left',
-        nameTextStyle: { fontSize: 11, color: cc.text }, axisLabel: { fontSize: 11, color: cc.text },
-        axisLine: { lineStyle: { color: cc.axis } }, splitLine: { lineStyle: { color: cc.split } } },
+        nameTextStyle: { fontSize: 11, color: '#909399' }, axisLabel: { fontSize: 11 } },
       { type: 'value', name: 'bpm', min: 40, max: 140, interval: 20, position: 'right',
-        nameTextStyle: { fontSize: 11, color: cc.text }, axisLabel: { fontSize: 11, color: cc.text },
-        splitLine: { show: false } }
+        nameTextStyle: { fontSize: 11, color: '#909399' }, axisLabel: { fontSize: 11 } }
     ],
     series: [
       { name: '血糖', type: 'line', data: pick('sugar'), yAxisIndex: 0, smooth: true },
@@ -283,7 +276,7 @@ function renderSugarHeartChart(rows) {
     ],
     graphic: hasData ? [] : [{
       type: 'text', left: 'center', top: 'middle', style: {
-        text: '本周还没有血糖/心率记录', fill: cc.text, fontSize: 13
+        text: '本周还没有血糖/心率记录', fill: '#909399', fontSize: 13
       }
     }]
   })
