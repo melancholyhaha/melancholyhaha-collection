@@ -199,6 +199,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { get, post, put, del } from '../api'
+import { todayLocal } from '../utils/date'
 import { useSettingsStore } from '../stores/settings'
 import DropUpload from '../components/DropUpload.vue'
 import PageHeader from '../components/PageHeader.vue'
@@ -208,8 +209,8 @@ import DataList from '../components/DataList.vue'
 const tab = ref('today')
 const settings = useSettingsStore()
 const dietUi = computed(() => (settings.s.dietUiMode === 'plain' ? 'plain' : 'fitness'))
-const dayDate = ref(new Date().toISOString().slice(0, 10))
-const isToday = computed(() => dayDate.value === new Date().toISOString().slice(0, 10))
+const dayDate = ref(todayLocal())
+const isToday = computed(() => dayDate.value === todayLocal())
 function saveUiMode(v) {
   settings.save({ dietUiMode: v })
 }
@@ -277,7 +278,7 @@ function onPick(mealKey, foodName) {
 }
 
 function todayStr() {
-  return new Date().toISOString().slice(0, 10)
+  return todayLocal()
 }
 
 async function loadEntries() {
