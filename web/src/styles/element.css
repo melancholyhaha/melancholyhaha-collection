@@ -28,4 +28,18 @@
 
   --el-font-size-base: 14px;
   --el-box-shadow-light: var(--sh-card);
+
+  --el-menu-bg-color: var(--bg-card);
+  --el-menu-text-color: var(--text-2);
+  --el-menu-hover-bg-color: var(--bg-subtle);
+  --el-menu-active-color: var(--brand-600);
 }
+
+/* 卡片基类推广：全部 el-card 统一为 .card 视觉（不改模板） */
+.el-card {
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-card);
+  border-color: var(--border);
+}
+.el-card__body { padding: var(--s-5); }
+.el-card__header { padding: var(--s-4) var(--s-5); border-bottom-color: var(--border); }
