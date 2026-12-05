@@ -14,7 +14,7 @@
     <el-menu
       router
       :default-active="route.path"
-      :default-openeds="openGroups"
+      :default-openeds="openedMenus"
       :collapse="rail"
       :collapse-transition="false"
       class="sidebar-menu"
@@ -101,6 +101,9 @@ const openGroups = computed(() => {
   const cur = NAV_ITEMS.find(x => x.path === route.path || (x.children || []).some(c => c.path === route.path))
   return cur ? [cur.group] : []
 })
+
+// 财务子菜单常驻展开：层级一眼可见，不必逐次点开
+const openedMenus = computed(() => [...openGroups.value, 'sub-/finance'])
 
 // 导航里直接添加家人（不必去设置页）
 async function onAddFamily() {

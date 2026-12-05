@@ -326,9 +326,12 @@ test('C2: 收入/AA/订阅/月报作为财务的下一级子菜单', async () =>
   // 子项不再作为顶层导航（避免重复渲染）
   const topPaths = NAV_ITEMS.filter(i => !i.children).map(i => i.path)
   assert.ok(!topPaths.includes('/finance-income'))
-  // 生活组只剩带 children 的财务与健身/饮食/游戏
+  // 生活组：财务（带 children）+ 健身/饮食/日记/游戏
   const life = NAV_ITEMS.filter(i => i.group === '生活').map(i => i.name)
-  assert.deepEqual(life, ['财务', '健身', '饮食', '游戏·娱乐'])
+  assert.deepEqual(life, ['财务', '健身', '饮食', '日记', '游戏·娱乐'])
+  // 日记已从杂项移出，杂项只剩四件套
+  const misc = NAV_ITEMS.filter(i => i.group === '杂项').map(i => i.name)
+  assert.deepEqual(misc, ['证件', '物品清单', '校园卡', '出行清单'])
 })
 test('D1: 每个导航分组都有独立图标定义', async () => {
   const { NAV_ITEMS, GROUP_ICONS } = await import('../web/src/nav-items.js')
