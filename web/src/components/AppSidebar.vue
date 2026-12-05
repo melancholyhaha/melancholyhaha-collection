@@ -1,13 +1,5 @@
 <template>
-  <div class="side-inner">
-    <div class="brand-zone">
-      <div class="brand-logo"><el-icon><component :is="Icons.HomeFilled" /></el-icon></div>
-      <div class="brand-text">
-        <div class="brand-name">生活管家</div>
-        <div class="brand-date">{{ todayLabel }}</div>
-      </div>
-    </div>
-    <el-menu router :default-active="route.path" :default-openeds="openGroups" class="sidebar-menu">
+  <el-menu router :default-active="route.path" :default-openeds="openGroups" class="sidebar-menu">
     <el-menu-item index="/">
       <el-icon><component :is="Icons.HomeFilled" /></el-icon>
       <span>首页</span>
@@ -42,8 +34,7 @@
       <el-icon><component :is="Icons.Setting" /></el-icon>
       <span>设置</span>
     </el-menu-item>
-    </el-menu>
-  </div>
+  </el-menu>
 </template>
 
 <script setup>
@@ -58,8 +49,6 @@ import { toMemberArray } from '../utils/member.js'
 const route = useRoute()
 const st = useSettingsStore()
 if (!st.loaded) st.load()
-
-const todayLabel = new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })
 
 // 家人组动态项（设置里添加的家人，默认无）
 const familyItems = computed(() => {
@@ -99,37 +88,25 @@ async function onAddFamily() {
 </script>
 
 <style scoped>
-.side-inner { height: 100vh; display: flex; flex-direction: column; background: var(--bg-card); }
-.brand-zone { display: flex; align-items: center; gap: 10px; padding: 14px 16px 12px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
-.brand-logo {
-  width: 32px; height: 32px; border-radius: var(--r-sm); background: var(--brand-500); color: #fff;
-  display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0;
-}
-.brand-name { font-weight: 700; font-size: 15px; color: var(--text-1); line-height: 1.2; }
-.brand-date { font-size: 11px; color: var(--text-3); }
-.sidebar-menu { border-right: none; flex: 1; overflow-y: auto; background: var(--bg-card); padding: 6px 0; }
-/* 菜单项：40px 高 + 圆角 + 选中态浅品牌底（不再整行蓝底白字） */
-.sidebar-menu :deep(.el-menu-item) {
-  height: 40px; line-height: 40px; border-radius: var(--r-sm); margin: 0 8px;
-  padding: 0 12px !important; font-size: 14px;
-}
-.sidebar-menu :deep(.el-menu-item .el-icon) { font-size: 16px; margin-right: 10px; }
-.sidebar-menu :deep(.el-menu-item.is-active) { background: var(--brand-50); color: var(--brand-600); font-weight: 600; }
-/* 组级标题（学业/工作/生活/家人/杂项）：11px 小字风格 */
+.sidebar-menu { border-right: none; height: 100vh; }
+/* 组级标题（学业/工作/生活/家人/杂项）：分组小字风格 */
 .sidebar-menu :deep(.group-sub > .el-sub-menu__title) {
-  font-size: 11px; font-weight: 600; color: var(--text-3); letter-spacing: .04em;
+  font-size: 12px; color: var(--el-text-color-secondary); letter-spacing: 2px;
 }
-/* 带子级的页面项（如财务）：与普通菜单项同款高度 */
+/* 带子级的页面项（如财务）：与健身/饮食等菜单项完全同款（高度/字号/颜色/内边距对齐） */
 .sidebar-menu :deep(.sub-fin > .el-sub-menu__title) {
-  height: 40px; line-height: 40px; font-size: 14px; color: var(--el-menu-text-color);
-  padding: 0 12px !important; letter-spacing: normal; border-radius: var(--r-sm); margin: 0 8px;
+  height: 56px; line-height: 56px; font-size: 14px; color: var(--el-menu-text-color);
+  padding: 0 20px; letter-spacing: normal;
+}
+/* 子级页面项缩进与父级对齐 */
+.sidebar-menu :deep(.sub-fin .el-menu-item) {
+  font-size: 14px;
 }
 /* 「＋ 添加家人」固定入口：与普通菜单项同款视觉 */
 .family-add-item {
-  height: 40px; font-size: 14px; color: var(--el-menu-text-color);
-  padding: 0 12px !important; margin: 0 8px; border-radius: var(--r-sm); cursor: pointer;
-  display: flex; align-items: center; gap: 10px;
+  height: 56px; font-size: 14px; color: var(--el-menu-text-color);
+  padding: 0 20px; cursor: pointer; display: flex; align-items: center; gap: 8px;
   background: transparent; box-sizing: border-box;
 }
-.family-add-item:hover { background: var(--bg-subtle); color: var(--brand-600); }
+.family-add-item:hover { background: var(--el-fill-color-light); color: var(--el-color-primary); }
 </style>

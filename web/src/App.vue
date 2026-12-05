@@ -40,7 +40,7 @@ onMounted(() => {
 html, body, #app { margin: 0; height: 100%; }
 .shell { height: 100vh; }
 .side { border-right: 1px solid var(--el-border-color); }
-.main { background: var(--bg-page); }
+.main { background: var(--el-bg-color); }
 .notice-wrap { position: fixed; top: 14px; right: 18px; z-index: 2000; }
 
 /* 大字模式（×1.5 适配） */
