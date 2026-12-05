@@ -13,12 +13,11 @@
       <el-button type="primary" :icon="Plus" @click="openAdd">添加课程</el-button>
       <el-button @click="openImport('text')">粘贴导入</el-button>
       <el-button @click="openImport('image')">截图导入</el-button>
-    </div>
-
-    <div class="tt-stats">
-      <el-tag>今日还剩 {{ view.stats?.remainingToday ?? 0 }} 节</el-tag>
-      <el-tag type="warning">本周剩余 {{ view.stats?.remainingWeek ?? 0 }} 节</el-tag>
-      <el-tag type="info">本周 {{ view.stats?.weekCount ?? 0 }} 节 · 学期总课时 {{ view.stats?.totalPeriods ?? 0 }}</el-tag>
+      <div class="tt-stats">
+        <span class="stat-pill">今日还剩 {{ view.stats?.remainingToday ?? 0 }} 节</span>
+        <span class="stat-pill">本周剩余 {{ view.stats?.remainingWeek ?? 0 }} 节</span>
+        <span class="stat-pill">本周 {{ view.stats?.weekCount ?? 0 }} 节 · 总课时 {{ view.stats?.totalPeriods ?? 0 }}</span>
+      </div>
     </div>
 
     <div class="tt-grid-wrap">
@@ -48,7 +47,7 @@
               class="course-card"
               :class="{ dragging: dragging.courseId === c.id }"
               draggable="true"
-              :style="{ top: c.top + 'px', height: c.height + 'px', left: c.leftPct + '%', width: c.widthPct + '%', background: cardBg(c.color), borderColor: cardBorder(c.color) }"
+              :style="{ top: c.top + 'px', height: c.height + 'px', left: c.leftPct + '%', width: c.widthPct + '%', background: cardBg(c), borderColor: cardBorder(c) }"
               @dragstart="onDragStart(c, $event)"
               @dragend="onDragEnd"
               @click="openEdit(c)"
@@ -69,8 +68,8 @@
     <!-- 课程右键菜单 -->
     <div v-if="ctxMenu.show" class="ctx-mask" @click="closeCtx" @contextmenu.prevent="closeCtx"></div>
     <div v-if="ctxMenu.show" class="ctx-menu" :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }" @click.stop>
-      <div class="ctx-item" @click="ctxEdit">✏️ 修改课程</div>
-      <div class="ctx-item danger" @click="ctxDelete">🗑 删除课程</div>
+      <div class="ctx-item" @click="ctxEdit">修改课程</div>
+      <div class="ctx-item danger" @click="ctxDelete">删除课程</div>
     </div>
 
     <!-- 课程编辑 -->
@@ -279,8 +278,14 @@ async function onDropCol(d, e) {
 
 const rowH = 84
 
-function cardBg(color) { return hexToRgba(color, 0.16) }
-function cardBorder(color) { return hexToRgba(color, 0.4) }
+const PALETTE = ['#5B7CFA', '#22C55E', '#F59E0B', '#EC4899', '#06B6D4', '#8B5CF6']
+function courseColor(c) {
+  if (c.color && c.color.toUpperCase() !== '#409EFF') return c.color
+  const key = Number(c.id)
+  return PALETTE[(Number.isFinite(key) ? Math.abs(key) : 0) % PALETTE.length]
+}
+function cardBg(c) { return hexToRgba(courseColor(c), 0.14) }
+function cardBorder(c) { return hexToRgba(courseColor(c), 0.36) }
 const periodsRows = computed(() => periodsList.value.map(p => [p.start, p.end]))
 
 function positionedByDay(d) {
@@ -305,7 +310,7 @@ const monthLabel = computed(() => (weekDates.value.length ? `${weekDates.value[0
 
 // ---- 课程编辑 ----
 const editOpen = ref(false)
-const form = reactive({ id: null, name: '', classroom: '', teacher: '', color: '#409EFF', sections: [{ weekday: 1, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20 }] })
+const form = reactive({ id: null, name: '', classroom: '', teacher: '', color: '#5B7CFA', sections: [{ weekday: 1, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20 }] })
 
 function newSection(weekday = 1) {
   const p0 = periodsList.value[0]
@@ -314,7 +319,7 @@ function newSection(weekday = 1) {
 }
 
 function openAdd() {
-  Object.assign(form, { id: null, name: '', classroom: '', teacher: '', color: '#409EFF', sections: [newSection(view.value.weekday || 1)] })
+  Object.assign(form, { id: null, name: '', classroom: '', teacher: '', color: '#5B7CFA', sections: [newSection(view.value.weekday || 1)] })
   editOpen.value = true
 }
 
@@ -445,41 +450,45 @@ onMounted(() => {
 .tt-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .week-label { font-size: 17px; font-weight: 600; min-width: 150px; text-align: center; }
 .spacer { flex: 1; }
-.tt-stats { margin-bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+.tt-stats { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.stat-pill { background: var(--bg-subtle); color: var(--text-2); border-radius: var(--r-full); padding: 5px 12px; font-size: 12px; white-space: nowrap; }
 .tt-grid-wrap { display: flex; gap: 8px; align-items: flex-start; }
-.tt-axis { width: 64px; flex-shrink: 0; }
-.axis-month { height: 60px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; font-weight: 700; font-size: 13px; padding-bottom: 6px; }
-.axis-cell { height: 84px; box-sizing: border-box; border-top: 1px solid var(--el-border-color-lighter); text-align: center; padding-top: 6px; }
-.axis-num { display: block; font-weight: 600; font-size: 13px; }
-.axis-time { display: block; font-size: 11px; line-height: 1.25; color: var(--el-text-color-secondary); }
+.tt-axis { width: 44px; flex-shrink: 0; }
+.axis-month { height: 60px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; font-weight: 600; font-size: 11px; color: var(--text-3); padding-bottom: 6px; }
+.axis-cell { height: 84px; box-sizing: border-box; border-top: 1px solid var(--border); text-align: center; padding-top: 4px; }
+.axis-num { display: block; font-weight: 500; font-size: 11px; color: var(--text-3); }
+.axis-time { display: block; font-size: 11px; line-height: 1.25; color: var(--text-3); }
 .tt-days-grid { flex: 1; min-width: 0; }
 .tt-date-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 4px; height: 56px; align-items: end; }
 
-.date-cell { text-align: center; padding: 4px 0 6px; border-radius: 6px; }
-.date-cell.today { background: var(--el-color-primary); color: #fff; }
-.date-dow { font-size: 12px; font-weight: 600; }
-.date-num { font-size: 15px; font-weight: 700; }
+.date-cell { text-align: center; padding: 4px 0 8px; border-radius: var(--r-sm); position: relative; }
+.date-cell.today { background: var(--brand-50); }
+.date-cell.today::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--brand-500); }
+.date-dow { font-size: 12px; font-weight: 400; color: var(--text-3); }
+.date-cell.today .date-dow { color: var(--brand-600); }
+.date-num { font-size: 16px; font-weight: 600; color: var(--text-1); }
+.date-cell.today .date-num { color: var(--brand-600); }
 .tt-cols { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.tt-col { position: relative; border-left: 1px solid var(--el-border-color-lighter); }
-.tt-col:last-child { border-right: 1px solid var(--el-border-color-lighter); }
-.tt-col.today { background: var(--el-color-primary-light-9); }
-.tt-col.drop-ok { outline: 2px dashed var(--el-color-primary); outline-offset: -2px; }
+.tt-col { position: relative; border-left: 1px solid var(--border); }
+.tt-col:last-child { border-right: 1px solid var(--border); }
+.tt-col.today { background: var(--brand-50); }
+.tt-col.drop-ok { outline: 2px dashed var(--brand-500); outline-offset: -2px; }
 .course-card {
-  position: absolute; border: 1px solid; border-radius: 8px;
-  padding: 6px 8px; color: var(--el-text-color-primary); overflow: hidden; cursor: pointer; box-sizing: border-box;
+  position: absolute; border: 1px solid; border-radius: var(--r-sm);
+  padding: 6px 8px; color: var(--text-1); overflow: hidden; cursor: pointer; box-sizing: border-box;
   transition: transform .12s; z-index: 1;
 }
 .course-card:hover { transform: scale(1.02); z-index: 5; }
 .course-card.dragging { opacity: .4; }
-.drop-hint { position: absolute; left: 2px; right: 2px; border: 1px dashed var(--el-color-primary); border-radius: 8px; background: var(--el-color-primary-light-9); pointer-events: none; }
+.drop-hint { position: absolute; left: 2px; right: 2px; border: 1px dashed var(--brand-500); border-radius: var(--r-sm); background: var(--brand-50); pointer-events: none; }
 .ctx-mask { position: fixed; inset: 0; z-index: 3000; }
 .ctx-menu {
-  position: fixed; z-index: 3001; background: var(--el-bg-color-overlay); border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px; padding: 4px; min-width: 140px; box-shadow: var(--el-box-shadow-light);
+  position: fixed; z-index: 3001; background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--r-sm); padding: 4px; min-width: 140px; box-shadow: var(--sh-pop);
 }
-.ctx-item { padding: 8px 12px; font-size: 13px; border-radius: 6px; cursor: pointer; }
-.ctx-item:hover { background: var(--el-fill-color-light); }
-.ctx-item.danger { color: var(--el-color-danger); }
+.ctx-item { padding: 8px 12px; font-size: 13px; border-radius: 6px; cursor: pointer; color: var(--text-2); }
+.ctx-item:hover { background: var(--bg-subtle); }
+.ctx-item.danger { color: var(--danger-500); }
 .c-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c-meta { font-size: 11px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wk-tag { margin-top: 2px; transform: scale(.85); transform-origin: left center; }
