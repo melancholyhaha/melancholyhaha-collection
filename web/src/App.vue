@@ -78,5 +78,19 @@ html.big-font .el-tabs__item { font-size: 18px; }
   /* 表格窄屏防列压扁，内部整体可横向滑动（页面本身不出横滚条） */
   .el-table .el-table__cell { white-space: nowrap; }
   .el-table__inner-wrapper { overflow-x: auto; }
+  /* 手机可点目标 ≥44px */
+  .el-button { min-height: 44px; }
+  .el-button--small { min-height: 36px; padding: 0 14px; }
+  .el-input__wrapper { min-height: 44px; }
+}
+
+/* 平板（768–1199）：侧栏收成 64px 图标条 */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .side { width: 64px !important; }
+  .side .brand-zone { justify-content: center; padding: 12px 8px; }
+  .side .brand-zone .brand-text { display: none; }
+  .side .el-menu-item, .side .el-sub-menu__title { justify-content: center; padding: 0 !important; }
+  .side .el-menu-item span, .side .el-sub-menu__title span, .side .family-add-item span { display: none; }
+  .side .family-add-item { justify-content: center; }
 }
 </style>
