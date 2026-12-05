@@ -94,6 +94,7 @@ import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
+import { todayLocal } from '../utils/date'
 
 const items = ref([])
 const itemOpen = ref(false)
@@ -115,7 +116,7 @@ const filteredItems = computed(() =>
 )
 
 const inWarranty = computed(() => {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayLocal()
   return items.value.filter(i => i.warranty_until && i.warranty_until >= today).length
 })
 

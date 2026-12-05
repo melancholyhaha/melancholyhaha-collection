@@ -190,6 +190,7 @@ import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as echarts from 'echarts'
 import { get, post, put, del } from '../api'
+import { todayLocal } from '../utils/date'
 import { chartColors, chartBase, chartAxis, onThemeChange, THEME_EVENT } from '../utils/chart-theme'
 import PageHeader from '../components/PageHeader.vue'
 import DataList from '../components/DataList.vue'
@@ -208,7 +209,7 @@ const exercises = ref([])
 const prs = ref([])
 const bodies = ref([])
 const newExName = ref('')
-const bodyForm = reactive({ date: new Date().toISOString().slice(0, 10), weight: null, bodyfat: null })
+const bodyForm = reactive({ date: todayLocal(), weight: null, bodyfat: null })
 let chart = null
 const bodyChartRef = ref(null)
 

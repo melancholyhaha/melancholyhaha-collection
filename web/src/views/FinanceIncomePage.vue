@@ -91,12 +91,13 @@ import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
+import { todayLocal, monthLocal } from '../utils/date'
 
 const incomeKinds = ['兼职', '奖学金', '家里打钱']
-const month = ref(new Date().toISOString().slice(0, 7))
+const month = ref(monthLocal())
 const incomes = ref([])
 const incOpen = ref(false)
-const incForm = reactive({ amount: null, kind: '兼职', note: '', date: new Date().toISOString().slice(0, 10) })
+const incForm = reactive({ amount: null, kind: '兼职', note: '', date: todayLocal() })
 
 async function loadPage() {
   incomes.value = await get(`/api/finance/incomes?month=${month.value}`)

@@ -120,13 +120,14 @@ import DropUpload from '../components/DropUpload.vue'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
+import { todayLocal } from '../utils/date'
 
 const KIND_TEXT = { train: '火车', flight: '机票', bus: '汽车' }
 
 const templates = ref([])
 const packs = ref([])
 const tickets = ref([])
-const ticketForm = reactive({ kind: 'train', info: '', date: new Date().toISOString().slice(0, 10) })
+const ticketForm = reactive({ kind: 'train', info: '', date: todayLocal() })
 let ticketDataUrl = null
 
 // 倒计时：接口没有出发日期字段，按"创建日 + 7 天打包窗口"估计划（纯展示）

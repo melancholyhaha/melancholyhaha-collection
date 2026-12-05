@@ -81,8 +81,9 @@ import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
 import { chartColors, chartBase, chartAxis, onThemeChange, THEME_EVENT } from '../utils/chart-theme'
+import { monthLocal } from '../utils/date'
 
-const month = ref(new Date().toISOString().slice(0, 7))
+const month = ref(monthLocal())
 const report = ref(null)
 let pieChart = null
 let barChart = null

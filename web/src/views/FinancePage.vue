@@ -157,15 +157,16 @@ import { get, post, put, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
+import { todayLocal, monthLocal } from '../utils/date'
 
 const categories = ['吃饭', '交通', '日用', '社交', '学习', '游戏']
 
-const month = ref(new Date().toISOString().slice(0, 7))
+const month = ref(monthLocal())
 const budget = ref(null)
 const expenses = ref([])
 
 const addOpen = ref(false)
-const newExp = reactive({ amount: null, category: '', note: '', date: new Date().toISOString().slice(0, 10) })
+const newExp = reactive({ amount: null, category: '', note: '', date: todayLocal() })
 const budgetOpen = ref(false)
 const budgetForm = reactive({})
 

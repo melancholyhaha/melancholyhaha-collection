@@ -99,11 +99,12 @@ import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { chartColors, chartBase, chartAxis, onThemeChange, THEME_EVENT } from '../utils/chart-theme'
 import { get, post, del } from '../api'
+import { todayLocal } from '../utils/date'
 
 
 const moods = ['😭', '😢', '😕', '😐', '🙂', '😄', '🤩']
 const moodLabels = ['很难受', '低落', '有点闷', '平静', '不错', '开心', '超棒']
-const today = new Date().toISOString().slice(0, 10)
+const today = todayLocal()
 const form = reactive({ content: '', mood: 4 })
 const todayDiary = ref(null)
 const lastYear = ref(null)

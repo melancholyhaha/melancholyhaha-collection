@@ -110,14 +110,15 @@ import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
+import { todayLocal } from '../utils/date'
 
 const cardRows = ref([])
 const cardOpen = ref(false)
-const cardForm = reactive({ amount: null, kind: 'recharge', balance: null, date: new Date().toISOString().slice(0, 10), note: '' })
+const cardForm = reactive({ amount: null, kind: 'recharge', balance: null, date: todayLocal(), note: '' })
 
 // 展示阈值与派生汇总（不改接口）
 const LOW_BALANCE = 20
-const today = new Date().toISOString().slice(0, 10)
+const today = todayLocal()
 const thisMonth = today.slice(0, 7)
 
 const latest = computed(() => cardRows.value[0] || null)

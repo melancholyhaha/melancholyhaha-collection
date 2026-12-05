@@ -277,6 +277,7 @@ import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
 import VoiceInput from '../components/VoiceInput.vue'
 import DropUpload from '../components/DropUpload.vue'
+import { todayLocal } from '../utils/date'
 
 const route = useRoute()
 const notice = useNoticeStore()
@@ -300,7 +301,7 @@ const peace = ref({ peace: false, note: '', date: null })
 const peaceForm = reactive({ note: '', sleep: null, exercise: null, mood: null })
 const medWeek = ref({ todayMeds: [], compliance: {} })
 const medForm = reactive({ name: '', dose: '', times: [] })
-const vital = reactive({ bp: '', sugar: '', heart: '', date: new Date().toISOString().slice(0, 10) })
+const vital = reactive({ bp: '', sugar: '', heart: '', date: todayLocal() })
 const focusField = ref('bp')
 const photos = ref([])
 const photoDataUrl = ref('')
@@ -310,7 +311,7 @@ const appointments = ref([])
 const asrConfigured = ref(false)
 const contacts = ref([])
 const contactForm = reactive({ name: '', phone: '' })
-const stepsForm = reactive({ date: new Date().toISOString().slice(0, 10), steps: null, sleep_hours: null })
+const stepsForm = reactive({ date: todayLocal(), steps: null, sleep_hours: null })
 const stepsRows = ref([])
 let bpChart = null
 let shChart = null
