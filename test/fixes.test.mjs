@@ -654,7 +654,7 @@ test('K2: 首页卡片等高网格 + 健身卡开关', async () => {
   const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
   assert.ok(/class="home-grid"/.test(src), '首页卡片应为等高网格')
   assert.ok(/grid-template-columns: repeat\(3, 1fr\); gap: 12px; align-items: stretch/.test(src), '三列等高（stretch）')
-  assert.ok(/\.h-card \{ cursor: pointer; height: 160px; overflow: hidden; position: relative/.test(src), '卡片定高 160px（阶段3.1 设计）')
+  assert.ok(/\.h-card \{ cursor: pointer; min-height: 150px; height: 100%/.test(src), '卡片高度 100% 对齐同行最高')
   assert.ok(/<el-col v-if="cardOn\('fitness'\)" :span="8">/.test(src), '训练卡应受开关控制')
   const r = await j(await fetch(`${base}/api/settings`))
   assert.equal(r.showFitnessCard, true, 'GET /api/settings 应合并默认值 showFitnessCard=true')
@@ -696,7 +696,7 @@ test('L1: 首页板块开关集中到首页（弹窗+自动保存+立即生效�
   for (const k of ['courses', 'todos', 'wallet', 'fitness', 'diet', 'habits', 'mom', 'pomo', 'game']) {
     assert.ok(new RegExp(`<el-col v-if="cardOn\\('${k}'\\)" :span="8">`).test(src), `卡片 ${k} 应受开关控制`)
   }
-  assert.ok(/>首页板块<\/el-button>/.test(src), '首页应有板块设置入口')
+  assert.ok(/⚙ 首页板块/.test(src), '首页应有板块设置入口')
   assert.ok(/v-model="cardVisible\[c\.key\]" @change="toggleCard"/.test(src), '开关按下即保存')
   assert.ok(/st\.save\(\{ homeCards: JSON\.stringify\(map\) \}\)/.test(src), '开关状态持久化到 homeCards')
   assert.ok(/loadHomeCards\(\)/.test(src), '进入首页应加载开关状态')
