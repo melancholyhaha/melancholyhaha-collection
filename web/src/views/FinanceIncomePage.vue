@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="page-title">收入</div>
+    <PageHeader title="收入" subtitle="兼职 / 奖学金 / 家里打钱的进账" />
     <div class="list-head">
       <el-date-picker v-model="month" type="month" value-format="YYYY-MM" :clearable="false" style="width: 140px" @change="loadPage" />
       <el-button type="primary" size="small" @click="incOpen = true">记一笔收入</el-button>
@@ -45,6 +45,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, del } from '../api'
+import PageHeader from '../components/PageHeader.vue'
 
 const incomeKinds = ['兼职', '奖学金', '家里打钱']
 const month = ref(new Date().toISOString().slice(0, 7))

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="page-title">月度报表</div>
+    <PageHeader title="月度报表" subtitle="本月支出分布与结余" />
     <div class="report-bar">
       <el-date-picker v-model="month" type="month" value-format="YYYY-MM" :clearable="false" style="width: 140px" @change="loadPage" />
     </div>
@@ -32,6 +32,7 @@
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import { get } from '../api'
+import PageHeader from '../components/PageHeader.vue'
 
 const month = ref(new Date().toISOString().slice(0, 7))
 const report = ref(null)

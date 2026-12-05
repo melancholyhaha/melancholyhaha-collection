@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="page-title">订阅管理</div>
+    <PageHeader title="订阅管理" subtitle="固定支出与下次扣费" />
     <div class="list-head">
       <span>共 {{ subs.length }} 个订阅</span>
       <el-button type="primary" size="small" @click="subOpen = true">添加订阅</el-button>
@@ -45,6 +45,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, del } from '../api'
+import PageHeader from '../components/PageHeader.vue'
 
 const subs = ref([])
 const subOpen = ref(false)

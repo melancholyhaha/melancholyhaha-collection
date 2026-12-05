@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="page-title">AA 分账</div>
+    <PageHeader title="AA 分账" subtitle="聚餐、房租等多人分摊，自动算转账" />
     <div class="aa-form">
       <el-input v-model="aaForm.title" placeholder="名目（如宿舍聚餐）" style="width: 220px" />
       <el-input-number v-model="aaForm.total" :min="0.01" placeholder="总金额" style="width: 160px" />
@@ -37,6 +37,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, del } from '../api'
+import PageHeader from '../components/PageHeader.vue'
 
 const aaForm = reactive({ title: '', total: null, members: [{ name: '', paid: 0 }] })
 const aaResult = ref([])

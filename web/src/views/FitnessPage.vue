@@ -1,6 +1,8 @@
 <template>
   <div>
-    <div class="page-title">健身 <el-tag type="warning" size="large" style="margin-left: 10px">连续 {{ streak }} 天</el-tag></div>
+    <PageHeader title="健身">
+      <el-tag type="warning" size="small">连续 {{ streak }} 天</el-tag>
+    </PageHeader>
     <el-tabs v-model="tab">
       <!-- 今日训练 -->
       <el-tab-pane label="今日训练" name="today">
@@ -125,6 +127,7 @@ import { ref, reactive, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as echarts from 'echarts'
 import { get, post, put, del } from '../api'
+import PageHeader from '../components/PageHeader.vue'
 
 const partNames = { push: '推（胸肩三头）', pull: '拉（背二头）', legs: '腿', upper: '上肢', lower: '下肢', full: '全身', rest: '休息' }
 const tab = ref('today')

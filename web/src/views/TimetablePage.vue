@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="page-title">课表</div>
+    <PageHeader title="课表" subtitle="按周查看，点击空白格可加课" />
     <div class="tt-toolbar">
       <el-button :icon="ArrowLeft" circle @click="shiftWeek(-1)" />
       <span class="week-label">
@@ -160,6 +160,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, ArrowRight, Plus } from '@element-plus/icons-vue'
 import { get, post, put } from '../api'
+import PageHeader from '../components/PageHeader.vue'
 import { gridLayout, moveSection, hexToRgba } from '../utils/grid-layout'
 import DropUpload from '../components/DropUpload.vue'
 

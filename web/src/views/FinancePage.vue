@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="page-title">财务</div>
+    <PageHeader title="财务" subtitle="本月预算、六类支出与流水汇总" />
 
     <!-- 顶部：月份 + 总览 + 六类 -->
     <div class="fin-top">
@@ -109,6 +109,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Setting, MoreFilled } from '@element-plus/icons-vue'
 import { get, post, put, del } from '../api'
+import PageHeader from '../components/PageHeader.vue'
 
 const categories = ['吃饭', '交通', '日用', '社交', '学习', '游戏']
 
