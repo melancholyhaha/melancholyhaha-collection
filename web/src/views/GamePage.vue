@@ -1,18 +1,18 @@
 <template>
   <div>
-    <div class="page-title">游戏 · 娱乐</div>
+    <PageHeader title="游戏 · 娱乐" subtitle="玩得开心，也守住今天的时间预算" />
 
     <!-- 预算横条 + 周对比 -->
     <div class="budget-bar" :class="{ over: budget.over }">
       <span>今日游戏</span>
-      <el-progress :percentage="budgetPct" :color="budget.over ? '#F56C6C' : '#409EFF'" style="flex: 1" />
+      <el-progress :percentage="budgetPct" :color="budget.over ? 'var(--danger-500)' : 'var(--brand-500)'" style="flex: 1" />
       <span class="budget-num">{{ budget.played }} / {{ budget.budget }} 分钟</span>
       <el-tag v-if="budget.over" type="danger">已超时</el-tag>
     </div>
     <div class="compare-bar">
       <span>本周对比</span>
-      <span class="play">🎮 娱乐 {{ weekCompare.playMinutes }} 分钟</span>
-      <span class="study">📚 学习 {{ weekCompare.studyMinutes }} 分钟</span>
+      <span class="play">娱乐 {{ weekCompare.playMinutes }} 分钟</span>
+      <span class="study">学习 {{ weekCompare.studyMinutes }} 分钟</span>
       <el-tag v-if="!weekCompare.playMinutes && !weekCompare.studyMinutes" type="info" size="small">今天还没记录</el-tag>
       <el-tag v-else :type="weekCompare.studyMinutes >= weekCompare.playMinutes ? 'success' : 'danger'" size="small">
         {{ weekCompare.studyMinutes >= weekCompare.playMinutes ? '学习占上风，稳' : '娱乐超标了，注意！' }}
@@ -32,13 +32,16 @@
           </el-radio-group>
           <el-button type="primary" size="small" @click="gameOpen = true">添加游戏</el-button>
           <div v-if="timer.gameId" class="timer-live">
-            ⏱ 正在计时：{{ timerName }} {{ timerText }}
+            正在计时：{{ timerName }} {{ timerText }}
             <el-button type="danger" size="small" @click="stopTimer">停止并记录</el-button>
           </div>
         </div>
-        <el-row :gutter="12">
-          <el-col v-for="g in filteredGames" :key="g.id" :span="8" style="margin-bottom: 12px">
-            <el-card shadow="never" class="game-card">
+        <EmptyState v-if="!filteredGames.length" text="游戏库还是空的，添加一个开始记录">
+          <el-button type="primary" @click="gameOpen = true">添加游戏</el-button>
+        </EmptyState>
+        <el-row v-else :gutter="12">
+          <el-col v-for="g in filteredGames" :key="g.id" :xs="24" :sm="12" :md="8" style="margin-bottom: 12px">
+            <div class="card game-card">
               <div class="game-head">
                 <b>{{ g.name }}</b>
                 <el-tag size="small" :type="statusType(g.status)">{{ g.statusName }}</el-tag>
@@ -48,7 +51,7 @@
                 <template v-if="g.platform"> · {{ g.platform }}</template>
               </div>
               <div class="game-btns">
-                <el-button size="small" type="primary" :disabled="!!timer.gameId" @click="startTimer(g)">▶ 开始计时</el-button>
+                <el-button size="small" type="primary" :disabled="!!timer.gameId" @click="startTimer(g)">开始计时</el-button>
                 <el-dropdown size="small" @command="c => setStatus(g, c)">
                   <el-button size="small">改状态</el-button>
                   <template #dropdown>
@@ -63,7 +66,7 @@
                 <el-button size="small" @click="manualGame = g; manualOpen = true">补录</el-button>
                 <el-button size="small" type="danger" text @click="delGame(g)">删</el-button>
               </div>
-            </el-card>
+            </div>
           </el-col>
         </el-row>
       </el-tab-pane>
@@ -74,8 +77,8 @@
           <el-button type="primary" size="small" @click="showOpen = true">添加剧集</el-button>
         </div>
         <el-row :gutter="12">
-          <el-col v-for="s in shows" :key="s.id" :span="8" style="margin-bottom: 12px">
-            <el-card shadow="never">
+          <el-col v-for="s in shows" :key="s.id" :xs="24" :sm="12" :md="8" style="margin-bottom: 12px">
+            <div class="card">
               <div class="game-head">
                 <b>{{ s.name }}</b>
                 <el-tag size="small">S{{ s.season }}E{{ s.episode }}</el-tag>
@@ -85,7 +88,7 @@
                 <el-button size="small" type="success" @click="nextEp(s)">▶ 下次接着看 S{{ s.season }}E{{ s.episode + 1 }}</el-button>
                 <el-button size="small" type="danger" text @click="delShow(s)">删</el-button>
               </div>
-            </el-card>
+            </div>
           </el-col>
         </el-row>
       </el-tab-pane>
@@ -113,9 +116,9 @@
     <!-- 全屏超时遮罩（自己管自己） -->
     <div v-if="budget.over && overlay" class="game-overlay">
       <div class="overlay-card">
-        <div class="overlay-icon">🎮</div>
+        <div class="overlay-icon">!</div>
         <div class="overlay-title">今天游戏时间用完了！</div>
-        <div class="overlay-text">已玩 {{ budget.played }} 分钟 / 上限 {{ budget.budget }} 分钟<br />说好的自己管自己，去学习吧 💪</div>
+        <div class="overlay-text">已玩 {{ budget.played }} 分钟 / 上限 {{ budget.budget }} 分钟<br />说好的自己管自己，去学习吧</div>
         <el-button type="primary" round size="large" @click="overlay = false">我知道了</el-button>
       </div>
     </div>
@@ -171,6 +174,8 @@ import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
 import { restoreGameTimer } from '../utils/timer-restore'
+import PageHeader from '../components/PageHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
 
 const tab = ref('games')
 const games = ref([])
@@ -335,29 +340,32 @@ onUnmounted(() => clearInterval(timerInt))
 </script>
 
 <style scoped>
-.budget-bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border: 1px solid var(--el-border-color); border-radius: 10px; margin-bottom: 10px; }
-.budget-bar.over { border-color: var(--el-color-danger); background: var(--el-color-danger-light-9); }
-.budget-num { color: var(--el-text-color-secondary); white-space: nowrap; }
-.compare-bar { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; color: var(--el-text-color-secondary); }
-.play { color: var(--el-color-warning); }
-.study { color: var(--el-color-success); }
+.budget-bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border: 1px solid var(--border); border-radius: var(--r-sm); margin-bottom: 10px; background: var(--bg-card); }
+.budget-bar.over { border-color: var(--danger-500); background: rgba(239, 68, 68, .06); }
+.budget-num { color: var(--text-2); white-space: nowrap; }
+.compare-bar { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; color: var(--text-2); flex-wrap: wrap; }
+.play { color: var(--warn-500); }
+.study { color: var(--ok-500); }
 .lib-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.timer-live { background: var(--el-color-primary-light-9); border-radius: 8px; padding: 6px 14px; display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.timer-live { background: var(--brand-50); border-radius: var(--r-sm); padding: 6px 14px; display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--brand-600); }
 .game-card { min-height: 120px; }
 .game-head { display: flex; justify-content: space-between; align-items: center; }
-.game-meta { color: var(--el-text-color-secondary); font-size: 13px; margin: 8px 0; }
+.game-meta { color: var(--text-2); font-size: 13px; margin: 8px 0; }
 .game-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .game-overlay {
   position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 3000;
   display: flex; align-items: center; justify-content: center;
 }
 .overlay-card {
-  background: var(--el-bg-color); border-radius: 16px; padding: 40px 60px; text-align: center;
-  border: 2px solid var(--el-color-danger);
+  background: var(--bg-card); border-radius: var(--r-lg); padding: 40px 60px; text-align: center;
+  border: 2px solid var(--danger-500);
 }
-.overlay-icon { font-size: 56px; }
-.overlay-title { font-size: 26px; font-weight: 800; margin: 14px 0; color: var(--el-color-danger); }
-.overlay-text { color: var(--el-text-color-secondary); margin-bottom: 22px; line-height: 1.8; }
+.overlay-icon { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; background: rgba(239,68,68,.12); color: var(--danger-500); font-size: 32px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.overlay-title { font-size: 24px; font-weight: 700; margin: 14px 0; color: var(--danger-500); }
+.overlay-text { color: var(--text-2); margin-bottom: 22px; line-height: 1.8; }
 .income-add { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
-.tip { color: var(--el-text-color-secondary); font-size: 12px; }
+.tip { color: var(--text-3); font-size: 12px; }
+@media (max-width: 767px) {
+  .overlay-card { padding: 28px 22px; }
+}
 </style>

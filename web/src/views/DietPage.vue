@@ -1,12 +1,11 @@
 <template>
   <div>
-    <div class="page-title">
-      饮食
-      <el-radio-group v-model="uiMode" size="small" style="margin-left: 14px" @change="saveUiMode">
+    <PageHeader title="饮食" subtitle="记录每一餐，也看看目标完成得怎么样">
+      <el-radio-group v-model="uiMode" size="small" @change="saveUiMode">
         <el-radio-button value="fitness">健身版</el-radio-button>
         <el-radio-button value="plain">普通版</el-radio-button>
       </el-radio-group>
-    </div>
+    </PageHeader>
     <el-tabs v-model="tab">
       <!-- 今日三餐 -->
       <el-tab-pane label="三餐记录" name="today">
@@ -49,13 +48,11 @@
         <!-- 三餐卡片 -->
         <el-row :gutter="14">
           <el-col v-for="m in meals" :key="m.key" :xs="24" :sm="8">
-            <el-card shadow="never" class="meal-card">
-              <template #header>
-                <div class="meal-head">
-                  <b>{{ m.name }}</b>
-                  <span class="meal-sum">{{ mealSum(m.key).calories }} kcal<template v-if="dietUi === 'fitness'"> · {{ mealSum(m.key).protein }}g</template></span>
-                </div>
-              </template>
+            <div class="card meal-card">
+              <div class="meal-head">
+                <b>{{ m.name }}</b>
+                <span class="meal-sum">{{ mealSum(m.key).calories }} kcal<template v-if="dietUi === 'fitness'"> · {{ mealSum(m.key).protein }}g</template></span>
+              </div>
               <div v-for="e in day.byMeal?.[m.key] || []" :key="e.id" class="food-row">
                 <el-image v-if="e.photo" :src="`/${e.photo}`" :preview-src-list="[`/${e.photo}`]" preview-teleported style="width: 26px; height: 26px; border-radius: 4px; flex-shrink: 0" fit="cover" />
                 <span class="flex-1">{{ e.name }}<span class="food-src">（{{ e.source === 'ai' ? 'AI' : '手动' }}）</span></span>
@@ -71,13 +68,13 @@
                 <el-input-number v-model="m.grams" :min="10" :max="2000" :step="50" size="small" style="width: 110px" />
                 <span class="tip">g</span>
               </div>
-            </el-card>
+            </div>
           </el-col>
         </el-row>
 
         <!-- AI 识别 -->
         <div class="ai-box">
-          <div class="ai-title">📸 AI 拍照识别</div>
+          <div class="ai-title">AI 拍照识别</div>
           <div class="ai-flow">
             <DropUpload accept="image/*" @file="onFile" style="min-width: 220px" />
             <div v-if="shotPreview" class="shot-preview"><img :src="shotPreview" /></div>
@@ -133,6 +130,7 @@ import { ElMessage } from 'element-plus'
 import { get, post, put, del } from '../api'
 import { useSettingsStore } from '../stores/settings'
 import DropUpload from '../components/DropUpload.vue'
+import PageHeader from '../components/PageHeader.vue'
 
 const tab = ref('today')
 const settings = useSettingsStore()
@@ -164,8 +162,8 @@ const aiMeal = ref('lunch')
 const totals = computed(() => day.value?.totals || { calories: 0, protein: 0 })
 const calPct = computed(() => Math.min(100, Math.round(totals.value.calories / (goals.value?.target_calories || 1) * 100)))
 const proPct = computed(() => Math.min(100, Math.round(totals.value.protein / (goals.value?.target_protein || 1) * 100)))
-const calColor = computed(() => (calPct.value >= 100 ? '#F56C6C' : calPct.value >= 85 ? '#E6A23C' : '#67C23A'))
-const proColor = computed(() => (proPct.value >= 100 ? '#67C23A' : '#409EFF'))
+const calColor = computed(() => (calPct.value >= 100 ? 'var(--danger-500)' : calPct.value >= 85 ? 'var(--warn-500)' : 'var(--ok-500)'))
+const proColor = computed(() => (proPct.value >= 100 ? 'var(--ok-500)' : 'var(--brand-500)'))
 
 function mealSum(key) {
   const list = day.value.byMeal?.[key] || []
@@ -284,34 +282,34 @@ onMounted(loadAll)
 
 <style scoped>
 .diet-top { display: flex; gap: 24px; align-items: stretch; margin-bottom: 18px; flex-wrap: wrap; }
-.goal-box { border: 1px solid var(--el-border-color); border-radius: 12px; padding: 12px 18px; }
+.goal-box { border: 1px solid var(--border); border-radius: var(--r-md); padding: 12px 18px; background: var(--bg-card); }
 .ring-box {
-  border: 1px solid var(--el-border-color); border-radius: 12px; padding: 12px 18px;
-  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); border-radius: var(--r-md); padding: 12px 18px;
+  display: flex; align-items: center; justify-content: center; background: var(--bg-card);
 }
-.goal-title { font-weight: 700; margin-bottom: 8px; }
+.goal-title { font-weight: 600; margin-bottom: 8px; color: var(--text-1); }
 .goal-mode { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.goal-detail b { color: var(--el-color-primary); }
-.tip { color: var(--el-text-color-secondary); font-size: 12px; margin: 0 4px; }
-.ring-num { font-size: 30px; font-weight: 700; }
-.ring-label { font-size: 12px; color: var(--el-text-color-secondary); }
+.goal-detail b { color: var(--brand-500); }
+.tip { color: var(--text-3); font-size: 12px; margin: 0 4px; }
+.ring-num { font-size: 30px; font-weight: 700; color: var(--text-1); font-variant-numeric: tabular-nums; }
+.ring-label { font-size: 12px; color: var(--text-3); }
 .protein-box { text-align: center; display: flex; flex-direction: column; justify-content: center; }
-.meal-card { min-height: 200px; }
-.meal-head { display: flex; justify-content: space-between; }
-.meal-sum { color: var(--el-text-color-secondary); font-size: 13px; }
-.food-row { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--el-border-color-lighter); font-size: 13px; }
+.meal-card { display: flex; flex-direction: column; }
+.meal-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.meal-sum { color: var(--text-3); font-size: 13px; }
+.food-row { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
 .flex-1 { flex: 1; }
-.food-src { color: var(--el-text-color-secondary); font-size: 11px; }
-.food-cal { color: var(--el-text-color-secondary); }
-.meal-empty { color: var(--el-text-color-secondary); font-size: 13px; padding: 8px 0; }
-.meal-actions { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
-.ai-box { border: 1px dashed var(--el-border-color); border-radius: 12px; padding: 16px; margin-top: 18px; max-width: 760px; }
-.ai-title { font-weight: 700; font-size: 16px; margin-bottom: 10px; }
+.food-src { color: var(--text-3); font-size: 11px; }
+.food-cal { color: var(--text-2); }
+.meal-empty { color: var(--text-3); font-size: 13px; padding: 8px 0; }
+.meal-actions { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 10px; }
+.ai-box { border: 1px dashed var(--border); border-radius: var(--r-md); padding: 16px; margin-top: 18px; max-width: 760px; background: var(--bg-subtle); }
+.ai-title { font-weight: 600; font-size: 15px; margin-bottom: 10px; color: var(--text-1); }
 .ai-flow { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.shot-preview img { max-height: 140px; border-radius: 8px; }
-.ai-save { margin-top: 12px; display: flex; align-items: center; }
-.shop-row { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-bottom: 1px solid var(--el-border-color-lighter); max-width: 420px; }
-.shop-row.done .shop-name { text-decoration: line-through; color: var(--el-text-color-secondary); }
+.shot-preview img { max-height: 140px; border-radius: var(--r-sm); }
+.ai-save { margin-top: 12px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.shop-row { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-bottom: 1px solid var(--border); max-width: 420px; }
+.shop-row.done .shop-name { text-decoration: line-through; color: var(--text-3); }
 .shop-name { flex: 1; }
 .income-add { display: flex; gap: 8px; margin-bottom: 14px; }
 

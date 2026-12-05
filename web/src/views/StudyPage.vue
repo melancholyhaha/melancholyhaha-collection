@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="page-title">学业与成长</div>
+    <PageHeader title="学业与成长" subtitle="成绩、竞赛与规划节点都收在这里" />
     <el-tabs v-model="tab">
       <!-- 成绩与绩点 -->
       <el-tab-pane label="成绩与绩点" name="gpa">
@@ -75,8 +75,8 @@
           <el-button type="primary" size="small" @click="compOpen = true; Object.assign(compForm, { id: null, name: '', category: '竞赛', status: '备赛中', target_date: '', progress: 0, note: '' })">添加</el-button>
         </div>
         <el-row :gutter="12">
-          <el-col v-for="c in comps" :key="c.id" :span="8" style="margin-bottom: 12px">
-            <el-card shadow="never">
+          <el-col v-for="c in comps" :key="c.id" :xs="24" :sm="12" :md="8" style="margin-bottom: 12px">
+            <div class="card">
               <div class="comp-head">
                 <b>{{ c.name }}</b>
                 <el-tag size="small">{{ c.category }}</el-tag>
@@ -88,7 +88,7 @@
                 <el-button size="small" @click="openEditComp(c)">编辑</el-button>
                 <el-button size="small" type="danger" text @click="delComp(c)">删除</el-button>
               </div>
-            </el-card>
+            </div>
           </el-col>
         </el-row>
       </el-tab-pane>
@@ -174,6 +174,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
+import PageHeader from '../components/PageHeader.vue'
 
 const tab = ref('gpa')
 const grades = ref([])
@@ -288,27 +289,31 @@ onMounted(loadAll)
 
 <style scoped>
 .gpa-top { display: flex; gap: 24px; align-items: flex-start; margin-bottom: 16px; flex-wrap: wrap; }
-.gpa-big { border: 1px solid var(--el-border-color); border-radius: 12px; padding: 16px 24px; min-width: 260px; }
-.gpa-label { color: var(--el-text-color-secondary); }
-.gpa-num { font-size: 44px; font-weight: 800; color: var(--el-color-primary); line-height: 1.2; }
-.gpa-sub { color: var(--el-text-color-secondary); font-size: 13px; }
+.gpa-big { border: 1px solid var(--border); border-radius: var(--r-md); padding: 16px 24px; min-width: 260px; background: var(--bg-card); }
+.gpa-label { color: var(--text-2); }
+.gpa-num { font-size: 44px; font-weight: 700; color: var(--brand-500); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.gpa-sub { color: var(--text-2); font-size: 13px; }
 .gpa-gap { margin-top: 6px; font-weight: 600; }
-.gpa-gap.ok { color: var(--el-color-success); }
-.gpa-gap.warn { color: var(--el-color-danger); }
-.gpa-gap.empty { color: var(--el-text-color-secondary); font-weight: normal; }
-.gpa-ctrl { display: flex; align-items: center; gap: 10px; }
+.gpa-gap.ok { color: var(--ok-500); }
+.gpa-gap.warn { color: var(--danger-500); }
+.gpa-gap.empty { color: var(--text-3); font-weight: normal; }
+.gpa-ctrl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .gpa-ctrl-label { font-weight: 600; }
-.tip { color: var(--el-text-color-secondary); }
-.sim-box { border: 1px dashed var(--el-border-color); border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }
-.sim-title { font-weight: 600; margin-bottom: 10px; }
+.tip { color: var(--text-3); }
+.sim-box { border: 1px dashed var(--border); border-radius: var(--r-md); padding: 12px 16px; margin-bottom: 16px; background: var(--bg-subtle); }
+.sim-title { font-weight: 600; margin-bottom: 10px; color: var(--text-1); }
 .sim-input { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-.sim-result { margin-top: 10px; color: var(--el-color-primary); }
+.sim-result { margin-top: 10px; color: var(--brand-500); }
 .sim-result b { font-size: 18px; }
 .list-head { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 10px; font-weight: 600; }
 .comp-head { display: flex; justify-content: space-between; align-items: center; }
-.comp-status { color: var(--el-text-color-secondary); font-size: 13px; margin: 6px 0; }
-.comp-note { color: var(--el-text-color-secondary); font-size: 12px; }
+.comp-status { color: var(--text-2); font-size: 13px; margin: 6px 0; }
+.comp-note { color: var(--text-3); font-size: 12px; }
 .plan-group { margin-bottom: 18px; }
-.plan-name { font-weight: 700; margin-bottom: 8px; }
-.done { text-decoration: line-through; color: var(--el-text-color-secondary); }
+.plan-name { font-weight: 600; margin-bottom: 8px; }
+.done { text-decoration: line-through; color: var(--text-3); }
+@media (max-width: 767px) {
+  .gpa-big { min-width: 0; width: 100%; }
+  .gpa-num { font-size: 36px; }
+}
 </style>
