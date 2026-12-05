@@ -54,7 +54,7 @@ html.big-font .el-card__body { font-size: 17px; }
 html.big-font .el-table { font-size: 16px; }
 html.big-font .el-tabs__item { font-size: 18px; }
 
-.page-title { font-size: 22px; font-weight: 600; margin: 4px 0 16px; color: var(--text-1); }
+.page-title { font-size: 22px; font-weight: 600; margin: 4px 0 16px; }
 
 /* 移动端（<=768px）：侧栏变抽屉 + 汉堡按钮 + 表格横滚 */
 .hamburger { display: none; position: fixed; top: 10px; left: 10px; z-index: 2100; }

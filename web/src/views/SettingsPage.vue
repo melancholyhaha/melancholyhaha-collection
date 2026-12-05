@@ -1,7 +1,7 @@
 <template>
   <div>
     <div class="page-title">设置</div>
-    <el-tabs v-model="tab" class="set-tabs" :tab-position="tabPos">
+    <el-tabs v-model="tab" class="set-tabs">
       <el-tab-pane label="AI 服务" name="ai">
         <el-form label-width="150px" style="max-width: 640px">
           <el-form-item label="接口地址">
@@ -192,18 +192,15 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, onMounted } from 'vue'
+import { reactive, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useSettingsStore } from '../stores/settings'
-import { useBreakpoint } from '../composables/useBreakpoint'
 import { get, post, put, del } from '../api'
 import { toMemberArray } from '../utils/member.js'
 import DropUpload from '../components/DropUpload.vue'
 
 const store = useSettingsStore()
 const tab = ref('ai')
-const bp = useBreakpoint()
-const tabPos = computed(() => (bp.isDesktop.value ? 'left' : 'top'))
 const testing = ref(false)
 const testResult = ref(null)
 const f = reactive({ ...store.s })
@@ -389,8 +386,7 @@ async function doReset() {
 .family-add { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
 .family-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--el-border-color-lighter); max-width: 360px; }
 .family-name { font-weight: 600; }
-.set-tabs { max-width: 720px; margin: 0 auto; }
-.set-tabs :deep(.el-form) { margin: 0 auto; }
+.set-tabs { max-width: 720px; }
 .mono { font-family: Consolas, monospace; font-size: 13px; color: var(--el-text-color-regular); }
 .period-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .period-label { width: 70px; color: var(--el-text-color-regular); font-size: 14px; }
