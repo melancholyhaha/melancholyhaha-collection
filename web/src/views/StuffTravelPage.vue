@@ -38,7 +38,7 @@
       <DropUpload accept="image/*" @file="onTicketFile" style="min-width: 180px" />
       <el-button type="primary" @click="addTicket">归档</el-button>
     </div>
-    <el-table :data="tickets" size="small">
+    <DataList :data="tickets" size="small">
       <el-table-column prop="date" label="日期" width="110" />
       <el-table-column label="类型" width="90">
         <template #default="{ row }">{{ { train: '火车', flight: '机票', bus: '汽车' }[row.kind] }}</template>
@@ -55,7 +55,14 @@
           <el-button text type="danger" size="small" @click="delTicket(row)">删除</el-button>
         </template>
       </el-table-column>
-    </el-table>
+      <template #card="{ row }">
+        <div class="card-list__title">{{ { train: '火车', flight: '机票', bus: '汽车' }[row.kind] }}</div>
+        <div class="card-list__row"><span class="card-list__label">日期</span><span class="card-list__value">{{ row.date }}</span></div>
+        <div class="card-list__row" v-if="row.info"><span class="card-list__label">信息</span><span class="card-list__value">{{ row.info }}</span></div>
+        <div class="card-list__row" v-if="row.file"><span class="card-list__label">截图</span><span class="card-list__value"><el-image :src="`/${row.file}`" :preview-src-list="[`/${row.file}`]" preview-teleported style="width: 36px; height: 36px" fit="cover" /></span></div>
+        <div class="card-list__actions"><el-button text type="danger" size="small" @click="delTicket(row)">删除</el-button></div>
+      </template>
+    </DataList>
   </div>
 </template>
 
@@ -63,6 +70,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
+import DataList from '../components/DataList.vue'
 import DropUpload from '../components/DropUpload.vue'
 
 const templates = ref([])

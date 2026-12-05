@@ -40,7 +40,7 @@
 
     <!-- 收支流水 -->
     <div class="list-head">收支流水（{{ month }}）</div>
-    <el-table :data="expenses" size="small" max-height="460">
+    <DataList :data="expenses" size="small" max-height="460">
       <el-table-column prop="date" label="日期" width="110" />
       <el-table-column prop="category" label="分类" width="90">
         <template #default="{ row }">{{ row.category || '未分类' }}</template>
@@ -61,7 +61,22 @@
           </el-dropdown>
         </template>
       </el-table-column>
-    </el-table>
+      <template #card="{ row }">
+        <div class="card-list__title">{{ row.category || '未分类' }}<span class="card-list__amount">¥{{ row.amount }}</span></div>
+        <div class="card-list__row"><span class="card-list__label">日期</span><span class="card-list__value">{{ row.date }}</span></div>
+        <div class="card-list__row" v-if="row.note"><span class="card-list__label">备注</span><span class="card-list__value">{{ row.note }}</span></div>
+        <div class="card-list__actions">
+          <el-dropdown trigger="click" @command="cmd => cmd === 'del' && delExpense(row)">
+            <span class="row-more"><el-icon><MoreFilled /></el-icon></span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="del">删除这条支出</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </template>
+    </DataList>
     <el-empty v-if="!expenses.length" description="本月还没有支出">
       <el-button type="primary" @click="addOpen = true">记一笔</el-button>
     </el-empty>
@@ -106,6 +121,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Setting, MoreFilled } from '@element-plus/icons-vue'
 import { get, post, put, del } from '../api'
+import DataList from '../components/DataList.vue'
 
 const categories = ['吃饭', '交通', '日用', '社交', '学习', '游戏']
 

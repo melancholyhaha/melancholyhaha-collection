@@ -6,7 +6,7 @@
       <el-button v-if="docs.length" type="primary" size="small" @click="docOpen = true">添加证件</el-button>
     </div>
     <el-row :gutter="12">
-      <el-col v-for="d in docs" :key="d.id" :span="8" style="margin-bottom: 12px">
+      <el-col v-for="d in docs" :key="d.id" :xs="24" :sm="12" :md="8" style="margin-bottom: 12px">
         <el-card shadow="never" :class="{ 'doc-danger': d.expiring, 'doc-expired': d.expired }">
           <div class="doc-head">
             <b>{{ d.name }}</b>
