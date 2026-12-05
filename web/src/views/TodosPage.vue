@@ -1,10 +1,8 @@
 <template>
   <div>
-    <div class="page-title">待办与 DDL</div>
-
-    <div class="quick-add">
+    <PageHeader title="待办与 DDL" subtitle="按截止时间分组，先做今天到期的">
       <el-button type="primary" @click="openAddTodo">＋ 添加待办</el-button>
-    </div>
+    </PageHeader>
 
     <div class="exam-row">
       <div v-for="e in exams" :key="e.id" class="exam-card" :class="{ soon: e.days <= 30 }">
@@ -16,17 +14,22 @@
       <div class="exam-card add-exam" @click="examOpen = true">＋ 添加考试倒计时</div>
     </div>
 
-    <div v-for="g in groups" :key="g.key" class="todo-group">
-      <div class="group-header" :class="g.key">{{ g.label }}（{{ g.items.length }}）</div>
-      <div v-for="t in g.items" :key="t.id" class="todo-item" :class="{ done: t.done }">
-        <el-checkbox :model-value="!!t.done" @change="toggleTodo(t)" />
-        <span class="todo-title">{{ t.title }}</span>
-        <el-tag v-if="t.level !== 'none'" :type="tagType(t.level)" size="small">{{ t.text }}</el-tag>
-        <span class="todo-due" :title="t.due_at">{{ humanDue(t.due_at) }}</span>
-        <el-button text size="small" @click="editTodo(t)">编辑</el-button>
-        <el-button text type="danger" size="small" @click="delTodo(t)">删除</el-button>
+    <EmptyState v-if="!todos.length" text="还没有待办，先加一件今天要完成的事">
+      <el-button type="primary" @click="openAddTodo">＋ 添加待办</el-button>
+    </EmptyState>
+    <template v-else>
+      <div v-for="g in groups" :key="g.key" class="todo-group">
+        <div class="group-header" :class="g.key">{{ g.label }}（{{ g.items.length }}）</div>
+        <div v-for="t in g.items" :key="t.id" class="todo-item" :class="{ done: t.done }">
+          <el-checkbox :model-value="!!t.done" @change="toggleTodo(t)" />
+          <span class="todo-title">{{ t.title }}</span>
+          <el-tag v-if="t.level !== 'none'" :type="tagType(t.level)" size="small">{{ t.text }}</el-tag>
+          <span class="todo-due" :title="t.due_at">{{ humanDue(t.due_at) }}</span>
+          <el-button text size="small" @click="editTodo(t)">编辑</el-button>
+          <el-button text type="danger" size="small" @click="delTodo(t)">删除</el-button>
+        </div>
       </div>
-    </div>
+    </template>
 
     <el-dialog v-model="todoEditOpen" :title="todoEditForm.id ? '编辑待办' : '添加待办'" width="380px">
       <el-form label-width="80px">
@@ -58,6 +61,8 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
+import PageHeader from '../components/PageHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
 
 const todos = ref([])
 const exams = ref([])
@@ -72,11 +77,11 @@ const groups = computed(() => {
   const g = { red: [], orange: [], normal: [], none: [], done: [] }
   for (const t of todos.value) g[t.done ? 'done' : t.level].push(t)
   return [
-    { key: 'red', label: '🔴 紧急（今天到期）', items: g.red },
-    { key: 'orange', label: '🟠 本周内', items: g.orange },
-    { key: 'normal', label: '⚪ 以后', items: g.normal },
+    { key: 'red', label: '紧急（今天到期）', items: g.red },
+    { key: 'orange', label: '本周内', items: g.orange },
+    { key: 'normal', label: '以后', items: g.normal },
     { key: 'none', label: '无截止', items: g.none },
-    { key: 'done', label: '✅ 已完成', items: g.done }
+    { key: 'done', label: '已完成', items: g.done }
   ]
 })
 

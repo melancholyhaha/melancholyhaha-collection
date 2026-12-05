@@ -1,8 +1,8 @@
 <template>
   <div>
-    <div class="page-title">番茄钟</div>
-    <div class="focus-box">
-      <el-progress type="dashboard" :percentage="percent" :color="mode === 'focus' ? '#409EFF' : '#67C23A'" :width="220" :stroke-width="14">
+    <PageHeader title="番茄钟" subtitle="一次只做一件事，专注 25 分钟" />
+    <div class="focus-box card">
+      <el-progress type="dashboard" :percentage="percent" :color="mode === 'focus' ? 'var(--brand-500)' : 'var(--ok-500)'" :width="220" :stroke-width="14">
         <template #default>
           <div class="clock-num">{{ mmss }}</div>
           <div class="clock-mode">{{ clockMode }}</div>
@@ -19,7 +19,7 @@
         </el-select>
       </div>
       <div class="focus-dur">
-        ⏱ 自定义时长：专注 <el-input-number v-model="durations.focusMin" :min="5" :max="120" :step="5" size="small" @change="applyDurations" /> 分钟 ·
+        自定义时长：专注 <el-input-number v-model="durations.focusMin" :min="5" :max="120" :step="5" size="small" @change="applyDurations" /> 分钟 ·
         休息 <el-input-number v-model="durations.breakMin" :min="1" :max="30" size="small" @change="applyDurations" /> 分钟
       </div>
       <div class="focus-stat">
@@ -34,6 +34,7 @@ import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { get, post } from '../api'
 import { restorePomodoro } from '../utils/timer-restore'
+import PageHeader from '../components/PageHeader.vue'
 
 const todayFocus = ref({ count: 0, totalMinutes: 0 })
 const todos = ref([])
@@ -130,7 +131,7 @@ async function tick() {
     try {
       await post('/api/todo/pomodoros', { minutes: Math.round(totalSeconds.value / 60), todo_id: linkTodo.value })
     } catch { /* 离线容错 */ }
-    ElMessage.success(`专注完成！休息 ${durations.breakMin} 分钟 🍅`)
+    ElMessage.success(`专注完成！休息 ${durations.breakMin} 分钟`)
     clearPomoState()
     resetBreak()
     running.value = true
@@ -165,12 +166,15 @@ onMounted(() => { loadDurations(); loadPage(); restorePomo() })
 </script>
 
 <style scoped>
-.focus-box { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 30px 0; }
-.clock-num { font-size: 42px; font-weight: 700; }
-.clock-mode { color: var(--el-text-color-secondary); }
+.focus-box { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 30px 24px; }
+.clock-num { font-size: 42px; font-weight: 700; color: var(--text-1); font-variant-numeric: tabular-nums; }
+.clock-mode { color: var(--text-3); }
 .focus-btns { display: flex; gap: 14px; }
 .focus-link { display: flex; gap: 10px; align-items: center; }
-.focus-dur { color: var(--el-text-color-secondary); display: flex; align-items: center; gap: 6px; }
-.focus-stat { color: var(--el-text-color-secondary); }
-.focus-stat b { color: var(--el-color-primary); }
+.focus-dur { color: var(--text-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.focus-stat { color: var(--text-2); }
+.focus-stat b { color: var(--brand-500); }
+@media (max-width: 767px) {
+  .focus-link :deep(.el-select) { width: 100% !important; }
+}
 </style>

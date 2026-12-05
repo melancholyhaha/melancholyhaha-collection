@@ -1,17 +1,15 @@
 <template>
   <div>
-    <div class="page-title">习惯打卡</div>
-
-    <div class="quick-add">
+    <PageHeader title="习惯打卡" subtitle="不勾选任何天 = 每天，非计划日不算断">
       <el-button v-if="habits.length" type="primary" @click="openAddHabit">＋ 添加习惯</el-button>
-    </div>
+    </PageHeader>
 
     <div v-for="h in habits" :key="h.id" class="habit-row">
       <div class="flex-1">
         <span class="habit-name">{{ h.name }}</span>
         <el-tag size="small" type="info">{{ schedLabel(h.schedule) }}</el-tag>
         <el-tag size="small" v-if="h.start_date || h.end_date">{{ (h.start_date || '…') + ' ~ ' + (h.end_date || '至今') }}</el-tag>
-        <el-tag type="danger" size="small" v-if="h.streak > 0">🔥 连续 {{ h.streak }} 天</el-tag>
+        <el-tag type="danger" size="small" v-if="h.streak > 0">连续 {{ h.streak }} 天</el-tag>
         <span class="dot-week">
           <span v-for="(c, i) in last7(h)" :key="i" class="dot-cell">
             <span class="dot-label">{{ c.label }}</span>
@@ -64,6 +62,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
+import PageHeader from '../components/PageHeader.vue'
 
 const habits = ref([])
 const habitEditOpen = ref(false)
