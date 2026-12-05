@@ -5,9 +5,10 @@
     </div>
 
     <!-- 一键报平安 -->
-    <div class="peace-box">
+    <div class="peace-box" :class="{ done: peace.peace }">
+      <div v-if="peace.peace" class="peace-check">✓</div>
       <el-button type="success" size="large" class="peace-btn" :disabled="peace.peace" @click="reportPeace">
-        {{ peace.peace ? '✅ 今天已报平安' : '✅ 一键报平安' }}
+        {{ peace.peace ? '今天已报平安' : '一键报平安' }}
       </el-button>
       <div class="peace-note" v-if="peace.peace">{{ peace.note }}</div>
       <div class="peace-tip" v-else>按下按钮，记录今天一切安好</div>
@@ -409,9 +410,11 @@ watch(() => route.params.member, () => { loadAll() })
 </script>
 
 <style scoped>
-.peace-box { text-align: center; padding: 20px 0 24px; }
-.peace-btn { font-size: 22px !important; height: 64px !important; padding: 0 48px !important; border-radius: 14px !important; }
-.peace-note { margin-top: 10px; color: var(--el-color-success); font-weight: 600; font-size: 16px; }
+.peace-box { text-align: center; padding: 20px 0 24px; border-radius: var(--r-lg); transition: background .2s; }
+.peace-box.done { background: rgba(34, 197, 94, .08); }
+.peace-check { font-size: 40px; font-weight: 700; color: var(--ok-500); line-height: 1; }
+.peace-btn { font-size: 18px !important; height: 48px !important; padding: 0 40px !important; border-radius: var(--r-full) !important; }
+.peace-note { margin-top: 10px; color: var(--ok-500); font-weight: 600; font-size: 16px; }
 .peace-tip { margin-top: 10px; color: var(--el-text-color-secondary); }
 .sec-card { margin-bottom: 14px; }
 .sec-sub { margin-left: 12px; color: var(--el-text-color-secondary); font-size: 13px; }
