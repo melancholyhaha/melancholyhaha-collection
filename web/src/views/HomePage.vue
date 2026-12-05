@@ -2,22 +2,22 @@
   <div>
     <div class="home-top">
       <div>
-        <div class="home-date">{{ d.date }} <el-tag v-if="d.week" size="small">第 {{ d.week }} 教学周</el-tag></div>
+        <div class="home-date">{{ d.date }} <el-tag v-if="d.week" size="small">第 {{ d.week }} 教学周</el-tag><span class="home-brief">今天 {{ d.courses?.list?.length ?? 0 }} 节课 · {{ (d.todos || []).length }} 个待办</span></div>
         <div class="mood-line">
           <span class="mood-label">今天心情：</span>
           <el-input v-model="moodInput" size="small" placeholder="一句话…" class="mood-input" @keyup.enter="saveMood" />
           <el-button size="small" type="primary" @click="saveMood">记下</el-button>
-          <span v-if="d.mood?.content" class="mood-saved">已记：{{ d.mood.content }}</span>
+          <span v-if="d.mood?.content" class="mood-saved" :title="d.mood.content">已记录 ✓</span>
         </div>
       </div>
-      <el-button size="small" @click="cardsOpen = true">⚙ 首页板块</el-button>
+      <el-button size="small" @click="cardsOpen = true">首页板块</el-button>
     </div>
 
     <el-row class="home-grid">
       <!-- 今日课程 -->
       <el-col v-if="cardOn('courses')" :span="8">
         <el-card shadow="never" class="h-card" @click="go('/timetable')">
-          <template #header><b>📚 今日课程</b><el-tag v-if="d.courses?.remainingToday" size="small" style="margin-left: 8px">还剩 {{ d.courses.remainingToday }} 节</el-tag></template>
+          <template #header><b>今日课程</b><el-tag v-if="d.courses?.remainingToday" size="small" style="margin-left: 8px">还剩 {{ d.courses.remainingToday }} 节</el-tag></template>
           <div v-if="d.courses?.ongoing" class="next-course">
             ⏰ 正在上 {{ d.courses.ongoing.name }}（{{ d.courses.ongoing.start_time }}-{{ d.courses.ongoing.end_time }}）
             <el-tag size="small" type="danger">还剩 {{ countdownText(d.courses.ongoing.minutesLeft) }} 分钟</el-tag>
@@ -40,7 +40,7 @@
       <!-- 今日待办 -->
       <el-col v-if="cardOn('todos')" :span="8">
         <el-card shadow="never" class="h-card" @click="go('/todo')">
-          <template #header><b>📝 今日待办</b></template>
+          <template #header><b>今日待办</b></template>
           <div v-for="t in d.todos || []" :key="t.id" class="todo-line">
             <el-checkbox v-model="t._done" @click.stop="finishTodo(t)" />
             <span class="flex-1">{{ t.title }}</span>
@@ -53,12 +53,12 @@
       <!-- 钱包 -->
       <el-col v-if="cardOn('wallet')" :span="8">
         <el-card shadow="never" class="h-card" :class="d.wallet?.level" @click="go('/finance')">
-          <template #header><b>💰 生活费</b></template>
+          <template #header><b>生活费</b></template>
           <div class="wallet-num" v-if="d.wallet?.limit">
-            剩 <b :class="{ red: d.wallet?.level === 'red' }">¥{{ d.wallet.remaining }}</b> / {{ d.wallet.limit }}
+            剩 <b :class="{ red: d.wallet?.level === 'red' }">{{ d.wallet.remaining }}</b><span class="unit">元</span> / {{ d.wallet.limit }}
           </div>
           <div class="wallet-num" v-else>
-            未设预算 <span class="sub-line">本月已花 ¥{{ d.wallet?.spent ?? 0 }}</span>
+            未设预算 <span class="sub-line">本月已花 {{ d.wallet?.spent ?? 0 }} 元</span>
           </div>
           <el-progress :percentage="walletPct" :color="levelColor(d.wallet?.level)" :stroke-width="12" />
           <div class="sub-line" v-if="d.walletTopCategories?.length">大头：{{ d.walletTopCategories.map(c => `${c.category} ¥${c.amount}`).join(' · ') }}</div>
@@ -69,7 +69,7 @@
       <!-- 今日训练 -->
       <el-col v-if="cardOn('fitness')" :span="8">
         <el-card shadow="never" class="h-card" @click="go('/fitness')">
-          <template #header><b>💪 今日训练</b></template>
+          <template #header><b>今日训练</b></template>
           <div class="big-part" :class="{ rest: d.training?.part === 'rest' }">{{ d.training?.partName || '...' }}</div>
           <div class="sub-line" v-if="d.training?.part !== 'rest'">去记录组次重量 →</div>
           <div class="sub-line" v-else>休息日，好好恢复 💤</div>
@@ -79,7 +79,7 @@
       <!-- 饮食 -->
       <el-col v-if="cardOn('diet')" :span="8">
         <el-card shadow="never" class="h-card" @click="go('/diet')">
-          <template #header><b>🍚 今日饮食</b></template>
+          <template #header><b>今日饮食</b></template>
           <div class="diet-ring">
             <el-progress type="circle" :percentage="dietPct" :width="90" :stroke-width="10" :color="dietColor">
               <template #default>
@@ -89,7 +89,7 @@
             </el-progress>
             <div class="protein-line">
               蛋白质 {{ d.diet?.protein ?? 0 }} / {{ d.diet?.targetProtein ?? 0 }} g
-              <el-progress :percentage="proPct" :stroke-width="8" color="#409EFF" :show-text="false" />
+              <el-progress :percentage="proPct" :stroke-width="8" color="var(--brand-500)" :show-text="false" />
             </div>
           </div>
         </el-card>
@@ -98,7 +98,7 @@
       <!-- 习惯 -->
       <el-col v-if="cardOn('habits')" :span="8">
         <el-card shadow="never" class="h-card" @click="go('/todo')">
-          <template #header><b>✅ 今日习惯</b></template>
+          <template #header><b>今日习惯</b></template>
           <div class="habit-line" v-for="h in d.habits || []" :key="h.id" @click.stop="toggleHabit(h)">
             <span class="habit-name">{{ h.name }}</span>
             <span class="habit-dot" :class="{ on: h.checked }">{{ h.checked ? '✓ 已打卡' : '未打卡' }}</span>
@@ -110,7 +110,7 @@
       <!-- 家人 -->
       <el-col v-if="cardOn('mom')" :span="8">
         <el-card shadow="never" class="h-card" @click="go('/family/' + encodeURIComponent(d.mom?.family?.length ? d.mom.family[0].member : (d.mom?.member || '妈妈')))">
-          <template #header><b>❤️ 家人今天</b></template>
+          <template #header><b>家人今天</b></template>
           <div v-if="(d.mom?.family?.length || 0) > 1" class="family-multi">
             <div v-for="f in d.mom.family" :key="f.member" class="family-line">
               <span class="family-name">{{ f.member }}</span>
@@ -128,7 +128,7 @@
       <!-- 番茄钟 -->
       <el-col v-if="cardOn('pomo')" :span="8">
         <el-card shadow="never" class="h-card" @click="go('/todo')">
-          <template #header><b>🍅 专注</b></template>
+          <template #header><b>专注</b></template>
           <div class="big-part">今日 {{ d.pomodoro?.count ?? 0 }} 段 · {{ d.pomodoro?.minutes ?? 0 }} 分钟</div>
           <div class="sub-line">去开一个番茄钟 →</div>
         </el-card>
@@ -137,9 +137,9 @@
       <!-- 游戏时间 -->
       <el-col v-if="cardOn('game')" :span="8">
         <el-card shadow="never" class="h-card" :class="{ red: d.game?.over }" @click="go('/game')">
-          <template #header><b>🎮 游戏时间</b><el-tag v-if="d.game?.over" type="danger" size="small">已超时</el-tag></template>
+          <template #header><b>游戏时间</b><el-tag v-if="d.game?.over" type="danger" size="small">已超时</el-tag></template>
           <div class="wallet-num">今天已玩 <b>{{ d.game?.played ?? 0 }}</b> / {{ d.game?.budget ?? 0 }} 分钟</div>
-          <el-progress :percentage="gamePct" :color="d.game?.over ? '#F56C6C' : '#409EFF'" :stroke-width="12" />
+          <el-progress :percentage="gamePct" :color="d.game?.over ? 'var(--danger-500)' : 'var(--brand-500)'" :stroke-width="12" />
           <div class="sub-line">自己管自己 😤</div>
         </el-card>
       </el-col>
@@ -254,25 +254,32 @@ onMounted(load)
 .cards-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--el-border-color-lighter); }
 .cards-tip { color: var(--el-text-color-secondary); font-size: 12px; margin-top: 10px; }
 .home-date { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
-.mood-line { display: flex; align-items: center; gap: 8px; }
+.home-brief { font-size: 13px; font-weight: 400; color: var(--text-3); margin-left: 10px; }
+.mood-line { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .mood-label { color: var(--el-text-color-secondary); }
 .mood-saved { color: var(--el-color-success); font-size: 13px; margin-left: 8px; }
 .mood-input { width: 260px; }
 .home-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: stretch; }
 .home-grid :deep(.el-col) { width: auto; max-width: none; flex-basis: auto; padding: 0; }
-.h-card { cursor: pointer; min-height: 150px; height: 100%; }
-.h-card:hover { border-color: var(--el-color-primary); }
-.h-card.red { border-color: var(--el-color-danger); }
+.h-card { cursor: pointer; height: 160px; overflow: hidden; position: relative; }
+.h-card:hover { border-color: var(--brand-500); }
+.h-card::after {
+  content: '查看 →'; position: absolute; right: 14px; bottom: 10px;
+  font-size: 12px; color: var(--brand-500); opacity: 0; transition: .18s;
+}
+.h-card:hover::after { opacity: 1; }
+.h-card.red { border-color: var(--danger-500); }
 .next-course { background: var(--el-color-primary-light-9); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; font-weight: 600; }
 .course-line { padding: 5px 8px; margin-bottom: 4px; font-size: 13px; background: var(--el-fill-color-light); border-radius: 4px; }
 .todo-line { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--el-border-color-lighter); }
 .flex-1 { flex: 1; }
-.wallet-num { font-size: 15px; margin-bottom: 10px; }
-.wallet-num b { font-size: 24px; color: var(--el-color-success); }
-.wallet-num b.red { color: var(--el-color-danger); }
+.wallet-num { font-size: 15px; margin-bottom: 10px; color: var(--text-2); }
+.wallet-num b { font-size: 28px; color: var(--text-1); font-variant-numeric: tabular-nums; margin-right: 2px; }
+.wallet-num b.red { color: var(--danger-500); }
+.wallet-num .unit { font-size: 12px; color: var(--text-3); }
 .sub-line { color: var(--el-text-color-secondary); font-size: 12px; margin-top: 8px; }
-.big-part { font-size: 22px; font-weight: 700; color: var(--el-color-primary); }
-.big-part.rest { color: var(--el-text-color-secondary); }
+.big-part { font-size: 28px; font-weight: 700; color: var(--text-1); }
+.big-part.rest { color: var(--text-3); }
 .diet-ring { display: flex; align-items: center; gap: 16px; }
 .ring-mini { font-size: 18px; font-weight: 700; }
 .ring-sub { font-size: 11px; color: var(--el-text-color-secondary); }
