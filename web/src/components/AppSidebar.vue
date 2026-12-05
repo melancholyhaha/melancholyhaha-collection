@@ -218,7 +218,7 @@ async function onAddFamily() {
 .sidebar-menu :deep(.sub-fin > .el-sub-menu__title) {
   height: 40px; line-height: 40px;
   font-size: 13px; color: var(--text-2); letter-spacing: normal;
-  padding: 0 10px;
+  padding: 0 10px 0 34px !important;
 }
 .sidebar-menu :deep(.sub-fin .el-menu-item) { padding-left: 66px !important; }
 
