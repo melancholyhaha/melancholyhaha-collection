@@ -46,3 +46,5 @@
 /* 表格统一：淡表头底、行间 1px 分隔（默认已无斑马纹/外边框） */
 .el-table { --el-table-border-color: var(--border); --el-table-header-bg-color: var(--bg-subtle); }
 .el-table th.el-table__cell { font-weight: 600; color: var(--text-2); }
+/* 深色模式：白底图片/缩略图降亮度，不刺眼 */
+html.dark img { filter: brightness(.9); }

@@ -27,6 +27,7 @@ export const useSettingsStore = defineStore('settings', {
       const root = document.documentElement
       root.classList.toggle('dark', this.theme === 'dark')
       root.classList.toggle('big-font', this.bigFont)
+      try { localStorage.setItem('lm-theme', this.theme) } catch { /* ignore */ }
     }
   }
 })

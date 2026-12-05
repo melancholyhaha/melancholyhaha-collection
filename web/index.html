@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>生活管家</title>
+    <script>
+      // 首帧防闪：按上次主题预置 class（settings.apply 会把主题写入 localStorage）
+      try { if (localStorage.getItem('lm-theme') === 'light') document.documentElement.classList.remove('dark') } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="app"></div>
