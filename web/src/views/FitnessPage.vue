@@ -44,7 +44,7 @@
           <div class="sim-title">训练日志：今天状态怎么样？哪里酸？</div>
           <el-input v-model="logForm.feeling" placeholder="今天状态（如：睡眠足，力量不错）" />
           <el-input v-model="logForm.soreness" placeholder="酸痛部位（如：胸、三角肌前束）" style="margin-top: 8px" />
-          <el-button type="primary" style="margin-top: 10px" @click="saveLog">保存日志</el-button>
+          <el-button type="success" style="margin-top: 10px" @click="saveLog">保存日志</el-button>
         </div>
       </el-tab-pane>
 
