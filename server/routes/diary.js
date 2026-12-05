@@ -25,6 +25,15 @@ router.post('/', (req, res) => {
   res.json({ ok: true, date: d })
 })
 
+router.delete('/:id', (req, res) => {
+  const db = getDb()
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: '无效的日记 id' })
+  const r = db.prepare('DELETE FROM diaries WHERE id = ?').run(id)
+  if (r.changes === 0) return res.status(404).json({ error: '日记不存在' })
+  res.json({ ok: true, id })
+})
+
 router.get('/list', (req, res) => {
   const db = getDb()
   const limit = Math.min(100, Number(req.query.limit) || 30)

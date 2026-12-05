@@ -185,9 +185,16 @@ async function save() {
 }
 
 async function delDiary(d) {
-  await ElMessageBox.confirm(`删除 ${d.date} 的日记？`, '确认', { type: 'warning' })
-  await fetch(`/api/diary/${d.id}`, { method: 'DELETE' })
-  loadAll()
+  try {
+    await ElMessageBox.confirm(`删除 ${d.date} 的日记？`, '确认', { type: 'warning' })
+  } catch { return }
+  try {
+    await del(`/api/diary/${d.id}`)
+    ElMessage.success('已删除')
+    loadAll()
+  } catch (e) {
+    ElMessage.error(e.message || '删除失败')
+  }
 }
 
 function onResize() { chart?.resize() }
