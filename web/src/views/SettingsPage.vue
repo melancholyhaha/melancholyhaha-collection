@@ -1,9 +1,12 @@
 <template>
   <div>
-    <div class="page-title">设置</div>
-    <el-tabs v-model="tab" class="set-tabs">
+    <PageHeader title="设置" subtitle="配置与数据都在本机，随时可备份" />
+    <el-select v-model="tab" class="set-mobile-tab">
+      <el-option v-for="t in TABS" :key="t.name" :label="t.label" :value="t.name" />
+    </el-select>
+    <el-tabs v-model="tab" class="set-tabs" tab-position="left">
       <el-tab-pane label="AI 服务" name="ai">
-        <el-form label-width="150px" style="max-width: 640px">
+        <el-form label-width="150px" class="set-form">
           <el-form-item label="接口地址">
             <el-input v-model="f.aiBaseUrl" placeholder="https://open.bigmodel.cn/api/paas/v4" />
           </el-form-item>
@@ -29,7 +32,7 @@
       </el-tab-pane>
 
       <el-tab-pane label="学期" name="term">
-        <el-form label-width="150px" style="max-width: 640px">
+        <el-form label-width="150px" class="set-form">
           <el-form-item label="学期开始日期">
             <el-date-picker v-model="f.semesterStart" type="date" value-format="YYYY-MM-DD" placeholder="第 1 周周一的日期" />
           </el-form-item>
@@ -38,7 +41,7 @@
       </el-tab-pane>
 
       <el-tab-pane label="提醒" name="notify">
-        <el-form label-width="180px" style="max-width: 640px">
+        <el-form label-width="180px" class="set-form">
           <el-form-item label="上课前提醒（分钟）">
             <el-input-number v-model="f.leadMinutes" :min="0" :max="120" />
           </el-form-item>
@@ -57,7 +60,7 @@
       </el-tab-pane>
 
       <el-tab-pane label="个人" name="me">
-        <el-form label-width="150px" style="max-width: 640px">
+        <el-form label-width="150px" class="set-form">
           <el-form-item label="姓名"><el-input v-model="f.userName" /></el-form-item>
           <el-form-item label="身高（cm）"><el-input-number v-model="f.heightCm" :min="100" :max="250" /></el-form-item>
           <el-form-item label="体重（kg）"><el-input-number v-model="f.weightKg" :min="30" :max="200" /></el-form-item>
@@ -107,7 +110,7 @@
       </el-tab-pane>
 
       <el-tab-pane label="妈妈信息" name="mom">
-        <el-form label-width="150px" style="max-width: 640px">
+        <el-form label-width="150px" class="set-form">
           <el-form-item label="常去医院">
             <el-input v-model="f.momHospitals" type="textarea" :rows="2" placeholder="每行一个" />
           </el-form-item>
@@ -120,7 +123,7 @@
       </el-tab-pane>
 
       <el-tab-pane label="外观" name="ui">
-        <el-form label-width="150px" style="max-width: 640px">
+        <el-form label-width="150px" class="set-form">
           <el-form-item label="主题">
             <el-radio-group v-model="f.theme" @change="onTheme">
               <el-radio value="dark">深色</el-radio>
@@ -135,13 +138,13 @@
       </el-tab-pane>
 
       <el-tab-pane label="作息表" name="periods">
-        <el-alert type="info" :closable="false" title="节次-时间对照表（按上传的作息时间表）" description="添加课程选节次、文字粘贴导入时都按这里的起止时间自动适配；如与学校作息不符可直接修改。" style="max-width: 680px; margin-bottom: 14px" />
+        <el-alert type="info" :closable="false" title="节次-时间对照表（按上传的作息时间表）" description="添加课程选节次、文字粘贴导入时都按这里的起止时间自动适配；如与学校作息不符可直接修改。" style="max-width: 640px; margin: 0 auto 14px" />
         <div class="period-upload">
           <DropUpload accept="image/*" @file="onPeriodsFile" style="min-width: 240px" />
           <el-button type="primary" :loading="periodsParsing" :disabled="!periodsDataUrl" @click="parsePeriodsImage">AI 识别作息表</el-button>
           <span class="tip">选择或将作息时间表图片拖到上方区域，AI 自动识别节次时间</span>
         </div>
-        <el-alert v-if="periodsError" type="error" :title="periodsError" :closable="false" style="max-width: 680px; margin: 12px 0" />
+        <el-alert v-if="periodsError" type="error" :title="periodsError" :closable="false" style="max-width: 640px; margin: 12px auto" />
         <div v-if="periodsPreview.length" class="periods-preview">
           <div class="list-head">AI 识别结果（可修改，确认后应用）</div>
           <el-table :data="periodsPreview" size="small" max-height="260">
@@ -167,13 +170,13 @@
       </el-tab-pane>
 
       <el-tab-pane label="数据" name="data">
-        <el-alert type="info" :closable="false" title="全部数据保存在本机，刷新、关闭浏览器、重启电脑均不丢失" description="备份文件包含完整数据库与全部图片附件（体检报告/发票/车票等）。建议定期备份并保存到非项目目录。" style="max-width: 680px; margin-bottom: 14px" />
-        <el-form label-width="120px" style="max-width: 680px">
+        <el-alert type="info" :closable="false" title="全部数据保存在本机，刷新、关闭浏览器、重启电脑均不丢失" description="备份文件包含完整数据库与全部图片附件（体检报告/发票/车票等）。建议定期备份并保存到非项目目录。" style="max-width: 640px; margin: 0 auto 14px" />
+        <el-form label-width="120px" class="set-form">
           <el-form-item label="数据位置">
             <span class="mono">{{ info?.dataDir || '加载中…' }}</span>
           </el-form-item>
           <el-form-item label="一键备份">
-            <el-button type="primary" @click="doBackup">⬇ 导出备份文件（zip）</el-button>
+            <el-button type="primary" @click="doBackup">导出备份文件（zip）</el-button>
             <span class="tip">包含数据库 + 全部图片附件</span>
           </el-form-item>
           <el-form-item label="恢复导入">
@@ -198,9 +201,21 @@ import { useSettingsStore } from '../stores/settings'
 import { get, post, put, del } from '../api'
 import { toMemberArray } from '../utils/member.js'
 import DropUpload from '../components/DropUpload.vue'
+import PageHeader from '../components/PageHeader.vue'
 
 const store = useSettingsStore()
 const tab = ref('ai')
+const TABS = [
+  { name: 'ai', label: 'AI 服务' },
+  { name: 'term', label: '学期' },
+  { name: 'notify', label: '提醒' },
+  { name: 'me', label: '个人' },
+  { name: 'family', label: '家人' },
+  { name: 'mom', label: '妈妈信息' },
+  { name: 'ui', label: '外观' },
+  { name: 'periods', label: '作息表' },
+  { name: 'data', label: '数据' }
+]
 const testing = ref(false)
 const testResult = ref(null)
 const f = reactive({ ...store.s })
@@ -382,17 +397,22 @@ async function doReset() {
 </script>
 
 <style scoped>
-.tip { color: var(--el-text-color-secondary); font-size: 12px; margin-left: 8px; }
-.family-add { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
-.family-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--el-border-color-lighter); max-width: 360px; }
+.tip { color: var(--text-3); font-size: 12px; margin-left: 8px; }
+.family-add { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+.family-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); max-width: 360px; }
 .family-name { font-weight: 600; }
-.set-tabs { max-width: 720px; }
-.mono { font-family: Consolas, monospace; font-size: 13px; color: var(--el-text-color-regular); }
-.period-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.period-label { width: 70px; color: var(--el-text-color-regular); font-size: 14px; }
+.set-mobile-tab { display: none; max-width: 640px; margin: 0 auto 12px; }
+.set-tabs { max-width: 820px; margin: 0 auto; }
+.set-form { max-width: 640px; margin: 0 auto; }
+.mono { font-family: Consolas, monospace; font-size: 13px; color: var(--text-2); word-break: break-all; }
+.period-upload, .periods-preview { max-width: 640px; margin-left: auto; margin-right: auto; }
+.period-row { display: flex; align-items: center; gap: 8px; max-width: 640px; margin: 0 auto 8px; }
+.period-label { width: 70px; color: var(--text-2); font-size: 14px; }
 
-/* 移动端（<=768px）：tab 横向可滑、表单 label 上置 */
+/* 移动端（<=768px）：下拉切换 tab、表单 label 上置 */
 @media (max-width: 768px) {
+  .set-mobile-tab { display: block; }
+  .set-tabs :deep(.el-tabs__header) { display: none; }
   .set-tabs :deep(.el-tabs__nav-scroll) { overflow-x: auto; }
   .set-tabs :deep(.el-tabs__nav) { white-space: nowrap; }
   .set-tabs :deep(.el-tabs__nav-wrap::after) { display: none; }
