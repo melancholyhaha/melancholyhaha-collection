@@ -1,3 +1,7 @@
+/* ============================================================
+   工具类：所有页面共用这几个，不再各写 el-card 的 padding/shadow
+   ============================================================ */
+
 .card {
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -6,44 +10,111 @@
   padding: var(--s-5);
 }
 
+.card-hover {
+  transition: box-shadow var(--t-fast), transform var(--t-fast), border-color var(--t-fast);
+}
 .card-hover:hover {
   box-shadow: var(--sh-pop);
   transform: translateY(-1px);
-  transition: .18s;
+  border-color: var(--border-strong);
 }
 
+/* 卡片标题行：名称 + 右侧状态 */
+.card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font-size: var(--fs-13);
+  font-weight: 600;
+  color: var(--text-2);
+  margin-bottom: var(--s-3);
+}
+.card-title .el-icon { color: var(--brand-500); font-size: 16px; }
+
+/* 数字：大而克制 */
 .stat-num {
-  font-size: 28px;
+  font-size: var(--fs-28);
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
   line-height: 1.1;
   color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+.stat-num .unit {
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--text-3);
+  margin-left: 4px;
+}
+.stat-label { font-size: var(--fs-12); color: var(--text-3); }
+
+.muted { color: var(--text-3); font-size: var(--fs-12); }
+.text-2 { color: var(--text-2); }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-.stat-label {
-  font-size: 12px;
-  color: var(--text-3);
+/* 小胶囊（筛选/状态） */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--r-full);
+  background: var(--bg-subtle);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  white-space: nowrap;
 }
+.pill--brand { background: var(--brand-50); color: var(--brand-600); }
+.pill--ok { background: var(--ok-50); color: var(--ok-500); }
+.pill--warn { background: var(--warn-50); color: var(--warn-500); }
+.pill--danger { background: var(--danger-50); color: var(--danger-500); }
 
-.muted {
-  color: var(--text-3);
-  font-size: 12px;
+/* 一屏内的纵向节奏 */
+.stack { display: flex; flex-direction: column; gap: var(--s-4); }
+.row { display: flex; align-items: center; gap: var(--s-2); }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.flex-1 { flex: 1; min-width: 0; }
+
+/* 分隔线 */
+.hr { height: 1px; background: var(--border); margin: var(--s-3) 0; border: 0; }
+
+/* 卡片内列表行 */
+.line-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-13);
 }
-.el-table {
-  --el-table-border-color: transparent;
-  --el-table-header-bg-color: var(--bg-subtle);
-  --el-table-header-text-color: var(--text-3);
-  --el-table-row-hover-bg-color: var(--bg-subtle);
-  font-size: 13px;
+.line-item:last-child { border-bottom: none; }
+
+/* DataList 手机卡片流 */
+.card-list { display: flex; flex-direction: column; gap: var(--s-3); }
+.card-list__item {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: var(--s-3) var(--s-4);
 }
-.el-table th.el-table__cell { font-weight: 500; height: 40px; }
-.el-table th.el-table__cell,
-.el-table td.el-table__cell { border-bottom: 1px solid var(--border); }
-.el-table::before,
-.el-table__inner-wrapper::before { display: none; }
-/* 手机卡片列表（DataList 的 #card 内容通用布局） */
-.dl-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-3); }
-.dl-main { min-width: 0; flex: 1; }
-.dl-title { font-size: 14px; font-weight: 600; color: var(--text-1); }
-.dl-sub { font-size: 12px; color: var(--text-2); margin-top: 3px; }
-.dl-side { flex-shrink: 0; display: flex; align-items: center; gap: 8px; }
+.card-list__item:active { background: var(--bg-hover); }
+
+/* 页面进入时的轻微上浮，不做花哨动画 */
+/* backwards：动画结束后不保留 transform，否则页面会成为 fixed 子元素的包含块（右键菜单/浮层会错位） */
+.page-enter { animation: page-in .22s var(--ease) backwards; }
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-enter { animation: none; }
+  .card-hover:hover { transform: none; }
+}

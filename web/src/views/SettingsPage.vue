@@ -1,106 +1,173 @@
 <template>
   <div>
-    <PageHeader title="设置" subtitle="配置与数据都在本机，随时可备份" />
-    <el-select v-model="tab" class="set-mobile-tab">
-      <el-option v-for="t in TABS" :key="t.name" :label="t.label" :value="t.name" />
-    </el-select>
-    <el-tabs v-model="tab" class="set-tabs" tab-position="left">
-      <el-tab-pane label="AI 服务" name="ai">
-        <el-form label-width="150px" class="set-form">
-          <el-form-item label="接口地址">
-            <el-input v-model="f.aiBaseUrl" placeholder="https://open.bigmodel.cn/api/paas/v4" />
-          </el-form-item>
-          <el-form-item label="API Key">
-            <el-input v-model="f.aiKey" type="password" show-password placeholder="智谱 / 通义等 OpenAI 兼容 key" />
-          </el-form-item>
-          <el-form-item label="模型名">
-            <el-input v-model="f.aiModel" placeholder="glm-4v-flash" />
-          </el-form-item>
-          <el-form-item label="语音转写">
-            <span class="tip">可选；需配置支持 audio/transcriptions 的地址与密钥后，家人页语音才会启用</span>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" :loading="testing" @click="onTest">测试连接</el-button>
-            <span v-if="testResult" :style="{ color: testResult.ok ? 'var(--el-color-success)' : 'var(--el-color-danger)', marginLeft: '12px' }">
-              {{ testResult.ok ? `连接成功：${testResult.reply || 'ok'}` : `失败：${testResult.error}` }}
-            </span>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="success" @click="saveTab('ai')">保存</el-button>
-          </el-form-item>
-        </el-form>
+    <PageHeader title="设置" subtitle="所有数据只保存在本机，可随时备份与恢复" />
+
+    <div v-if="isMobile" class="settings-mobile-nav">
+      <el-select v-model="tab" placeholder="选择设置分组">
+        <el-option v-for="t in tabs" :key="t.name" :label="t.label" :value="t.name" />
+      </el-select>
+    </div>
+
+    <el-tabs
+      v-model="tab"
+      class="set-tabs"
+      :class="{ 'set-tabs--mobile': isMobile }"
+      :tab-position="isMobile ? 'top' : 'left'"
+    >
+      <el-tab-pane label="模型服务" name="ai">
+        <div class="settings-form">
+          <div class="form-title">AI 服务</div>
+          <div class="form-desc">用于语音转写（audio/transcriptions）、图片识别等能力，兼容 OpenAI 接口格式。</div>
+          <el-form v-bind="formBind">
+            <el-form-item label="接口地址">
+              <el-input v-model="f.aiBaseUrl" placeholder="https://open.bigmodel.cn/api/paas/v4" />
+            </el-form-item>
+            <el-form-item label="API Key">
+              <el-input v-model="f.aiKey" type="password" show-password placeholder="智谱 / 通义等 OpenAI 兼容 key" />
+            </el-form-item>
+            <el-form-item label="模型名">
+              <el-input v-model="f.aiModel" placeholder="glm-4v-flash" />
+            </el-form-item>
+            <el-form-item label="语音转写 Key">
+              <el-input v-model="f.asrKey" type="password" show-password placeholder="可选，用于家人页语音转写" />
+            </el-form-item>
+            <el-form-item>
+              <div class="form-actions">
+                <el-button type="primary" :loading="testing" @click="onTest">测试连接</el-button>
+                <el-button @click="saveTab('ai')">保存</el-button>
+                <span v-if="testResult" class="test-result" :class="testResult.ok ? 'is-ok' : 'is-err'">
+                  {{ testResult.ok ? `连接成功：${testResult.reply || 'ok'}` : `失败：${testResult.error}` }}
+                </span>
+              </div>
+            </el-form-item>
+          </el-form>
+        </div>
       </el-tab-pane>
 
       <el-tab-pane label="学期" name="term">
-        <el-form label-width="150px" class="set-form">
-          <el-form-item label="学期开始日期">
-            <el-date-picker v-model="f.semesterStart" type="date" value-format="YYYY-MM-DD" placeholder="第 1 周周一的日期" />
-          </el-form-item>
-          <el-form-item><el-button type="success" @click="saveTab('term')">保存</el-button></el-form-item>
-        </el-form>
+        <div class="settings-form">
+          <div class="form-title">学期</div>
+          <div class="form-desc">用于计算教学周与课表周次。</div>
+          <el-form v-bind="formBind">
+            <el-form-item label="学期开始日期">
+              <el-date-picker v-model="f.semesterStart" type="date" value-format="YYYY-MM-DD" placeholder="第 1 周周一的日期" />
+            </el-form-item>
+            <el-form-item>
+              <div class="form-actions">
+                <el-button type="primary" @click="saveTab('term')">保存</el-button>
+              </div>
+            </el-form-item>
+          </el-form>
+        </div>
       </el-tab-pane>
 
       <el-tab-pane label="提醒" name="notify">
-        <el-form label-width="180px" class="set-form">
-          <el-form-item label="上课前提醒（分钟）">
-            <el-input-number v-model="f.leadMinutes" :min="0" :max="120" />
-          </el-form-item>
-          <el-form-item label="DDL 紧急阈值（小时）">
-            <el-input-number v-model="f.ddlRedHours" :min="1" :max="168" />
-          </el-form-item>
-          <el-form-item label="每日游戏预算（分钟）">
-            <el-input-number v-model="f.gameBudgetMinutes" :min="0" :max="600" />
-          </el-form-item>
-          <el-form-item label="吃药提醒开关">
+        <div class="settings-form">
+          <div class="form-title">提醒</div>
+          <div class="form-desc">决定 DDL 变红、上课提醒与游戏预算的阈值。</div>
+          <el-form v-bind="formBind">
+            <el-form-item label="上课前提醒">
+              <div class="row">
+                <el-input-number v-model="f.leadMinutes" :min="0" :max="120" />
+                <span class="muted">分钟</span>
+              </div>
+            </el-form-item>
+            <el-form-item label="DDL 紧急阈值">
+              <div class="row">
+                <el-input-number v-model="f.ddlRedHours" :min="1" :max="168" />
+                <span class="muted">小时</span>
+              </div>
+            </el-form-item>
+            <el-form-item label="每日游戏预算">
+              <div class="row">
+                <el-input-number v-model="f.gameBudgetMinutes" :min="0" :max="600" />
+                <span class="muted">分钟</span>
+              </div>
+            </el-form-item>
+            <el-form-item>
+              <div class="form-actions">
+                <el-button type="primary" @click="saveTab('notify')">保存</el-button>
+              </div>
+            </el-form-item>
+          </el-form>
+
+          <div class="card-list__item setting-row">
+            <div class="setting-row__text">
+              <div class="setting-row__label">吃药提醒</div>
+              <div class="setting-row__desc">到点提醒家人用药，切换后立即保存</div>
+            </div>
             <el-switch v-model="f.medReminderOn" @change="saveSwitch('medReminderOn')" />
-            <span class="tip">（按下即保存）</span>
-          </el-form-item>
-          <el-form-item><el-button type="success" @click="saveTab('notify')">保存</el-button></el-form-item>
-        </el-form>
+          </div>
+        </div>
       </el-tab-pane>
 
       <el-tab-pane label="个人" name="me">
-        <el-form label-width="150px" class="set-form">
-          <el-form-item label="姓名"><el-input v-model="f.userName" /></el-form-item>
-          <el-form-item label="身高（cm）"><el-input-number v-model="f.heightCm" :min="100" :max="250" /></el-form-item>
-          <el-form-item label="体重（kg）"><el-input-number v-model="f.weightKg" :min="30" :max="200" /></el-form-item>
-          <el-form-item label="绩点制">
-            <el-radio-group v-model="f.gpaScale">
-              <el-radio value="4.0">4.0 制</el-radio>
-              <el-radio value="5.0">5.0 制</el-radio>
-            </el-radio-group>
-          </el-form-item>
-          <el-form-item label="保研 GPA 目标线"><el-input-number v-model="f.gpaTarget" :min="0" :max="5" :step="0.01" /></el-form-item>
-          <el-form-item label="饮食模式">
-            <el-radio-group v-model="f.dietMode">
-              <el-radio value="gain">增肌</el-radio>
-              <el-radio value="loss">减脂</el-radio>
-            </el-radio-group>
-          </el-form-item>
-          <el-form-item><el-button type="success" @click="saveTab('me')">保存</el-button></el-form-item>
-        </el-form>
+        <div class="settings-form">
+          <div class="form-title">个人信息</div>
+          <div class="form-desc">身高体重用于热量估算，绩点制用于成绩换算。</div>
+          <el-form v-bind="formBind">
+            <el-form-item label="姓名"><el-input v-model="f.userName" /></el-form-item>
+            <el-form-item label="身高">
+              <div class="row"><el-input-number v-model="f.heightCm" :min="100" :max="250" /><span class="muted">cm</span></div>
+            </el-form-item>
+            <el-form-item label="体重">
+              <div class="row"><el-input-number v-model="f.weightKg" :min="30" :max="200" /><span class="muted">kg</span></div>
+            </el-form-item>
+            <el-form-item label="绩点制">
+              <el-radio-group v-model="f.gpaScale">
+                <el-radio value="4.0">4.0 制</el-radio>
+                <el-radio value="5.0">5.0 制</el-radio>
+              </el-radio-group>
+            </el-form-item>
+            <el-form-item label="保研 GPA 目标线">
+              <el-input-number v-model="f.gpaTarget" :min="0" :max="5" :step="0.01" />
+            </el-form-item>
+            <el-form-item label="饮食模式">
+              <el-radio-group v-model="f.dietMode">
+                <el-radio value="gain">增肌</el-radio>
+                <el-radio value="loss">减脂</el-radio>
+              </el-radio-group>
+            </el-form-item>
+            <el-form-item>
+              <div class="form-actions">
+                <el-button type="primary" @click="saveTab('me')">保存</el-button>
+              </div>
+            </el-form-item>
+          </el-form>
+        </div>
       </el-tab-pane>
 
       <el-tab-pane label="家人" name="family">
-        <div class="family-add">
-          <el-input v-model="newMember" placeholder="家人称呼（如：妈妈、爸爸）" style="width: 220px" @keyup.enter="addMember" />
-          <el-button type="primary" @click="addMember">添加家人</el-button>
-        </div>
-        <div v-for="m in familyMembers" :key="m" class="family-row">
-          <span class="family-name">{{ m }}</span>
-          <el-button text type="danger" size="small" @click="removeMember(m)">移除</el-button>
-        </div>
-        <div v-if="!familyMembers.length" class="tip" style="margin-top: 8px">默认没有家人，可在此或直接在左侧导航「家人」组里添加。</div>
-        <div class="tip" style="margin-top: 8px">每位家人的用药 / 体检 / 报平安数据独立保存；移除家人仅隐藏导航入口，数据保留。</div>
-        <div v-if="orphans.length" style="margin-top: 14px">
-          <div class="tip" style="margin-bottom: 6px">以下家人有历史数据但不在名单中：</div>
-          <div v-for="o in orphans" :key="o.member" class="family-row">
-            <span class="family-name">{{ o.member }}（历史数据）</span>
-            <el-button text type="danger" size="small" @click="deleteOrphanData(o.member)">删除其数据</el-button>
+        <div class="settings-form">
+          <div class="form-title">家人</div>
+          <div class="form-desc">每位家人的用药、体检、报平安数据独立保存。</div>
+
+          <div class="family-add">
+            <el-input v-model="newMember" placeholder="家人称呼（如：妈妈、爸爸）" @keyup.enter="addMember" />
+            <el-button type="primary" @click="addMember">添加</el-button>
+          </div>
+
+          <div v-if="familyMembers.length" class="member-list">
+            <div v-for="m in familyMembers" :key="m" class="line-item">
+              <span class="member-name">{{ m }}</span>
+              <el-button text type="danger" size="small" @click="removeMember(m)">移除</el-button>
+            </div>
+          </div>
+          <p v-else class="muted">默认没有家人，可在此或直接在左侧导航「家人」组里添加。</p>
+
+          <p class="muted member-tip">移除家人仅隐藏导航入口，数据保留；如需彻底删除，可在移除时勾选删除健康数据。</p>
+
+          <div v-if="orphans.length" class="orphan-block">
+            <div class="muted">以下家人有历史数据但不在名单中：</div>
+            <div v-for="o in orphans" :key="o.member" class="line-item">
+              <span class="member-name">{{ o.member }}（历史数据）</span>
+              <el-button text type="danger" size="small" @click="deleteOrphanData(o.member)">删除其数据</el-button>
+            </div>
           </div>
         </div>
+
         <el-dialog v-model="delMemberOpen" title="移除家人" width="420px">
-          <p style="margin-top: 0">移除「{{ delMemberForm.name }}」后，左侧导航将不再显示其页面。</p>
+          <p class="dialog-text">移除「{{ delMemberForm.name }}」后，左侧导航将不再显示其页面。</p>
           <el-checkbox v-model="delMemberForm.delData">同时删除该家人的健康数据（报平安 / 用药 / 体检等，不可恢复）</el-checkbox>
           <template #footer>
             <el-button @click="delMemberOpen = false">取消</el-button>
@@ -110,103 +177,160 @@
       </el-tab-pane>
 
       <el-tab-pane label="妈妈信息" name="mom">
-        <el-form label-width="150px" class="set-form">
-          <el-form-item label="常去医院">
-            <el-input v-model="f.momHospitals" type="textarea" :rows="2" placeholder="每行一个" />
-          </el-form-item>
-          <el-form-item label="常用药清单">
-            <el-input v-model="f.momMeds" type="textarea" :rows="3" placeholder="每行一个：药名 用法" />
-          </el-form-item>
-
-          <el-form-item><el-button type="success" @click="saveTab('mom')">保存</el-button></el-form-item>
-        </el-form>
+        <div class="settings-form">
+          <div class="form-title">家人健康信息</div>
+          <div class="form-desc">常用医院与药品清单会出现在家人页的快捷入口。</div>
+          <el-form v-bind="formBind">
+            <el-form-item label="常去医院">
+              <el-input v-model="f.momHospitals" type="textarea" :rows="2" placeholder="每行一个" />
+            </el-form-item>
+            <el-form-item label="常用药清单">
+              <el-input v-model="f.momMeds" type="textarea" :rows="3" placeholder="每行一个：药名 用法" />
+            </el-form-item>
+            <el-form-item>
+              <div class="form-actions">
+                <el-button type="primary" @click="saveTab('mom')">保存</el-button>
+              </div>
+            </el-form-item>
+          </el-form>
+        </div>
       </el-tab-pane>
 
       <el-tab-pane label="外观" name="ui">
-        <el-form label-width="150px" class="set-form">
-          <el-form-item label="主题">
+        <div class="settings-form">
+          <div class="form-title">外观</div>
+          <div class="form-desc">设置即时生效，不需要额外保存。</div>
+
+          <div class="card-list__item setting-row">
+            <div class="setting-row__text">
+              <div class="setting-row__label">主题</div>
+              <div class="setting-row__desc">深色适合夜间，浅色适合白天</div>
+            </div>
             <el-radio-group v-model="f.theme" @change="onTheme">
-              <el-radio value="dark">深色</el-radio>
-              <el-radio value="light">浅色</el-radio>
+              <el-radio-button value="light">浅色</el-radio-button>
+              <el-radio-button value="dark">深色</el-radio-button>
             </el-radio-group>
-          </el-form-item>
-          <el-form-item label="大字模式">
+          </div>
+
+          <div class="card-list__item setting-row">
+            <div class="setting-row__text">
+              <div class="setting-row__label">大字模式</div>
+              <div class="setting-row__desc">字号 ×1.5、按钮加大，切换后立即保存</div>
+            </div>
             <el-switch v-model="f.bigFont" @change="saveSwitch('bigFont')" />
-            <span class="tip">（字号 ×1.5、按钮加大，按下即保存）</span>
-          </el-form-item>
-        </el-form>
+          </div>
+        </div>
       </el-tab-pane>
 
       <el-tab-pane label="作息表" name="periods">
-        <el-alert type="info" :closable="false" title="节次-时间对照表（按上传的作息时间表）" description="添加课程选节次、文字粘贴导入时都按这里的起止时间自动适配；如与学校作息不符可直接修改。" style="max-width: 640px; margin: 0 auto 14px" />
-        <div class="period-upload">
-          <DropUpload accept="image/*" @file="onPeriodsFile" style="min-width: 240px" />
-          <el-button type="primary" :loading="periodsParsing" :disabled="!periodsDataUrl" @click="parsePeriodsImage">AI 识别作息表</el-button>
-          <span class="tip">选择或将作息时间表图片拖到上方区域，AI 自动识别节次时间</span>
+        <div class="settings-form">
+          <div class="form-title">作息表</div>
+          <div class="hint">节次与时间对照表；添加课程选节次、文字粘贴导入时都按这里的起止时间适配。如与学校作息不符可直接修改。</div>
+
+          <div class="period-upload">
+            <DropUpload accept="image/*" @file="onPeriodsFile" class="period-upload__drop" />
+            <el-button type="primary" :loading="periodsParsing" :disabled="!periodsDataUrl" @click="parsePeriodsImage">AI 识别作息表</el-button>
+          </div>
+          <p class="muted">选择或将作息时间表图片拖到上方区域，AI 自动识别节次时间。</p>
+
+          <div v-if="periodsError" class="form-error">{{ periodsError }}</div>
+
+          <div v-if="periodsPreview.length" class="periods-preview">
+            <div class="list-head">AI 识别结果（可修改，确认后应用）</div>
+            <DataList :rows="periodsPreview" size="small" empty-text="暂无识别结果">
+              <el-table-column label="节次" width="90">
+                <template #default="{ $index }">第 {{ $index + 1 }} 节</template>
+              </el-table-column>
+              <el-table-column label="开始" width="130">
+                <template #default="{ row }">
+                  <el-time-picker v-model="row.start" format="HH:mm" value-format="HH:mm" size="small" class="time-picker" />
+                </template>
+              </el-table-column>
+              <el-table-column label="结束" width="130">
+                <template #default="{ row }">
+                  <el-time-picker v-model="row.end" format="HH:mm" value-format="HH:mm" size="small" class="time-picker" />
+                </template>
+              </el-table-column>
+              <template #card="{ row, index }">
+                <div class="preview-item">
+                  <span class="text-2">第 {{ index + 1 }} 节</span>
+                  <div class="row">
+                    <el-time-picker v-model="row.start" format="HH:mm" value-format="HH:mm" size="small" class="time-picker" />
+                    <span class="muted">-</span>
+                    <el-time-picker v-model="row.end" format="HH:mm" value-format="HH:mm" size="small" class="time-picker" />
+                  </div>
+                </div>
+              </template>
+            </DataList>
+            <el-button type="primary" class="preview-apply" @click="applyPeriods">应用到作息表</el-button>
+          </div>
+
+          <div class="period-list">
+            <div v-for="(p, i) in f.periods" :key="i" class="period-row">
+              <span class="period-label">第 {{ i + 1 }} 节</span>
+              <el-time-picker v-model="p.start" format="HH:mm" value-format="HH:mm" size="small" class="time-picker" />
+              <span class="muted">-</span>
+              <el-time-picker v-model="p.end" format="HH:mm" value-format="HH:mm" size="small" class="time-picker" />
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <el-button type="primary" @click="saveTab('periods')">保存作息表</el-button>
+          </div>
         </div>
-        <el-alert v-if="periodsError" type="error" :title="periodsError" :closable="false" style="max-width: 640px; margin: 12px auto" />
-        <div v-if="periodsPreview.length" class="periods-preview">
-          <div class="list-head">AI 识别结果（可修改，确认后应用）</div>
-          <el-table :data="periodsPreview" size="small" max-height="260">
-            <el-table-column label="节次" width="90">
-              <template #default="{ $index }">第 {{ $index + 1 }} 节</template>
-            </el-table-column>
-            <el-table-column label="开始" width="130">
-              <template #default="{ row }"><el-time-picker v-model="row.start" format="HH:mm" value-format="HH:mm" size="small" style="width: 100px" /></template>
-            </el-table-column>
-            <el-table-column label="结束" width="130">
-              <template #default="{ row }"><el-time-picker v-model="row.end" format="HH:mm" value-format="HH:mm" size="small" style="width: 100px" /></template>
-            </el-table-column>
-          </el-table>
-          <el-button type="success" style="margin-top: 10px" @click="applyPeriods">应用到作息表</el-button>
-        </div>
-        <div v-for="(p, i) in f.periods" :key="i" class="period-row">
-          <span class="period-label">第 {{ i + 1 }} 节</span>
-          <el-time-picker v-model="p.start" format="HH:mm" value-format="HH:mm" size="small" style="width: 110px" />
-          <span>-</span>
-          <el-time-picker v-model="p.end" format="HH:mm" value-format="HH:mm" size="small" style="width: 110px" />
-        </div>
-        <el-button type="success" style="margin-top: 12px" @click="saveTab('periods')">保存作息表</el-button>
       </el-tab-pane>
 
       <el-tab-pane label="数据" name="data">
-        <el-alert type="info" :closable="false" title="全部数据保存在本机，刷新、关闭浏览器、重启电脑均不丢失" description="备份文件包含完整数据库与全部图片附件（体检报告/发票/车票等）。建议定期备份并保存到非项目目录。" style="max-width: 640px; margin: 0 auto 14px" />
-        <el-form label-width="120px" class="set-form">
-          <el-form-item label="数据位置">
-            <span class="mono">{{ info?.dataDir || '加载中…' }}</span>
-          </el-form-item>
-          <el-form-item label="一键备份">
-            <el-button type="primary" @click="doBackup">导出备份文件（zip）</el-button>
-            <span class="tip">包含数据库 + 全部图片附件</span>
-          </el-form-item>
-          <el-form-item label="恢复导入">
-            <input type="file" accept=".zip" @change="onRestoreFile" />
-            <el-button type="warning" :disabled="!restoreFile" @click="doRestore">恢复</el-button>
-            <span class="tip">将覆盖当前全部数据</span>
-          </el-form-item>
-          <el-form-item label="清空数据">
-            <el-button type="danger" @click="doReset">清空全部数据</el-button>
-            <span class="tip">不可恢复，慎点</span>
-          </el-form-item>
-        </el-form>
+        <div class="settings-form">
+          <div class="form-title">数据与备份</div>
+          <div class="hint">全部数据保存在本机，刷新、关闭浏览器、重启电脑均不丢失。备份文件包含完整数据库与全部图片附件，建议定期保存到非项目目录。</div>
+
+          <el-form v-bind="formBind">
+            <el-form-item label="数据位置">
+              <span class="mono">{{ info?.dataDir || '加载中…' }}</span>
+            </el-form-item>
+            <el-form-item label="一键备份">
+              <el-button type="primary" @click="doBackup">导出备份文件（zip）</el-button>
+            </el-form-item>
+            <el-form-item label="恢复导入">
+              <div class="restore-row">
+                <input type="file" accept=".zip" @change="onRestoreFile" />
+                <el-button type="warning" plain :disabled="!restoreFile" @click="doRestore">恢复</el-button>
+              </div>
+              <div class="muted">恢复会覆盖当前全部数据</div>
+            </el-form-item>
+          </el-form>
+
+          <div class="danger-zone">
+            <div class="danger-zone__title">危险操作</div>
+            <div class="danger-zone__row">
+              <div class="setting-row__text">
+                <div class="setting-row__label">清空全部数据</div>
+                <div class="setting-row__desc">数据库与图片附件都会被删除，不可恢复</div>
+              </div>
+              <el-button type="danger" plain @click="doReset">清空全部数据</el-button>
+            </div>
+          </div>
+        </div>
       </el-tab-pane>
     </el-tabs>
   </div>
 </template>
 
 <script setup>
-import { reactive, ref, onMounted } from 'vue'
+import { reactive, ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import PageHeader from '../components/PageHeader.vue'
+import DataList from '../components/DataList.vue'
+import { useBreakpoint } from '../composables/useBreakpoint'
 import { useSettingsStore } from '../stores/settings'
 import { get, post, put, del } from '../api'
 import { toMemberArray } from '../utils/member.js'
 import DropUpload from '../components/DropUpload.vue'
-import PageHeader from '../components/PageHeader.vue'
 
-const store = useSettingsStore()
-const tab = ref('ai')
-const TABS = [
-  { name: 'ai', label: 'AI 服务' },
+const { isMobile } = useBreakpoint()
+const tabs = [
+  { name: 'ai', label: '模型服务' },
   { name: 'term', label: '学期' },
   { name: 'notify', label: '提醒' },
   { name: 'me', label: '个人' },
@@ -216,6 +340,14 @@ const TABS = [
   { name: 'periods', label: '作息表' },
   { name: 'data', label: '数据' }
 ]
+const formBind = computed(() => (
+  isMobile.value
+    ? { labelPosition: 'top', labelWidth: 'auto' }
+    : { labelPosition: 'right', labelWidth: '150px' }
+))
+
+const store = useSettingsStore()
+const tab = ref('ai')
 const testing = ref(false)
 const testResult = ref(null)
 const f = reactive({ ...store.s })
@@ -358,24 +490,22 @@ async function onTest() {
 function doBackup() {
   const a = document.createElement('a')
   a.href = '/api/settings/backup'
-  a.download = `life-backup-${new Date().toISOString().slice(0, 10)}.zip`
+  a.download = ''
   a.click()
-  ElMessage.success('备份已开始下载，请妥善保存')
 }
 
 function onRestoreFile(ev) {
   const file = ev.target.files?.[0]
   if (!file) return
+  restoreFile.value = file.name
   const reader = new FileReader()
   reader.onload = () => {
-    restoreBase64 = null
     const buf = new Uint8Array(reader.result)
     let bin = ''
     for (let i = 0; i < buf.length; i += 0x8000) {
-      bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000))
+      bin += String.fromCharCode(...buf.subarray(i, i + 0x8000))
     }
     restoreBase64 = btoa(bin)
-    restoreFile.value = file.name
   }
   reader.readAsArrayBuffer(file)
 }
@@ -397,27 +527,137 @@ async function doReset() {
 </script>
 
 <style scoped>
-.tip { color: var(--text-3); font-size: 12px; margin-left: 8px; }
-.family-add { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
-.family-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); max-width: 360px; }
-.family-name { font-weight: 600; }
-.set-mobile-tab { display: none; max-width: 640px; margin: 0 auto 12px; }
-.set-tabs { max-width: 820px; margin: 0 auto; }
-.set-form { max-width: 640px; margin: 0 auto; }
-.mono { font-family: Consolas, monospace; font-size: 13px; color: var(--text-2); word-break: break-all; }
-.period-upload, .periods-preview { max-width: 640px; margin-left: auto; margin-right: auto; }
-.period-row { display: flex; align-items: center; gap: 8px; max-width: 640px; margin: 0 auto 8px; }
-.period-label { width: 70px; color: var(--text-2); font-size: 14px; }
+.settings-mobile-nav { max-width: 640px; margin: 0 auto var(--s-4); }
+.settings-mobile-nav :deep(.el-select) { width: 100%; }
 
-/* 移动端（<=768px）：下拉切换 tab、表单 label 上置 */
-@media (max-width: 768px) {
-  .set-mobile-tab { display: block; }
-  .set-tabs :deep(.el-tabs__header) { display: none; }
-  .set-tabs :deep(.el-tabs__nav-scroll) { overflow-x: auto; }
-  .set-tabs :deep(.el-tabs__nav) { white-space: nowrap; }
-  .set-tabs :deep(.el-tabs__nav-wrap::after) { display: none; }
-  .set-tabs :deep(.el-tabs__item) { padding: 0 10px; font-size: 13px; }
-  .set-tabs :deep(.el-form-item) { flex-direction: column; align-items: stretch; }
-  .set-tabs :deep(.el-form-item__label) { width: auto !important; text-align: left; padding-bottom: 4px; }
+.set-tabs { max-width: 1000px; }
+.set-tabs :deep(.el-tabs__header.is-left) {
+  width: 160px;
+  margin-right: var(--s-6);
+}
+.set-tabs :deep(.el-tabs__nav-wrap::after) { display: none; }
+.set-tabs :deep(.el-tabs__active-bar) { display: none; }
+.set-tabs :deep(.el-tabs__item) {
+  height: 44px;
+  line-height: 44px;
+  justify-content: flex-start;
+  padding: 0 var(--s-3);
+  border-left: 3px solid transparent;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  font-size: var(--fs-14);
+  transition: color var(--t-fast), background var(--t-fast), border-color var(--t-fast);
+}
+.set-tabs :deep(.el-tabs__item.is-left) { text-align: left; }
+.set-tabs :deep(.el-tabs__item:hover) { color: var(--brand-600); }
+.set-tabs :deep(.el-tabs__item.is-active) {
+  color: var(--brand-600);
+  background: var(--brand-50);
+  border-left-color: var(--brand-500);
+  font-weight: 600;
+}
+.set-tabs :deep(.el-tabs__content) { overflow: visible; }
+
+.set-tabs--mobile :deep(.el-tabs__header) { display: none; }
+.set-tabs--mobile { max-width: none; }
+
+.settings-form {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--s-5);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-card);
+}
+.form-title { font-size: var(--fs-16); font-weight: 600; color: var(--text-1); }
+.form-desc { margin: var(--s-1) 0 var(--s-4); font-size: var(--fs-12); color: var(--text-3); line-height: 1.6; }
+
+.form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
+.form-actions .el-button { margin-left: 0; }
+.test-result { font-size: var(--fs-12); }
+.test-result.is-ok { color: var(--ok-500); }
+.test-result.is-err { color: var(--danger-500); }
+.form-error {
+  margin: var(--s-2) 0;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--danger-50);
+  color: var(--danger-500);
+  font-size: var(--fs-12);
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-top: var(--s-3);
+}
+.setting-row__text { min-width: 0; }
+.setting-row__label { font-size: var(--fs-14); font-weight: 500; color: var(--text-1); }
+.setting-row__desc { margin-top: 2px; font-size: var(--fs-12); color: var(--text-3); }
+
+.hint {
+  margin: var(--s-3) 0 var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  background: var(--brand-50);
+  border-left: 3px solid var(--brand-500);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-12);
+  line-height: 1.7;
+  color: var(--text-2);
+}
+
+.family-add { display: flex; gap: var(--s-2); margin-bottom: var(--s-3); }
+.member-list { margin-top: var(--s-2); }
+.member-name { font-size: var(--fs-14); font-weight: 500; color: var(--text-1); }
+.member-tip { margin-top: var(--s-3); line-height: 1.6; }
+.orphan-block { margin-top: var(--s-4); padding-top: var(--s-3); border-top: 1px solid var(--border); }
+
+.period-upload { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
+.period-upload__drop { min-width: 240px; }
+.periods-preview { margin: var(--s-4) 0; }
+.list-head { margin: var(--s-3) 0; font-size: var(--fs-13); font-weight: 600; color: var(--text-2); }
+.preview-item { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.preview-apply { margin-top: var(--s-3); }
+.period-list { margin-top: var(--s-4); }
+.period-row { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-2); }
+.period-label { width: 64px; font-size: var(--fs-13); color: var(--text-2); }
+.time-picker { width: 110px; }
+
+.restore-row { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+
+.danger-zone {
+  margin-top: var(--s-5);
+  padding: var(--s-4);
+  border: 1px solid var(--danger-50);
+  border-radius: var(--r-md);
+  background: var(--danger-50);
+}
+.danger-zone__title { font-size: var(--fs-12); font-weight: 600; color: var(--danger-500); text-transform: uppercase; letter-spacing: .04em; }
+.danger-zone__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-top: var(--s-3);
+}
+.danger-zone__row .el-button { flex-shrink: 0; }
+
+.mono { font-family: Consolas, monospace; font-size: var(--fs-12); color: var(--text-2); word-break: break-all; }
+.dialog-text { margin-top: 0; font-size: var(--fs-14); color: var(--text-2); }
+
+@media (max-width: 767px) {
+  .settings-form { padding: var(--s-4); border-radius: var(--r-md); }
+  .setting-row { align-items: flex-start; }
+  .danger-zone__row { flex-direction: column; align-items: flex-start; }
+  .period-label { width: 56px; }
+  .time-picker { width: 100px; }
+  .form-actions { width: 100%; }
+}
+
+@media (min-width: 768px) {
+  .settings-form :deep(.el-form-item:last-child) { margin-bottom: 0; }
 }
 </style>

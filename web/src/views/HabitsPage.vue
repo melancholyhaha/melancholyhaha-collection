@@ -1,52 +1,89 @@
 <template>
   <div>
-    <PageHeader title="习惯打卡" subtitle="不勾选任何天 = 每天，非计划日不算断">
-      <el-button v-if="habits.length" type="primary" @click="openAddHabit">＋ 添加习惯</el-button>
+    <PageHeader title="习惯打卡" subtitle="一天一个圆点，连续天数自动累计">
+      <el-button v-if="habits.length" type="primary" @click="openAddHabit">添加习惯</el-button>
     </PageHeader>
 
-    <div v-for="h in habits" :key="h.id" class="habit-row">
-      <div class="flex-1">
-        <span class="habit-name">{{ h.name }}</span>
-        <el-tag size="small" type="info">{{ schedLabel(h.schedule) }}</el-tag>
-        <el-tag size="small" v-if="h.start_date || h.end_date">{{ (h.start_date || '…') + ' ~ ' + (h.end_date || '至今') }}</el-tag>
-        <el-tag type="danger" size="small" v-if="h.streak > 0">连续 {{ h.streak }} 天</el-tag>
-        <span class="dot-week">
-          <span v-for="(c, i) in last7(h)" :key="i" class="dot-cell">
-            <span class="dot-label">{{ c.label }}</span>
-            <span class="dot" :class="{ on: c.checked, today: c.today }" :title="`${c.label} ${c.checked ? '已打卡' : '未打卡'}`" />
-          </span>
-        </span>
-      </div>
-      <div class="habit-actions">
-        <el-button :type="h.checkedToday ? 'success' : 'default'" round :disabled="!isPlannedToday(h) && !h.checkedToday" @click="toggleHabit(h)">
-          {{ h.checkedToday ? '✓ 今日已打卡' : (isPlannedToday(h) ? '今日打卡' : '今日无需打卡') }}
-        </el-button>
-        <el-button text size="small" @click="editHabit(h)">设置</el-button>
-        <el-button text type="danger" size="small" @click="delHabit(h)">删除</el-button>
-      </div>
-    </div>
+    <el-row v-if="habits.length" :gutter="16">
+      <el-col v-for="h in habits" :key="h.id" :xs="24" :sm="12" :md="8" class="habit-col">
+        <div class="card-list__item habit-card">
+          <div class="habit-head">
+            <div class="habit-title-wrap">
+              <div class="habit-name">{{ h.name }}</div>
+              <div class="habit-meta">
+                <span class="pill">{{ schedLabel(h.schedule) }}</span>
+                <span v-if="h.start_date || h.end_date" class="pill">
+                  {{ (h.start_date || '…') + ' ~ ' + (h.end_date || '至今') }}
+                </span>
+              </div>
+            </div>
+            <span v-if="h.streak > 0" class="pill pill--brand">连续 {{ h.streak }} 天</span>
+          </div>
 
-    <el-empty v-if="!habits.length" description="还没有习惯，从一个小目标开始">
-      <el-button type="primary" @click="openAddHabit">＋ 添加习惯</el-button>
-    </el-empty>
+          <div class="habit-week">
+            <div v-for="(c, i) in last7(h)" :key="i" class="day">
+              <span class="day__label">{{ c.label }}</span>
+              <button
+                type="button"
+                class="day__dot"
+                :class="{ 'is-on': c.checked, 'is-today': c.today }"
+                :disabled="!c.today"
+                :aria-pressed="c.checked"
+                :aria-label="`${c.label} ${c.checked ? '已打卡' : '未打卡'}`"
+                :title="c.today ? '点击切换今日打卡' : '只能打卡今天'"
+                @click="toggleHabit(h)"
+              >
+                <el-icon v-if="c.checked"><Check /></el-icon>
+              </button>
+            </div>
+          </div>
+
+          <div class="habit-foot">
+            <el-button
+              :type="h.checkedToday ? 'success' : 'primary'"
+              :plain="!!h.checkedToday"
+              size="small"
+              :disabled="!isPlannedToday(h) && !h.checkedToday"
+              @click="toggleHabit(h)"
+            >
+              {{ h.checkedToday ? '今日已打卡' : (isPlannedToday(h) ? '今日打卡' : '今日无需打卡') }}
+            </el-button>
+            <div class="habit-actions">
+              <el-button text size="small" @click="editHabit(h)">设置</el-button>
+              <el-button text type="danger" size="small" @click="delHabit(h)">删除</el-button>
+            </div>
+          </div>
+        </div>
+      </el-col>
+    </el-row>
+
+    <div v-else class="card">
+      <EmptyState
+        icon="Calendar"
+        title="还没有习惯"
+        description="从一个小目标开始，每天点一下"
+      >
+        <el-button type="primary" @click="openAddHabit">添加习惯</el-button>
+      </EmptyState>
+    </div>
 
     <el-dialog v-model="habitEditOpen" :title="habitEditForm.id ? '习惯详细设置' : '新建习惯'" width="420px">
       <el-form label-width="90px">
         <el-form-item label="名称">
           <el-input v-model="habitEditForm.name" placeholder="如：背单词" />
-          <span v-for="p in ['早起','跑步','背单词','不熬夜']" :key="p">
-            <el-button size="small" round style="margin-right: 6px" @click="habitEditForm.name = p">{{ p }}</el-button>
-          </span>
+          <div class="preset-row">
+            <el-button v-for="p in ['早起', '跑步', '背单词', '不熬夜']" :key="p" size="small" round @click="habitEditForm.name = p">{{ p }}</el-button>
+          </div>
         </el-form-item>
         <el-form-item label="打卡频率">
           <el-checkbox-group v-model="habitEditForm.schedule">
-            <el-checkbox v-for="(n, i) in ['周一','周二','周三','周四','周五','周六','周日']" :key="i" :value="i + 1">{{ n }}</el-checkbox>
+            <el-checkbox v-for="(n, i) in ['周一', '周二', '周三', '周四', '周五', '周六', '周日']" :key="i" :value="i + 1">{{ n }}</el-checkbox>
           </el-checkbox-group>
-          <div class="tip">不勾选任何天 = 每天都要打卡；非计划日不算断</div>
+          <div class="muted">不勾选任何天 = 每天都要打卡；非计划日不算断</div>
         </el-form-item>
         <el-form-item label="时间段">
           <el-date-picker v-model="habitEditForm.start_date" type="date" value-format="YYYY-MM-DD" placeholder="开始日期（可选）" style="width: 150px" />
-          <span class="tip">至</span>
+          <span class="muted">至</span>
           <el-date-picker v-model="habitEditForm.end_date" type="date" value-format="YYYY-MM-DD" placeholder="结束日期（可选）" style="width: 150px" />
         </el-form-item>
       </el-form>
@@ -61,8 +98,10 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { get, post, put, del } from '../api'
+import { Check } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
+import { get, post, put, del } from '../api'
 
 const habits = ref([])
 const habitEditOpen = ref(false)
@@ -91,7 +130,7 @@ async function delHabit(h) {
 function schedLabel(schedule) {
   const arr = schedule || []
   if (!arr.length) return '每天'
-  const names = ['一','二','三','四','五','六','日']
+  const names = ['一', '二', '三', '四', '五', '六', '日']
   return '每周' + names.filter((d, i) => arr.includes(i + 1)).join('')
 }
 
@@ -140,29 +179,48 @@ onMounted(loadPage)
 </script>
 
 <style scoped>
-.quick-add { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
-.habit-row {
-  display: flex; align-items: center; gap: 12px; padding: 12px 10px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-}
-.habit-name { font-weight: 600; margin-right: 10px; }
-.dot-week { margin-left: 10px; display: inline-flex; gap: 6px; }
-.dot-cell { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
-.dot-label { font-size: 11px; color: var(--el-text-color-secondary); line-height: 1; }
-.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--el-fill-color-darker); display: inline-block; }
-.dot.on { background: var(--el-color-success); }
-.dot.today { outline: 2px solid var(--el-color-primary); outline-offset: 1px; }
-.flex-1 { flex: 1; display: flex; align-items: center; }
-.preset { margin-left: 4px; }
-.tip { color: var(--el-text-color-secondary); font-size: 12px; }
+.habit-col { margin-bottom: var(--s-4); }
+.habit-card { display: flex; flex-direction: column; gap: var(--s-4); height: 100%; }
+.habit-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-2); }
+.habit-title-wrap { min-width: 0; }
+.habit-name { font-size: var(--fs-16); font-weight: 600; color: var(--text-1); word-break: break-word; }
+.habit-meta { display: flex; flex-wrap: wrap; gap: var(--s-1); margin-top: var(--s-2); }
+.habit-meta .pill { height: 22px; font-size: var(--fs-11); }
 
-/* 移动端（<=768px）：习惯行纵向堆叠，名字不再竖排 */
-@media (max-width: 768px) {
-  .habit-row { flex-direction: column; align-items: stretch; }
-  .habit-row .flex-1 { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .habit-name { white-space: normal; word-break: break-word; margin-right: 0; }
-  .dot-week { margin-left: 0; flex-wrap: wrap; }
-  .habit-actions { display: flex; justify-content: flex-end; gap: 8px; width: 100%; }
-  .habit-actions .el-button { margin-left: 0; }
+.habit-week { display: flex; gap: var(--s-2); }
+.day { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); flex: 1; }
+.day__label { font-size: var(--fs-11); color: var(--text-3); line-height: 1; }
+.day__dot {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--bg-card);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast), transform var(--t-fast);
+}
+.day__dot .el-icon { font-size: 13px; }
+.day__dot.is-on { background: var(--ok-500); border-color: var(--ok-500); }
+.day__dot.is-today { box-shadow: 0 0 0 2px var(--brand-50), 0 0 0 3px var(--brand-500); }
+.day__dot.is-today:hover { transform: scale(1.06); }
+.day__dot:disabled { cursor: default; }
+.day__dot:disabled:hover { transform: none; }
+
+.habit-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); margin-top: auto; }
+.habit-actions { display: flex; flex-shrink: 0; }
+.habit-actions .el-button { margin-left: 0; }
+.preset-row { display: flex; flex-wrap: wrap; gap: var(--s-1); margin-top: var(--s-2); }
+.preset-row .el-button { margin-left: 0; }
+
+@media (max-width: 767px) {
+  .habit-name { font-size: var(--fs-14); }
+  .habit-week { gap: var(--s-1); }
+  .day__dot { width: 32px; height: 32px; }
+  .habit-foot { flex-wrap: wrap; }
 }
 </style>

@@ -1,98 +1,131 @@
 <template>
   <div>
-    <PageHeader title="财务" subtitle="本月预算、六类支出与流水汇总" />
+    <PageHeader title="财务" subtitle="预算、流水一页看清这个月">
+      <el-date-picker
+        v-model="month" type="month" value-format="YYYY-MM" :clearable="false"
+        class="month-pick" @change="loadAll"
+      />
+      <el-button type="primary" :icon="Plus" @click="addOpen = true">记一笔</el-button>
+      <el-button :icon="Setting" @click="openBudget">设置预算</el-button>
+    </PageHeader>
 
-    <!-- 顶部：月份 + 总览 + 六类 -->
-    <div class="fin-top">
-      <el-date-picker v-model="month" type="month" value-format="YYYY-MM" :clearable="false" style="width: 140px" @change="loadAll" />
-      <div class="total-box" :class="budget?.total?.level">
-        <div class="total-actions">
-          <el-button type="primary" size="small" :icon="Plus" @click="addOpen = true">记一笔</el-button>
-          <el-button size="small" :icon="Setting" @click="openBudget">设置预算</el-button>
+    <!-- 总预算 -->
+    <div class="card total-box" :class="budget?.total?.level">
+      <div class="row-between total-top">
+        <div class="flex-1">
+          <div class="stat-label">{{ month }} · 总预算</div>
+          <div v-if="budget?.total?.limit" class="stat-num">
+            剩 {{ budget.total.remaining }}<span class="unit">/ {{ budget.total.limit }} 元</span>
+          </div>
+          <div v-else class="stat-num">
+            ¥{{ budget?.total?.spent ?? 0 }}<span class="unit">本月已花</span>
+          </div>
         </div>
-        <div class="total-label">{{ month }} 总预算</div>
-        <div class="total-num" v-if="budget?.total?.limit">
-          剩 <b>{{ budget.total.remaining }}</b> / {{ budget.total.limit }} · 已用 {{ percentUsed }}%
-        </div>
-        <div class="total-num" v-else>
-          未设预算 <span style="font-size: 13px; color: var(--el-text-color-secondary)">本月已花 ¥{{ budget?.total?.spent ?? 0 }}</span>
-        </div>
-        <el-progress :percentage="percentUsed" :color="totalColor" :stroke-width="12" style="margin-top: 6px" />
-        <div class="income-line">
-          本月收入 <b class="pos">¥{{ budget?.total?.totalIncome ?? 0 }}</b> ·
+        <span v-if="!budget?.total?.limit" class="pill">未设预算</span>
+        <span v-else-if="budget.total.level === 'red'" class="pill pill--danger">剩余不足 10%</span>
+        <span v-else-if="budget.total.level === 'orange'" class="pill pill--warn">剩余不足 20%</span>
+        <span v-else class="pill pill--ok">节奏正常</span>
+      </div>
+
+      <el-progress
+        :percentage="percentUsed" :color="totalColor" :stroke-width="12"
+        :show-text="false" class="total-bar"
+      />
+      <div class="row-between total-foot">
+        <span class="muted">已用 {{ percentUsed }}% · 已花 ¥{{ budget?.total?.spent ?? 0 }}</span>
+        <span class="muted">
+          收入 <b class="pos">¥{{ budget?.total?.totalIncome ?? 0 }}</b> ·
           结余 <b :class="(budget?.total?.balance ?? 0) >= 0 ? 'pos' : 'neg'">¥{{ budget?.total?.balance ?? 0 }}</b>
-        </div>
-        <el-tag v-if="budget?.total?.level === 'red'" type="danger" style="margin-top: 6px">⚠ 预算剩余不足 10%！</el-tag>
-        <el-tag v-else-if="budget?.total?.level === 'orange'" type="warning" style="margin-top: 6px">剩余不足 20%</el-tag>
+        </span>
       </div>
     </div>
 
-    <el-row class="cat-row" :gutter="10">
-      <el-col v-for="c in budget?.categories || []" :key="c.category" :xs="12" :sm="8" :md="8" :lg="8">
-        <div class="cat-card" :class="c.level">
-          <div class="cat-head">
-            <span class="cat-name">{{ c.category }}</span>
-            <span class="cat-ratio" :class="{ over: c.limit && c.spent > c.limit }">
-              {{ c.spent }}<span class="cat-limit"> / {{ c.limit || '—' }}</span>
-            </span>
-          </div>
-          <el-progress :percentage="c.limit ? Math.min(100, Math.round(c.spent / c.limit * 100)) : 0" :color="levelColor(c.level)" :stroke-width="4" :show-text="false" />
+    <!-- 六类预算 -->
+    <el-row class="cat-row" :gutter="12">
+      <el-col v-for="c in budget?.categories || []" :key="c.category" :xs="12" :sm="8" :md="4">
+        <div class="cat-card" :class="[c.level, { 'is-over': c.limit > 0 && c.spent > c.limit }]">
+          <div class="cat-name">{{ c.category }}</div>
+          <div class="cat-spent">¥{{ c.spent }}</div>
+          <div class="cat-limit">额度 {{ c.limit || '未设' }}</div>
+          <el-progress
+            :percentage="catPercent(c)" :color="levelColor(c.level)"
+            :stroke-width="4" :show-text="false"
+          />
         </div>
       </el-col>
     </el-row>
 
     <!-- 收支流水 -->
-    <div class="list-head">收支流水（{{ month }}）</div>
-    <DataList :data="expenses" size="small" max-height="460">
-      <el-table-column prop="date" label="日期" width="110" />
-      <el-table-column prop="category" label="分类" width="90">
-        <template #default="{ row }">{{ row.category || '未分类' }}</template>
-      </el-table-column>
-      <el-table-column prop="amount" label="金额" width="110">
-        <template #default="{ row }">¥{{ row.amount }}</template>
-      </el-table-column>
-      <el-table-column prop="note" label="备注" />
-      <el-table-column label="" width="56" align="center">
-        <template #default="{ row }">
-          <el-dropdown trigger="click" @command="cmd => onRowCommand(cmd, row)">
-            <el-button text class="row-more" :icon="MoreFilled" @click.stop />
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="del">删除</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
+    <div class="card">
+      <div class="card-title">
+        <span>收支流水</span>
+        <span class="muted">{{ month }} · {{ expenses.length }} 笔</span>
+      </div>
+
+      <EmptyState
+        v-if="!expenses.length" icon="Wallet" title="本月还没有支出"
+        description="记下第一笔，预算才有参照"
+      >
+        <el-button type="primary" :icon="Plus" @click="addOpen = true">记一笔</el-button>
+      </EmptyState>
+
+      <DataList v-else :rows="expenses" row-key="id" size="small" max-height="460" empty-text="本月还没有支出">
+        <el-table-column prop="date" label="日期" width="110" />
+        <el-table-column label="分类" width="90">
+          <template #default="{ row }">{{ row.category || '未分类' }}</template>
+        </el-table-column>
+        <el-table-column label="金额" width="110">
+          <template #default="{ row }">¥{{ row.amount }}</template>
+        </el-table-column>
+        <el-table-column prop="note" label="备注" />
+        <el-table-column label="" width="56" align="right">
+          <template #default="{ row }">
+            <el-dropdown trigger="click" @command="c => onRowCommand(c, row)">
+              <el-button text size="small" :icon="MoreFilled" aria-label="更多操作" />
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="delete" :icon="Delete">删除这笔</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </template>
+        </el-table-column>
+
+        <template #card="{ row }">
+          <div class="row-between">
+            <span class="flex-1 truncate">{{ row.note || '无备注' }}</span>
+            <b class="amount">{{ '¥' + row.amount }}</b>
+          </div>
+          <div class="row-between card-sub">
+            <span class="muted">{{ row.date }}</span>
+            <div class="row">
+              <span class="pill">{{ row.category || '未分类' }}</span>
+              <el-dropdown trigger="click" @command="c => onRowCommand(c, row)">
+                <el-button text size="small" :icon="MoreFilled" aria-label="更多操作" />
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="delete" :icon="Delete">删除这笔</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
+          </div>
         </template>
-      </el-table-column>
-    <template #card="{ row }">
-        <div class="dl-row">
-          <div class="dl-main">
-            <div class="dl-title">{{ row.note || row.category || '未分类' }}</div>
-            <div class="dl-sub">{{ row.date }} · {{ row.category || '未分类' }}</div>
-          </div>
-          <div class="dl-side">
-            <b>¥{{ row.amount }}</b>
-            <el-button text type="danger" size="small" @click="onRowCommand('del', row)">删除</el-button>
-          </div>
-        </div>
-      </template>
-    </DataList>
-    <el-empty v-if="!expenses.length" description="本月还没有支出">
-      <el-button type="primary" @click="addOpen = true">记一笔</el-button>
-    </el-empty>
+      </DataList>
+    </div>
 
     <!-- 记一笔 -->
-    <el-dialog v-model="addOpen" title="记一笔" width="400px">
+    <el-dialog v-model="addOpen" title="记一笔" width="min(400px, 92%)">
       <div class="amount-input">
         <span>¥</span>
-        <el-input-number v-model="newExp.amount" :min="0.01" :precision="2" size="large" style="width: 200px" />
+        <el-input-number v-model="newExp.amount" :min="0.01" :precision="2" size="large" class="amt-field" />
       </div>
       <div class="cat-picker">
         <el-button :type="!newExp.category ? 'primary' : 'default'" round @click="newExp.category = ''">不分类</el-button>
         <el-button v-for="c in categories" :key="c" :type="newExp.category === c ? 'primary' : 'default'" round @click="newExp.category = c">{{ c }}</el-button>
       </div>
-      <el-input v-model="newExp.note" placeholder="备注（可选）" style="margin-top: 12px" />
-      <el-date-picker v-model="newExp.date" type="date" value-format="YYYY-MM-DD" style="margin-top: 12px; width: 100%" />
+      <el-input v-model="newExp.note" placeholder="备注（可选）" class="mt-3" />
+      <el-date-picker v-model="newExp.date" type="date" value-format="YYYY-MM-DD" class="mt-3 full" />
       <template #footer>
         <el-button @click="addOpen = false">取消</el-button>
         <el-button type="primary" @click="saveExpense">保存</el-button>
@@ -100,11 +133,11 @@
     </el-dialog>
 
     <!-- 设置预算 -->
-    <el-dialog v-model="budgetOpen" title="设置本月预算" width="420px">
+    <el-dialog v-model="budgetOpen" title="设置本月预算" width="min(420px, 92%)">
       <div class="budget-rows">
         <div v-for="c in categories" :key="c" class="budget-row">
           <span class="budget-cat">{{ c }}</span>
-          <el-input-number v-model="budgetForm[c]" :min="0" :max="100000" :step="50" style="width: 160px" />
+          <el-input-number v-model="budgetForm[c]" :min="0" :max="100000" :step="50" class="budget-num" />
           <span class="budget-unit">元/月</span>
         </div>
       </div>
@@ -119,9 +152,10 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Setting, MoreFilled } from '@element-plus/icons-vue'
+import { Plus, Setting, MoreFilled, Delete } from '@element-plus/icons-vue'
 import { get, post, put, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
 
 const categories = ['吃饭', '交通', '日用', '社交', '学习', '游戏']
@@ -156,11 +190,13 @@ const percentUsed = computed(() => {
 })
 const totalColor = computed(() => levelColor(budget.value?.total?.level))
 function levelColor(level) {
-  return { red: 'var(--danger-500)', orange: 'var(--warn-500)', normal: 'var(--ok-500)', none: 'var(--info-500)' }[level] || 'var(--info-500)'
+  return { red: 'var(--danger-500)', orange: 'var(--warn-500)', normal: 'var(--ok-500)', none: 'var(--brand-500)' }[level] || 'var(--brand-500)'
 }
-
+function catPercent(c) {
+  return c.limit ? Math.min(100, Math.round(c.spent / c.limit * 100)) : 0
+}
 function onRowCommand(cmd, row) {
-  if (cmd === 'del') delExpense(row)
+  if (cmd === 'delete') delExpense(row)
 }
 
 async function loadAll() {
@@ -187,38 +223,46 @@ onMounted(loadAll)
 </script>
 
 <style scoped>
-.fin-top { display: flex; gap: var(--s-3); align-items: stretch; margin-bottom: var(--s-4); flex-wrap: wrap; }
-.total-box {
-  position: relative; border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--s-4) var(--s-5); min-width: 300px;
-  background: var(--bg-card); box-shadow: var(--sh-card); flex: 1;
-}
-.total-actions { position: absolute; top: 10px; right: 12px; }
-.cat-row { margin-bottom: var(--s-3); }
+.month-pick { width: 140px; }
+.total-box { margin-bottom: var(--s-4); }
 .total-box.red { border-color: var(--danger-500); }
 .total-box.orange { border-color: var(--warn-500); }
-.total-label { font-size: 13px; color: var(--text-3); }
-.total-num b { font-size: 28px; color: var(--danger-500); font-variant-numeric: tabular-nums; }
-.income-line { font-size: 13px; margin-top: 6px; color: var(--text-2); }
-.income-line .pos { color: var(--ok-500); }
-.income-line .neg { color: var(--danger-500); }
-.cat-card {
-  border: 1px solid var(--border); border-radius: var(--r-sm); padding: 10px 12px; width: 100%; box-sizing: border-box; margin-bottom: var(--s-2);
-  background: var(--bg-card);
-}
-.cat-card.red { border-color: var(--danger-500); }
-.cat-card.orange { border-color: var(--warn-500); }
-.cat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.cat-name { font-weight: 600; font-size: 13px; color: var(--text-1); }
-.cat-ratio { font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.cat-ratio.over { color: var(--danger-500); font-weight: 700; }
-.cat-limit { font-size: 12px; color: var(--text-3); }
+.total-top { align-items: flex-start; }
+.total-bar { margin: var(--s-3) 0 var(--s-2); }
+.total-foot { flex-wrap: wrap; gap: var(--s-2); }
+.pos { color: var(--ok-500); }
+.neg { color: var(--danger-500); }
 
-.list-head { font-weight: 600; margin: 18px 0 10px; color: var(--text-1); }
-.row-more { color: var(--text-3); }
-.amount-input { display: flex; align-items: center; gap: 8px; font-size: 24px; margin-bottom: 14px; }
-.cat-picker { display: flex; gap: 8px; flex-wrap: wrap; }
-.budget-rows { display: flex; flex-direction: column; gap: 10px; }
-.budget-row { display: flex; align-items: center; gap: 10px; }
+.cat-row { margin-bottom: var(--s-1); }
+.cat-card {
+  height: 100%; margin-bottom: var(--s-3);
+  padding: var(--s-3); border: 1px solid var(--border);
+  border-radius: var(--r-md); background: var(--bg-card);
+}
+.cat-card.orange { border-color: var(--warn-500); }
+.cat-card.red, .cat-card.is-over { border-color: var(--danger-500); }
+.cat-name { font-size: var(--fs-12); color: var(--text-2); }
+.cat-spent {
+  font-size: var(--fs-18); font-weight: 600; color: var(--text-1);
+  font-variant-numeric: tabular-nums; line-height: 1.25;
+}
+.cat-limit { font-size: var(--fs-11); color: var(--text-3); margin-bottom: var(--s-2); }
+
+.amount { font-variant-numeric: tabular-nums; color: var(--text-1); }
+.card-sub { margin-top: var(--s-2); }
+
+.amount-input { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-22); margin-bottom: var(--s-3); }
+.amt-field { width: 200px; }
+.mt-3 { margin-top: var(--s-3); }
+.full { width: 100%; }
+.cat-picker { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.budget-rows { display: flex; flex-direction: column; gap: var(--s-3); }
+.budget-row { display: flex; align-items: center; gap: var(--s-3); }
+.budget-num { width: 160px; }
 .budget-cat { width: 60px; font-weight: 600; }
-.budget-unit { color: var(--text-3); font-size: 12px; }
+.budget-unit { color: var(--text-3); font-size: var(--fs-12); }
+
+@media (max-width: 767px) {
+  .month-pick { width: 100%; }
+}
 </style>

@@ -1,76 +1,119 @@
 <template>
   <div>
-    <PageHeader title="课表" subtitle="按周查看，点击空白格可加课" />
-    <div class="tt-toolbar">
-      <el-button :icon="ArrowLeft" circle @click="shiftWeek(-1)" />
-      <span class="week-label">
-        第 {{ view.week ?? '-' }} 周（{{ weekParity }}）
-        <el-tag v-if="isCurrentWeek" size="small" type="success">本周</el-tag>
-      </span>
-      <el-button :icon="ArrowRight" circle @click="shiftWeek(1)" />
-      <el-button @click="goToday">回到本周</el-button>
-      <span class="spacer" />
+    <PageHeader title="课表" :subtitle="headerSubtitle">
       <el-button type="primary" :icon="Plus" @click="openAdd">添加课程</el-button>
       <el-button @click="openImport('text')">粘贴导入</el-button>
       <el-button @click="openImport('image')">截图导入</el-button>
+    </PageHeader>
+
+    <div class="tt-toolbar">
+      <div class="tt-week">
+        <el-button :icon="ArrowLeft" text circle aria-label="上一周" @click="shiftWeek(-1)" />
+        <div class="tt-week__text">
+          <span class="tt-week__num">第 {{ view.week ?? '-' }} 周</span>
+          <span class="tt-week__parity">{{ weekParity }}<template v-if="isCurrentWeek"> · 本周</template></span>
+        </div>
+        <el-button :icon="ArrowRight" text circle aria-label="下一周" @click="shiftWeek(1)" />
+        <el-button text @click="goToday">回到本周</el-button>
+      </div>
+      <span class="spacer" />
       <div class="tt-stats">
-        <span class="stat-pill">今日还剩 {{ view.stats?.remainingToday ?? 0 }} 节</span>
-        <span class="stat-pill">本周剩余 {{ view.stats?.remainingWeek ?? 0 }} 节</span>
-        <span class="stat-pill">本周 {{ view.stats?.weekCount ?? 0 }} 节 · 总课时 {{ view.stats?.totalPeriods ?? 0 }}</span>
+        <span class="pill">今日还剩 {{ view.stats?.remainingToday ?? 0 }} 节</span>
+        <span class="pill pill--warn">本周剩余 {{ view.stats?.remainingWeek ?? 0 }} 节</span>
+        <span class="pill">本周 {{ view.stats?.weekCount ?? 0 }} 节 · 学期 {{ view.stats?.totalPeriods ?? 0 }} 课时</span>
       </div>
     </div>
 
-    <div class="tt-grid-wrap">
-      <div class="tt-axis">
-        <div class="axis-month">{{ monthLabel }}</div>
-        <div v-for="(p, i) in periodsList" :key="i" class="axis-cell" :style="{ height: rowH + 'px' }">
-          <span class="axis-num">{{ i + 1 }}</span>
-          <span class="axis-time">{{ p.start }}</span>
-          <span class="axis-time">{{ p.end }}</span>
-        </div>
-      </div>
-      <div class="tt-days-grid">
-        <div class="tt-date-row">
-
-          <div v-for="(wd, di) in weekDates" :key="di" class="date-cell" :class="{ today: di + 1 === view.weekday && isCurrentWeek }">
-            <div class="date-dow">{{ ['一','二','三','四','五','六','日'][di] }}</div>
-            <div class="date-num">{{ wd.dateNum }}</div>
+    <!-- 桌面 / 平板：7 列网格 -->
+    <div v-if="!isMobile" class="card tt-grid">
+      <div class="tt-grid-wrap">
+        <div class="tt-axis">
+          <div class="axis-month">{{ monthLabel }}</div>
+          <div v-for="(p, i) in periodsList" :key="i" class="axis-cell" :style="{ height: rowH + 'px' }">
+            <span class="axis-num">{{ i + 1 }}</span>
+            <span class="axis-time">{{ p.start }}</span>
+            <span class="axis-time">{{ p.end }}</span>
           </div>
         </div>
-        <div class="tt-cols" :style="{ height: periodsList.length * rowH + 'px' }">
-          <div v-for="d in 7" :key="d" class="tt-col" :class="{ today: d === view.weekday && isCurrentWeek, 'drop-ok': dropWeekday === d }"
-            @dragover.prevent="onDragOverCol(d, $event)" @dragleave="dropWeekday === d && (dropWeekday = null)" @drop.prevent="onDropCol(d, $event)">
-            <div v-if="dropCell.weekday === d" class="drop-hint" :style="{ top: dropCell.idx * rowH + 'px', height: (dragging.span || 1) * rowH + 'px' }"></div>
-            <div
-              v-for="c in positionedByDay(d)"
-              :key="c.id + '-' + c.sectionIndex"
-              class="course-card"
-              :class="{ dragging: dragging.courseId === c.id }"
-              draggable="true"
-              :style="{ top: c.top + 'px', height: c.height + 'px', left: c.leftPct + '%', width: c.widthPct + '%', background: cardBg(c), borderColor: cardBorder(c) }"
-              @dragstart="onDragStart(c, $event)"
-              @dragend="onDragEnd"
-              @click="openEdit(c)"
-              @contextmenu.prevent="onCardContext(c, $event)"
-            >
-              <div class="c-name">{{ c.name }}</div>
-              <div class="c-meta">{{ c.start_time }}-{{ c.end_time }}</div>
-              <div class="c-meta">{{ c.classroom || '待定' }}<template v-if="c.teacher"> · {{ c.teacher }}</template></div>
-              <el-tag v-if="c.week_type === 'odd'" size="small" class="wk-tag">单周</el-tag>
-              <el-tag v-else-if="c.week_type === 'even'" size="small" class="wk-tag">双周</el-tag>
-              <el-tag v-else-if="c.week_start > 1 || c.week_end < 20" size="small" class="wk-tag">{{ c.week_start }}-{{ c.week_end }}周</el-tag>
+        <div class="tt-days-grid">
+          <div class="tt-date-row">
+            <div v-for="(wd, di) in weekDates" :key="di" class="date-cell" :class="{ today: di + 1 === view.weekday && isCurrentWeek }">
+              <div class="date-dow">{{ ['一','二','三','四','五','六','日'][di] }}</div>
+              <div class="date-num">{{ wd.dateNum }}</div>
+            </div>
+          </div>
+          <div class="tt-cols" :style="{ height: periodsList.length * rowH + 'px' }">
+            <div v-for="d in 7" :key="d" class="tt-col" :class="{ today: d === view.weekday && isCurrentWeek, 'drop-ok': dropWeekday === d }"
+              @dragover.prevent="onDragOverCol(d, $event)" @dragleave="dropWeekday === d && (dropWeekday = null)" @drop.prevent="onDropCol(d, $event)">
+              <div v-if="dropCell.weekday === d" class="drop-hint" :style="{ top: dropCell.idx * rowH + 'px', height: (dragging.span || 1) * rowH + 'px' }"></div>
+              <div
+                v-for="c in positionedByDay(d)"
+                :key="c.id + '-' + c.sectionIndex"
+                class="course-card"
+                :class="{ dragging: dragging.courseId === c.id }"
+                draggable="true"
+                :style="cardStyle(c)"
+                @dragstart="onDragStart(c, $event)"
+                @dragend="onDragEnd"
+                @click="openEdit(c)"
+                @contextmenu.prevent="onCardContext(c, $event)"
+              >
+                <div class="c-name clamp-2">{{ c.name }}</div>
+                <div class="c-time">{{ c.start_time }}–{{ c.end_time }}<template v-if="weekTag(c)"> · {{ weekTag(c) }}</template></div>
+                <div class="c-room truncate">{{ c.classroom || '教室待定' }}<template v-if="c.teacher"> · {{ c.teacher }}</template></div>
+              </div>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- 课程右键菜单 -->
-    <div v-if="ctxMenu.show" class="ctx-mask" @click="closeCtx" @contextmenu.prevent="closeCtx"></div>
-    <div v-if="ctxMenu.show" class="ctx-menu" :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }" @click.stop>
-      <div class="ctx-item" @click="ctxEdit">修改课程</div>
-      <div class="ctx-item danger" @click="ctxDelete">删除课程</div>
+    <!-- 手机：按天分组的纵向列表，不做 7 列压缩表 -->
+    <div v-else class="stack">
+      <EmptyState
+        v-if="!view.courses?.length"
+        icon="Calendar"
+        title="本周还没有课程"
+        description="可以手动添加，也可以把教务系统的课表文字或截图导入"
+      >
+        <el-button type="primary" :icon="Plus" @click="openAdd">添加课程</el-button>
+      </EmptyState>
+      <template v-else>
+        <div v-for="g in dayGroups" :key="g.day" class="card tt-day">
+          <div class="card-title">
+            <span class="tt-day__label">{{ g.label }}<span class="muted"> · {{ g.dateText }}</span></span>
+            <span v-if="g.today" class="pill pill--brand">今天</span>
+            <span v-else class="pill">{{ g.list.length }} 节</span>
+          </div>
+          <p v-if="!g.list.length" class="muted tt-day__empty">今天没有课</p>
+          <div
+            v-for="c in g.list"
+            :key="c.id + '-' + c.sectionIndex"
+            class="line-item tt-line"
+            @click="openEdit(c)"
+          >
+            <div class="tt-line__main">
+              <div class="tt-line__head">
+                <span class="tt-line__period">第{{ periodLabel(c) }}节</span>
+                <span v-if="weekTag(c)" class="pill tt-line__wk">{{ weekTag(c) }}</span>
+              </div>
+              <div class="tt-line__name clamp-2">{{ c.name }}</div>
+              <div class="tt-line__meta">{{ c.classroom ? '@' + c.classroom : '教室待定' }}<template v-if="c.teacher"> · {{ c.teacher }}</template></div>
+            </div>
+            <el-icon class="tt-line__go"><ArrowRight /></el-icon>
+          </div>
+        </div>
+      </template>
     </div>
+
+    <!-- 课程右键菜单（teleport 到 body：页面级的 transform 会让 fixed 失效，菜单会飘到别处） -->
+    <Teleport to="body">
+      <div v-if="ctxMenu.show" class="ctx-mask" @click="closeCtx" @contextmenu.prevent="closeCtx"></div>
+      <div v-if="ctxMenu.show" class="ctx-menu" :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }" @click.stop>
+        <div class="ctx-item" @click="ctxEdit">修改课程</div>
+        <div class="ctx-item danger" @click="ctxDelete">删除课程</div>
+      </div>
+    </Teleport>
 
     <!-- 课程编辑 -->
     <el-dialog v-model="editOpen" :title="form.id ? '编辑课程' : '添加课程'" width="640px">
@@ -78,7 +121,6 @@
         <el-form-item label="课程名"><el-input v-model="form.name" /></el-form-item>
         <el-form-item label="教室"><el-input v-model="form.classroom" /></el-form-item>
         <el-form-item label="教师"><el-input v-model="form.teacher" /></el-form-item>
-        <el-form-item label="颜色"><el-color-picker v-model="form.color" /></el-form-item>
         <el-form-item label="节次时间">
           <div class="sec-rows">
             <div v-for="(s, i) in form.sections" :key="i" class="sec-row">
@@ -129,7 +171,7 @@
 
       <div v-if="drafts.length" style="margin-top: 14px">
         <el-alert v-if="hasConflictDraft" type="error" :closable="false" title="红色行与已有课程撞节，取消勾选或强制导入（仍会标红提示）" style="margin-bottom: 8px" />
-        <el-table :data="drafts" max-height="320" @selection-change="s => selected = s">
+        <DataList :rows="drafts" max-height="320" @selection-change="s => selected = s">
           <el-table-column type="selection" width="42" />
           <el-table-column prop="name" label="课程" />
           <el-table-column label="时间" width="130">
@@ -146,7 +188,25 @@
               <el-tag v-else type="success" size="small">无冲突</el-tag>
             </template>
           </el-table-column>
-        </el-table>
+
+          <template #card="{ row }">
+            <div class="draft-card">
+              <div class="row-between">
+                <el-checkbox :model-value="isDraftSelected(row)" @change="v => toggleDraft(row, v)">
+                  <span class="draft-card__name">{{ row.name }}</span>
+                </el-checkbox>
+                <span class="pill" :class="row.conflicts?.length ? 'pill--danger' : 'pill--ok'">
+                  {{ row.conflicts?.length ? '撞节' : '无冲突' }}
+                </span>
+              </div>
+              <div class="draft-card__meta">
+                周{{ ['日','一','二','三','四','五','六'][row.weekday - 1] }} {{ row.startTime }}–{{ row.endTime }} · {{ row.weekStart }}-{{ row.weekEnd }}周{{ { all: '', odd: '（单）', even: '（双）' }[row.weekType] }}
+              </div>
+              <div class="draft-card__meta">{{ row.classroom || '教室待定' }}<template v-if="row.teacher"> · {{ row.teacher }}</template></div>
+              <div v-if="row.conflicts?.length" class="draft-card__warn">与「{{ row.conflicts.map(c => c.name).join('、') }}」撞节</div>
+            </div>
+          </template>
+        </DataList>
         <el-button type="success" style="margin-top: 10px" :disabled="!selected.length" :loading="importing" @click="doImport">
           导入选中的 {{ selected.length }} 门课程
         </el-button>
@@ -160,14 +220,26 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, ArrowRight, Plus } from '@element-plus/icons-vue'
 import { get, post, put } from '../api'
-import PageHeader from '../components/PageHeader.vue'
-import { gridLayout, moveSection, hexToRgba } from '../utils/grid-layout'
+import { gridLayout, moveSection } from '../utils/grid-layout'
 import DropUpload from '../components/DropUpload.vue'
+import PageHeader from '../components/PageHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
+import DataList from '../components/DataList.vue'
+import { useBreakpoint } from '../composables/useBreakpoint'
+
+const { isMobile } = useBreakpoint()
 
 const offsetDays = ref(0)
 const view = ref({ week: null, weekday: 1, courses: [], stats: {} })
 const isCurrentWeek = computed(() => offsetDays.value === 0)
 const weekParity = computed(() => (view.value.parity ? ({ odd: '单周', even: '双周' }[view.value.parity]) : '—'))
+const todayWeekday = computed(() => Number(view.value.weekday) || 1)
+
+const headerSubtitle = computed(() => {
+  const week = view.value.week ?? '-'
+  const count = view.value.stats?.weekCount ?? 0
+  return `第 ${week} 周 · ${weekParity.value} · 本周 ${count} 节课`
+})
 
 function dateParam() {
   const d = new Date(Date.now() + offsetDays.value * 86400000)
@@ -214,8 +286,10 @@ const ctxMenu = reactive({ show: false, x: 0, y: 0, course: null })
 
 function onCardContext(c, e) {
   ctxMenu.show = true
-  ctxMenu.x = e.clientX
-  ctxMenu.y = e.clientY
+  // 菜单宽约 148、高约 84；贴边右键时往回收，避免出屏
+  const W = 148, H = 84
+  ctxMenu.x = Math.min(e.clientX, Math.max(8, window.innerWidth - W - 8))
+  ctxMenu.y = Math.min(e.clientY, Math.max(8, window.innerHeight - H - 8))
   ctxMenu.course = c
 }
 
@@ -279,14 +353,37 @@ async function onDropCol(d, e) {
 
 const rowH = 84
 
-const PALETTE = ['#5B7CFA', '#22C55E', '#F59E0B', '#EC4899', '#06B6D4', '#8B5CF6']
-function courseColor(c) {
-  if (c.color && c.color.toUpperCase() !== '#409EFF') return c.color
-  const key = Number(c.id)
-  return PALETTE[(Number.isFinite(key) ? Math.abs(key) : 0) % PALETTE.length]
+// 6 色柔和色板：按课程名 hash 取色，左侧 3px 描边用同色系主色
+// （#EEF2FF/#ECFDF3/#FFFBEB/#FEF2F2/#F5F3FF/#ECFEFF 为设计指定的柔和底色；
+//   紫/青两个主项目前没有令牌，取图表的紫/青系列色）
+const TONES = [
+  { bg: '#EEF2FF', line: 'var(--brand-500)' },
+  { bg: '#ECFDF3', line: 'var(--ok-500)' },
+  { bg: '#FFFBEB', line: 'var(--warn-500)' },
+  { bg: '#FEF2F2', line: 'var(--danger-500)' },
+  { bg: '#F5F3FF', line: '#8B5CF6' },
+  { bg: '#ECFEFF', line: '#06B6D4' }
+]
+
+function toneOf(c) {
+  const s = String(c?.name || '')
+  let h = 0
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0
+  return h % TONES.length
 }
-function cardBg(c) { return hexToRgba(courseColor(c), 0.14) }
-function cardBorder(c) { return hexToRgba(courseColor(c), 0.36) }
+
+function cardStyle(c) {
+  const tone = TONES[toneOf(c)]
+  return {
+    top: c.top + 'px',
+    height: c.height + 'px',
+    left: c.leftPct + '%',
+    width: c.widthPct + '%',
+    '--tone-bg': tone.bg,
+    '--tone-line': tone.line
+  }
+}
+
 const periodsRows = computed(() => periodsList.value.map(p => [p.start, p.end]))
 
 function positionedByDay(d) {
@@ -309,9 +406,47 @@ const weekDates = computed(() => {
 
 const monthLabel = computed(() => (weekDates.value.length ? `${weekDates.value[0].month}月` : ''))
 
+// ---- 手机端：按天分组 ----
+const DAY_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+
+const dayGroups = computed(() => {
+  const out = []
+  for (let d = 1; d <= 7; d++) {
+    const list = gridLayout(byDay(d), periodsRows.value, rowH)
+      .sort((a, b) => a._a - b._a || a._col - b._col)
+    const today = isCurrentWeek.value && d === todayWeekday.value
+    if (!list.length && !today) continue
+    const wd = weekDates.value[d - 1]
+    out.push({
+      day: d,
+      label: DAY_NAMES[d - 1],
+      today,
+      dateText: wd ? `${wd.month}/${wd.dateNum}` : '',
+      list
+    })
+  }
+  return out
+})
+
+function periodLabel(c) {
+  const a = Number(c._a ?? 0) + 1
+  const b = Number(c._b ?? a)
+  return a === b ? String(a) : `${a}-${b}`
+}
+
+function weekTag(c) {
+  if (c.week_type === 'odd') return '单周'
+  if (c.week_type === 'even') return '双周'
+  if (Number(c.week_start) > 1 || Number(c.week_end) < 20) return `${c.week_start}-${c.week_end}周`
+  return ''
+}
+
 // ---- 课程编辑 ----
+// color 仅为兼容 POST/PUT /api/timetable 的既有字段（服务端仍存该列）；
+// 视觉颜色由 toneOf() 的 6 色柔和色板决定，任何样式都不读这个值。
+const DEFAULT_COLOR = '#5B7CFA'
 const editOpen = ref(false)
-const form = reactive({ id: null, name: '', classroom: '', teacher: '', color: '#5B7CFA', sections: [{ weekday: 1, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20 }] })
+const form = reactive({ id: null, name: '', classroom: '', teacher: '', color: DEFAULT_COLOR, sections: [{ weekday: 1, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20 }] })
 
 function newSection(weekday = 1) {
   const p0 = periodsList.value[0]
@@ -320,7 +455,7 @@ function newSection(weekday = 1) {
 }
 
 function openAdd() {
-  Object.assign(form, { id: null, name: '', classroom: '', teacher: '', color: '#5B7CFA', sections: [newSection(view.value.weekday || 1)] })
+  Object.assign(form, { id: null, name: '', classroom: '', teacher: '', color: DEFAULT_COLOR, sections: [newSection(view.value.weekday || 1)] })
   editOpen.value = true
 }
 
@@ -374,6 +509,19 @@ const drafts = ref([])
 const selected = ref([])
 const hasConflictDraft = computed(() => drafts.value.some(d => d.conflicts?.length))
 
+function isDraftSelected(row) {
+  return selected.value.includes(row)
+}
+
+// 手机端没有 el-table 的 selection 列，这里手动维护同一份 selected
+function toggleDraft(row, checked) {
+  if (checked) {
+    if (!selected.value.includes(row)) selected.value = [...selected.value, row]
+  } else {
+    selected.value = selected.value.filter(r => r !== row)
+  }
+}
+
 function openImport(mode) {
   importMode.value = mode
   drafts.value = []
@@ -410,7 +558,7 @@ async function parseImage() {
     drafts.value = await post('/api/timetable/parse-image', { image: shotDataUrl.value })
     ElMessage.success(`解析出 ${drafts.value.length} 门课程，请确认后导入`)
   } catch (e) {
-    ElMessage.error(String(e.message).replace(/^\d+:\s*/, ''))
+    ElMessage.error(String(e.message).replace(/^\\d+:\\s*/, ''))
   } finally { parsing.value = false }
 }
 
@@ -448,55 +596,110 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.tt-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
-.week-label { font-size: 17px; font-weight: 600; min-width: 150px; text-align: center; }
+.tt-toolbar {
+  display: flex; align-items: center; gap: var(--s-2);
+  flex-wrap: wrap; margin-bottom: var(--s-4);
+}
+.tt-week { display: flex; align-items: center; gap: var(--s-1); }
+.tt-week__text { display: flex; flex-direction: column; align-items: center; min-width: 104px; }
+.tt-week__num { font-size: var(--fs-16); font-weight: 650; color: var(--text-1); }
+.tt-week__parity { font-size: var(--fs-11); color: var(--text-3); }
 .spacer { flex: 1; }
-.tt-stats { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
-.stat-pill { background: var(--bg-subtle); color: var(--text-2); border-radius: var(--r-full); padding: 5px 12px; font-size: 12px; white-space: nowrap; }
-.tt-grid-wrap { display: flex; gap: 8px; align-items: flex-start; }
-.tt-axis { width: 44px; flex-shrink: 0; }
-.axis-month { height: 60px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; font-weight: 600; font-size: 11px; color: var(--text-3); padding-bottom: 6px; }
-.axis-cell { height: 84px; box-sizing: border-box; border-top: 1px solid var(--border); text-align: center; padding-top: 4px; }
-.axis-num { display: block; font-weight: 500; font-size: 11px; color: var(--text-3); }
-.axis-time { display: block; font-size: 11px; line-height: 1.25; color: var(--text-3); }
-.tt-days-grid { flex: 1; min-width: 0; }
-.tt-date-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 4px; height: 56px; align-items: end; }
+.tt-stats { display: flex; gap: var(--s-2); flex-wrap: wrap; }
 
-.date-cell { text-align: center; padding: 4px 0 8px; border-radius: var(--r-sm); position: relative; }
+/* ---------- 桌面 / 平板网格 ---------- */
+.tt-grid { padding: var(--s-4); overflow-x: auto; }
+.tt-grid-wrap { display: flex; gap: var(--s-2); align-items: flex-start; min-width: 640px; }
+.tt-axis { width: 56px; flex-shrink: 0; }
+.axis-month {
+  height: 60px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center;
+  font-size: var(--fs-11); font-weight: 600; color: var(--text-3); letter-spacing: .04em; padding-bottom: var(--s-1);
+}
+.axis-cell {
+  height: 84px; box-sizing: border-box; border-top: 1px solid var(--border);
+  text-align: center; padding-top: 6px;
+}
+.axis-num { display: block; font-weight: 600; font-size: var(--fs-11); color: var(--text-2); }
+.axis-time { display: block; font-size: var(--fs-11); line-height: 1.3; color: var(--text-3); }
+
+.tt-days-grid { flex: 1; min-width: 0; }
+.tt-date-row {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--s-1);
+  margin-bottom: var(--s-1); height: 56px; align-items: end;
+}
+.date-cell { text-align: center; padding: 4px 0 6px; border-radius: var(--r-sm); }
 .date-cell.today { background: var(--brand-50); }
-.date-cell.today::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--brand-500); }
-.date-dow { font-size: 12px; font-weight: 400; color: var(--text-3); }
-.date-cell.today .date-dow { color: var(--brand-600); }
-.date-num { font-size: 16px; font-weight: 600; color: var(--text-1); }
+.date-dow { font-size: 11px; font-weight: 600; color: var(--text-3); letter-spacing: .04em; }
+.date-num { font-size: var(--fs-14); font-weight: 700; color: var(--text-1); }
+.date-cell.today .date-dow,
 .date-cell.today .date-num { color: var(--brand-600); }
-.tt-cols { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+
+.tt-cols { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--s-1); }
 .tt-col { position: relative; border-left: 1px solid var(--border); }
 .tt-col:last-child { border-right: 1px solid var(--border); }
 .tt-col.today { background: var(--brand-50); }
 .tt-col.drop-ok { outline: 2px dashed var(--brand-500); outline-offset: -2px; }
+
 .course-card {
-  position: absolute; border: 1px solid; border-radius: var(--r-sm);
-  padding: 6px 8px; color: var(--text-1); overflow: hidden; cursor: pointer; box-sizing: border-box;
-  transition: transform .12s; z-index: 1;
+  position: absolute; box-sizing: border-box; overflow: hidden; z-index: 1;
+  padding: 6px 8px 6px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  border-left: 3px solid var(--tone-line, var(--brand-500));
+  background: var(--tone-bg, var(--brand-50));
+  color: var(--text-1);
+  cursor: pointer;
+  transition: box-shadow var(--t-fast), transform var(--t-fast);
 }
-.course-card:hover { transform: scale(1.02); z-index: 5; }
+.course-card:hover { transform: translateY(-1px); box-shadow: var(--sh-card); z-index: 5; }
 .course-card.dragging { opacity: .4; }
-.drop-hint { position: absolute; left: 2px; right: 2px; border: 1px dashed var(--brand-500); border-radius: var(--r-sm); background: var(--brand-50); pointer-events: none; }
-.ctx-mask { position: fixed; inset: 0; z-index: 3000; }
-.ctx-menu {
-  position: fixed; z-index: 3001; background: var(--bg-card); border: 1px solid var(--border);
-  border-radius: var(--r-sm); padding: 4px; min-width: 140px; box-shadow: var(--sh-pop);
+/* 深色模式：柔和底色用同色系主色压到卡片底色上，避免浅底浅字 */
+html.dark .course-card {
+  background: var(--tone-bg, var(--brand-50));
+  background: color-mix(in srgb, var(--tone-line, var(--brand-500)) 18%, var(--bg-card));
 }
-.ctx-item { padding: 8px 12px; font-size: 13px; border-radius: 6px; cursor: pointer; color: var(--text-2); }
-.ctx-item:hover { background: var(--bg-subtle); }
+.c-name { font-size: 12px; font-weight: 600; line-height: 1.25; color: var(--text-1); }
+.c-time { margin-top: 2px; font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-room { font-size: 11px; color: var(--text-3); }
+.drop-hint {
+  position: absolute; left: 2px; right: 2px; z-index: 0;
+  border: 1px dashed var(--brand-500); border-radius: var(--r-sm);
+  background: var(--brand-50); pointer-events: none;
+}
+
+/* ---------- 手机端按天列表 ---------- */
+.tt-day { padding: var(--s-4); }
+.tt-day__label { font-size: var(--fs-13); font-weight: 600; color: var(--text-1); }
+.tt-day__empty { margin: 0; }
+.tt-line { cursor: pointer; }
+.tt-line__main { flex: 1; min-width: 0; }
+.tt-line__head { display: flex; align-items: center; gap: var(--s-2); }
+.tt-line__period { font-size: var(--fs-11); color: var(--text-3); letter-spacing: .04em; }
+.tt-line__wk { height: 20px; padding: 0 8px; font-size: var(--fs-11); }
+.tt-line__name { margin: 2px 0; font-size: var(--fs-14); font-weight: 600; color: var(--text-1); }
+.tt-line__meta { font-size: var(--fs-12); color: var(--text-3); }
+.tt-line__go { color: var(--text-3); flex-shrink: 0; }
+
+/* ---------- 右键菜单 ---------- */
+.ctx-mask { position: fixed; inset: 0; z-index: var(--z-mask); }
+.ctx-menu {
+  position: fixed; z-index: var(--z-float); min-width: 140px; padding: var(--s-1);
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--r-sm); box-shadow: var(--sh-pop);
+}
+.ctx-item { padding: 8px 12px; font-size: var(--fs-13); border-radius: var(--r-xs); cursor: pointer; color: var(--text-1); }
+.ctx-item:hover { background: var(--bg-hover); }
 .ctx-item.danger { color: var(--danger-500); }
-.c-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.c-meta { font-size: 11px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wk-tag { margin-top: 2px; transform: scale(.85); transform-origin: left center; }
+
+/* ---------- 编辑器 / 导入 ---------- */
 .sec-rows { width: 100%; }
 .sec-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
-.sec-wk { font-size: 12px; color: var(--el-text-color-secondary); white-space: nowrap; }
+.sec-wk { font-size: var(--fs-12); color: var(--text-3); white-space: nowrap; }
 .sec-row .el-button--small { margin-left: 2px; }
-.shot-preview img { max-width: 100%; max-height: 200px; border-radius: 6px; margin-top: 8px; }
-.tip { color: var(--el-text-color-secondary); font-size: 12px; margin-top: 6px; }
+.shot-preview img { max-width: 100%; max-height: 200px; border-radius: var(--r-sm); margin-top: var(--s-2); }
+.tip { color: var(--text-3); font-size: var(--fs-12); margin-top: 6px; }
+
+.draft-card__name { font-size: var(--fs-14); font-weight: 600; color: var(--text-1); }
+.draft-card__meta { margin-top: 4px; font-size: var(--fs-12); color: var(--text-3); }
+.draft-card__warn { margin-top: 6px; font-size: var(--fs-12); color: var(--danger-500); }
 </style>

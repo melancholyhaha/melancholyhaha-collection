@@ -1,34 +1,36 @@
 <template>
   <div>
-    <PageHeader title="学业与成长" subtitle="成绩、竞赛与规划节点都收在这里" />
+    <PageHeader title="学业与成长" subtitle="成绩、绩点、竞赛证书与升学节点" />
+
     <el-tabs v-model="tab">
       <!-- 成绩与绩点 -->
       <el-tab-pane label="成绩与绩点" name="gpa">
-        <div class="gpa-top">
-          <div class="gpa-big">
-            <div class="gpa-label">加权 GPA（{{ scale }} 制）</div>
-            <div class="gpa-num">{{ gpa?.gpa ?? '0.000' }}</div>
-            <div class="gpa-sub">加权平均分 {{ gpa?.weightedAvg ?? '-' }} · 共 {{ gpa?.totalCredits ?? 0 }} 学分</div>
-            <div class="gpa-gap" :class="!gpa?.totalCredits ? 'empty' : gpa?.gap <= 0 ? 'ok' : 'warn'">
-              {{ !gpa?.totalCredits ? '还没有成绩记录' : gpa?.gap <= 0 ? `已超目标线 ${Math.abs(gpa?.gap ?? 0)}` : `距目标线还差 ${gpa?.gap}` }}
-            </div>
+        <div class="card gpa-card">
+          <div class="gpa-main">
+            <span class="stat-label">加权 GPA（{{ scale }} 制）</span>
+            <div class="stat-num">{{ gpa?.gpa ?? '0.000' }}</div>
+            <div class="muted gpa-sub">加权平均分 {{ gpa?.weightedAvg ?? '-' }} · 共 {{ gpa?.totalCredits ?? 0 }} 学分</div>
+            <span class="pill gpa-gap" :class="gapClass">{{ gapText }}</span>
           </div>
           <div class="gpa-ctrl">
-            <el-radio-group v-model="scale" @change="loadGpa">
+            <el-radio-group v-model="scale" size="small" @change="loadGpa">
               <el-radio-button value="4.0">4.0 制</el-radio-button>
               <el-radio-button value="5.0">5.0 制</el-radio-button>
             </el-radio-group>
-            <span class="gpa-ctrl-label">
+            <div class="gpa-target">
               <el-tooltip content="你希望达到的 GPA，用于计算差距" placement="top">
-                <span>目标 GPA</span>
+                <span class="stat-label gpa-ctrl-label">目标 GPA</span>
               </el-tooltip>
-            </span>
-            <el-input-number v-model="target" :min="0" :max="5" :step="0.05" aria-label="目标 GPA" @change="loadGpa" />
+              <el-input-number v-model="target" :min="0" :max="5" :step="0.05" size="small" aria-label="目标 GPA" @change="loadGpa" />
+            </div>
           </div>
         </div>
 
-        <div class="sim-box">
-          <div class="sim-title">保研线模拟器：填假设成绩，立刻看对 GPA 的影响</div>
+        <div class="card sim-box">
+          <div class="card-title">
+            <span>保研线模拟器</span>
+            <span class="muted">填假设成绩，立刻看对 GPA 的影响</span>
+          </div>
           <div class="sim-input">
             <el-input v-model="hyp.course" placeholder="课程名" style="width: 140px" />
             <el-input-number v-model="hyp.credit" :min="0.5" :max="10" placeholder="学分" style="width: 120px" />
@@ -36,69 +38,107 @@
             <el-button @click="addHyp">加入模拟</el-button>
             <el-button type="danger" text @click="hyps = []">清空</el-button>
           </div>
-          <el-tag v-for="(h, i) in hyps" :key="i" closable @close="hyps.splice(i, 1)" style="margin-right: 6px">
-            {{ h.course || '假设课' }}：{{ h.credit }}学分/{{ h.score }}分
-          </el-tag>
+          <div v-if="hyps.length" class="sim-tags">
+            <span v-for="(h, i) in hyps" :key="i" class="pill pill--brand sim-tag">
+              {{ h.course || '假设课' }}：{{ h.credit }}学分 / {{ h.score }}分
+              <button type="button" class="sim-tag__x" aria-label="移除" @click="hyps.splice(i, 1)">×</button>
+            </span>
+          </div>
           <div v-if="hypResult" class="sim-result">
             模拟后 GPA：<b>{{ hypResult.gpa }}</b>（{{ hypResult.gap <= 0 ? '已超目标' : `距目标还差 ${hypResult.gap}` }}）
           </div>
         </div>
 
-        <div class="list-head">
-          <span>成绩单存档</span>
-          <el-button type="primary" size="small" @click="gradeOpen = true">录入成绩</el-button>
-        </div>
-        <DataList :data="grades" size="small">
-          <el-table-column prop="course" label="课程" />
-          <el-table-column prop="credit" label="学分" width="80" />
-          <el-table-column prop="score" label="分数" width="80" />
-          <el-table-column label="类型" width="90">
-            <template #default="{ row }">{{ { required: '必修', optional: '选修', public: '公选' }[row.category] || row.category }}</template>
-          </el-table-column>
-          <el-table-column prop="term" label="学期" width="120" />
-          <el-table-column label="绩点" width="80">
-            <template #default="{ row }">{{ studyGp(row.score) }}</template>
-          </el-table-column>
-          <el-table-column label="" width="130">
-            <template #default="{ row }">
-              <el-button text size="small" @click="editGrade(row)">编辑</el-button>
-              <el-button text type="danger" size="small" @click="delGrade(row)">删除</el-button>
-            </template>
-          </el-table-column>
-        <template #card="{ row }">
-          <div class="dl-row">
-            <div class="dl-main">
-              <div class="dl-title">{{ row.course }}</div>
-              <div class="dl-sub">{{ row.term }} · {{ { required: '必修', optional: '选修', public: '公选' }[row.category] || row.category }}</div>
-              <div class="dl-sub">{{ row.credit }} 学分 · 绩点 {{ studyGp(row.score) }}</div>
-            </div>
-            <div class="dl-side">
-              <el-tag size="small">{{ row.score }} 分</el-tag>
-              <el-button text size="small" @click="editGrade(row)">编辑</el-button>
-              <el-button text type="danger" size="small" @click="delGrade(row)">删除</el-button>
-            </div>
+        <div class="card">
+          <div class="card-title">
+            <span>成绩单存档</span>
+            <el-button type="primary" size="small" @click="gradeOpen = true">录入成绩</el-button>
           </div>
-        </template>
-        </DataList>
+
+          <EmptyState
+            v-if="!grades.length"
+            icon="Tickets"
+            title="还没有成绩记录"
+            description="录入第一门成绩后，GPA 与差距会自动重算"
+          >
+            <el-button type="primary" @click="gradeOpen = true">录入成绩</el-button>
+          </EmptyState>
+
+          <template v-else>
+            <section v-for="g in gradeGroups" :key="g.term" class="grade-group">
+              <div class="card-title grade-group__head">
+                <span>{{ g.term }}</span>
+                <span class="pill">{{ g.rows.length }} 门 · {{ g.credits }} 学分</span>
+              </div>
+              <DataList :rows="g.rows" row-key="id" empty-text="这个学期还没有成绩">
+                <el-table-column prop="course" label="课程" />
+                <el-table-column prop="credit" label="学分" width="80" />
+                <el-table-column prop="score" label="分数" width="80" />
+                <el-table-column label="类型" width="90">
+                  <template #default="{ row }">{{ categoryText(row.category) }}</template>
+                </el-table-column>
+                <el-table-column prop="term" label="学期" width="120" />
+                <el-table-column label="绩点" width="80">
+                  <template #default="{ row }">{{ studyGp(row.score) }}</template>
+                </el-table-column>
+                <el-table-column label="" width="130">
+                  <template #default="{ row }">
+                    <el-button text size="small" @click="editGrade(row)">编辑</el-button>
+                    <el-button text type="danger" size="small" @click="delGrade(row)">删除</el-button>
+                  </template>
+                </el-table-column>
+
+                <template #card="{ row }">
+                  <div class="grade-card">
+                    <div class="row-between">
+                      <span class="grade-card__name truncate">{{ row.course }}</span>
+                      <span class="pill" :class="scoreClass(row.score)">{{ row.score }} 分</span>
+                    </div>
+                    <div class="grade-card__meta">
+                      {{ row.credit }} 学分 · 绩点 {{ studyGp(row.score) }} · {{ categoryText(row.category) }}
+                    </div>
+                    <div class="row-between grade-card__foot">
+                      <span class="muted">{{ row.term }}</span>
+                      <span>
+                        <el-button text size="small" @click="editGrade(row)">编辑</el-button>
+                        <el-button text type="danger" size="small" @click="delGrade(row)">删除</el-button>
+                      </span>
+                    </div>
+                  </div>
+                </template>
+              </DataList>
+            </section>
+          </template>
+        </div>
       </el-tab-pane>
 
       <!-- 竞赛/证书/项目 -->
       <el-tab-pane label="竞赛·证书·项目" name="comp">
         <div class="list-head">
-          <span>共 {{ comps.length }} 项</span>
+          <span class="stat-label">共 {{ comps.length }} 项</span>
           <el-button type="primary" size="small" @click="compOpen = true; Object.assign(compForm, { id: null, name: '', category: '竞赛', status: '备赛中', target_date: '', progress: 0, note: '' })">添加</el-button>
         </div>
-        <el-row :gutter="12">
-          <el-col v-for="c in comps" :key="c.id" :xs="24" :sm="12" :md="8" style="margin-bottom: 12px">
-            <div class="card">
-              <div class="comp-head">
-                <b>{{ c.name }}</b>
-                <el-tag size="small">{{ c.category }}</el-tag>
+
+        <EmptyState
+          v-if="!comps.length"
+          icon="Trophy"
+          title="还没有竞赛、证书或项目"
+          description="记录备赛进度与目标日期，期末复盘时更有底"
+        >
+          <el-button type="primary" @click="compOpen = true; Object.assign(compForm, { id: null, name: '', category: '竞赛', status: '备赛中', target_date: '', progress: 0, note: '' })">添加一项</el-button>
+        </EmptyState>
+
+        <el-row v-else :gutter="16">
+          <el-col v-for="c in comps" :key="c.id" :xs="24" :sm="12" :md="8" class="comp-col">
+            <div class="card card-hover comp-card">
+              <div class="card-title">
+                <span class="comp-name truncate">{{ c.name }}</span>
+                <span class="pill">{{ c.category }}</span>
               </div>
-              <div class="comp-status">{{ c.status }}<template v-if="c.target_date"> · 目标 {{ c.target_date }}</template></div>
-              <el-progress :percentage="c.progress || 0" />
-              <div class="comp-note">{{ c.note }}</div>
-              <div style="margin-top: 8px">
+              <div class="muted comp-status">{{ c.status }}<template v-if="c.target_date"> · 目标 {{ c.target_date }}</template></div>
+              <el-progress :percentage="c.progress || 0" :show-text="false" :stroke-width="6" class="comp-progress" />
+              <div class="comp-note clamp-2">{{ c.note || '还没有备注' }}</div>
+              <div class="comp-actions">
                 <el-button size="small" @click="openEditComp(c)">编辑</el-button>
                 <el-button size="small" type="danger" text @click="delComp(c)">删除</el-button>
               </div>
@@ -110,15 +150,28 @@
       <!-- 考试规划 -->
       <el-tab-pane label="考试与规划节点" name="plan">
         <div class="list-head">
-          <span>考研 / 考公 / 四六级 / 毕设节点</span>
+          <span class="stat-label">考研 / 考公 / 四六级 / 毕设节点</span>
           <el-button type="primary" size="small" @click="msOpen = true">添加节点</el-button>
         </div>
-        <div v-for="(nodes, plan) in plans" :key="plan" class="plan-group">
-          <div class="plan-name">{{ plan }}</div>
+
+        <EmptyState
+          v-if="!Object.keys(plans || {}).length"
+          icon="Flag"
+          title="还没有规划节点"
+          description="把报名、初试、复试这类节点记下来，倒计时就不会漏"
+        >
+          <el-button type="primary" @click="msOpen = true">添加节点</el-button>
+        </EmptyState>
+
+        <div v-for="(nodes, plan) in plans" :key="plan" class="card plan-group">
+          <div class="card-title">
+            <span>{{ plan }}</span>
+            <span class="pill">{{ nodes.length }} 个节点</span>
+          </div>
           <el-timeline>
             <el-timeline-item v-for="n in nodes" :key="n.id" :timestamp="n.node_date || '时间待定'" :type="n.done ? 'success' : 'primary'">
               <span :class="{ done: n.done }">{{ n.node_name }}</span>
-              <el-checkbox :model-value="!!n.done" style="margin-left: 10px" @change="toggleMs(n)">已完成</el-checkbox>
+              <el-checkbox :model-value="!!n.done" class="plan-check" @change="toggleMs(n)">已完成</el-checkbox>
               <el-button text type="danger" size="small" @click="delMs(n)">删除</el-button>
             </el-timeline-item>
           </el-timeline>
@@ -185,10 +238,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
 
 const tab = ref('gpa')
@@ -207,6 +261,45 @@ const msForm = reactive({ plan_name: '', node_name: '', node_date: '' })
 const hyp = reactive({ course: '', credit: 3, score: 90 })
 const hyps = ref([])
 const hypResult = ref(null)
+
+const gapText = computed(() => {
+  if (!gpa.value?.totalCredits) return '还没有成绩记录'
+  return gpa.value.gap <= 0
+    ? `已超目标线 ${Math.abs(gpa.value.gap ?? 0)}`
+    : `距目标线还差 ${gpa.value.gap}`
+})
+const gapClass = computed(() => {
+  if (!gpa.value?.totalCredits) return ''
+  return gpa.value.gap <= 0 ? 'pill--ok' : 'pill--warn'
+})
+
+// 按学期分组：新学期在前；同名课程归到各自学期
+const gradeGroups = computed(() => {
+  const map = new Map()
+  for (const g of grades.value) {
+    const term = g.term || '未标注学期'
+    if (!map.has(term)) map.set(term, [])
+    map.get(term).push(g)
+  }
+  return [...map.entries()]
+    .sort((a, b) => String(b[0]).localeCompare(String(a[0])))
+    .map(([term, rows]) => ({
+      term,
+      rows,
+      credits: Math.round(rows.reduce((s, r) => s + Number(r.credit || 0), 0) * 10) / 10
+    }))
+})
+
+function categoryText(category) {
+  return { required: '必修', optional: '选修', public: '公选' }[category] || category || '—'
+}
+
+function scoreClass(score) {
+  const s = Number(score)
+  if (s >= 90) return 'pill--ok'
+  if (s >= 60) return 'pill--brand'
+  return 'pill--danger'
+}
 
 function studyGp(score) {
   const s = Number(score)
@@ -303,32 +396,59 @@ onMounted(loadAll)
 </script>
 
 <style scoped>
-.gpa-top { display: flex; gap: 24px; align-items: flex-start; margin-bottom: 16px; flex-wrap: wrap; }
-.gpa-big { border: 1px solid var(--border); border-radius: var(--r-md); padding: 16px 24px; min-width: 260px; background: var(--bg-card); }
-.gpa-label { color: var(--text-2); }
-.gpa-num { font-size: 44px; font-weight: 700; color: var(--brand-500); line-height: 1.2; font-variant-numeric: tabular-nums; }
-.gpa-sub { color: var(--text-2); font-size: 13px; }
-.gpa-gap { margin-top: 6px; font-weight: 600; }
-.gpa-gap.ok { color: var(--ok-500); }
-.gpa-gap.warn { color: var(--danger-500); }
-.gpa-gap.empty { color: var(--text-3); font-weight: normal; }
-.gpa-ctrl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.gpa-ctrl-label { font-weight: 600; }
-.tip { color: var(--text-3); }
-.sim-box { border: 1px dashed var(--border); border-radius: var(--r-md); padding: 12px 16px; margin-bottom: 16px; background: var(--bg-subtle); }
-.sim-title { font-weight: 600; margin-bottom: 10px; color: var(--text-1); }
-.sim-input { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-.sim-result { margin-top: 10px; color: var(--brand-500); }
-.sim-result b { font-size: 18px; }
-.list-head { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 10px; font-weight: 600; }
-.comp-head { display: flex; justify-content: space-between; align-items: center; }
-.comp-status { color: var(--text-2); font-size: 13px; margin: 6px 0; }
-.comp-note { color: var(--text-3); font-size: 12px; }
-.plan-group { margin-bottom: 18px; }
-.plan-name { font-weight: 600; margin-bottom: 8px; }
+.gpa-card {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: var(--s-5); flex-wrap: wrap; margin-bottom: var(--s-4);
+  background: var(--bg-card);
+}
+.gpa-main { min-width: 220px; }
+.gpa-main .stat-num { margin: 4px 0 2px; }
+.gpa-sub { margin-bottom: var(--s-2); }
+.gpa-gap { height: 24px; }
+.gpa-ctrl { display: flex; flex-direction: column; align-items: flex-end; gap: var(--s-3); }
+.gpa-target { display: flex; align-items: center; gap: var(--s-2); }
+.gpa-target .el-input-number { width: 120px; }
+
+.sim-box { margin-bottom: var(--s-4); }
+.sim-input { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.sim-tags { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-3); }
+.sim-tag { gap: 6px; }
+.sim-tag__x {
+  border: 0; background: transparent; cursor: pointer; padding: 0 2px;
+  font-size: var(--fs-14); line-height: 1; color: inherit;
+}
+.sim-result { margin-top: var(--s-3); font-size: var(--fs-13); color: var(--text-2); }
+.sim-result b { font-size: var(--fs-18); color: var(--brand-500); }
+
+.grade-group { margin-bottom: var(--s-5); }
+.grade-group:last-child { margin-bottom: 0; }
+.grade-group__head { margin-bottom: var(--s-2); }
+
+.grade-card__name { font-size: var(--fs-14); font-weight: 600; color: var(--text-1); }
+.grade-card__meta { margin-top: 4px; font-size: var(--fs-12); color: var(--text-3); }
+.grade-card__foot { margin-top: var(--s-2); }
+
+.list-head {
+  display: flex; justify-content: space-between; align-items: center;
+  margin: 0 0 var(--s-3); gap: var(--s-2);
+}
+.comp-col { margin-bottom: var(--s-4); }
+.comp-card { height: 100%; }
+.comp-name { font-size: var(--fs-14); font-weight: 600; color: var(--text-1); min-width: 0; }
+.comp-status { margin-bottom: var(--s-2); }
+.comp-progress { margin-bottom: var(--s-2); }
+.comp-note { font-size: var(--fs-12); color: var(--text-3); min-height: 32px; }
+.comp-actions { margin-top: var(--s-2); display: flex; justify-content: flex-end; }
+
+.plan-group { margin-bottom: var(--s-4); }
+.plan-group :deep(.el-timeline) { padding-left: 2px; }
+.plan-check { margin-left: 10px; }
 .done { text-decoration: line-through; color: var(--text-3); }
+
 @media (max-width: 767px) {
-  .gpa-big { min-width: 0; width: 100%; }
-  .gpa-num { font-size: 36px; }
+  .gpa-card { gap: var(--s-4); }
+  .gpa-ctrl { align-items: flex-start; width: 100%; }
+  .gpa-target { width: 100%; justify-content: space-between; }
+  .gpa-target .el-input-number { flex: 1; max-width: 160px; }
 }
 </style>

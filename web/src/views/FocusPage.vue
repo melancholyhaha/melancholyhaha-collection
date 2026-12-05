@@ -1,42 +1,114 @@
 <template>
   <div>
-    <PageHeader title="番茄钟" subtitle="一次只做一件事，专注 25 分钟" />
-    <div class="focus-box card">
-      <el-progress type="dashboard" :percentage="percent" :color="mode === 'focus' ? 'var(--brand-500)' : 'var(--ok-500)'" :width="220" :stroke-width="14">
-        <template #default>
-          <div class="clock-num">{{ mmss }}</div>
-          <div class="clock-mode">{{ clockMode }}</div>
-        </template>
-      </el-progress>
-      <div class="focus-btns">
-        <el-button v-if="!running" type="primary" size="large" round @click="startTimer">{{ secondsLeft < totalSeconds ? '继续' : '开始专注' }}</el-button>
-        <el-button v-else type="warning" size="large" round @click="pauseTimer">暂停</el-button>
-        <el-button v-if="running || secondsLeft < totalSeconds" size="large" round @click="giveUp">放弃</el-button>
-      </div>
-      <div class="focus-link">
-        <el-select v-model="linkTodo" clearable placeholder="关联待办（可选）" style="width: 260px">
-          <el-option v-for="t in openTodos" :key="t.id" :label="t.title" :value="t.id" />
-        </el-select>
-      </div>
-      <div class="focus-dur">
-        自定义时长：专注 <el-input-number v-model="durations.focusMin" :min="5" :max="120" :step="5" size="small" @change="applyDurations" /> 分钟 ·
-        休息 <el-input-number v-model="durations.breakMin" :min="1" :max="30" size="small" @change="applyDurations" /> 分钟
-      </div>
-      <div class="focus-stat">
-        今日专注 <b>{{ todayFocus.count }}</b> 段 · 累计 <b>{{ todayFocus.totalMinutes }}</b> 分钟
-      </div>
-    </div>
+    <PageHeader title="番茄钟" subtitle="专注 25 分钟，休息 5 分钟，可自定义节奏">
+      <span class="pill" :class="running ? 'pill--brand' : ''">{{ running ? clockMode : '待开始' }}</span>
+    </PageHeader>
+
+    <el-row :gutter="16">
+      <el-col :xs="24" :sm="24" :md="14" class="focus-col">
+        <div class="card focus-card">
+          <el-progress
+            type="circle"
+            :percentage="percent"
+            :width="isMobile ? 180 : 220"
+            :stroke-width="12"
+            color="var(--brand-500)"
+          >
+            <div class="clock">
+              <div class="clock-num">{{ mmss }}</div>
+              <div class="clock-mode">{{ clockMode }}</div>
+            </div>
+          </el-progress>
+
+          <div class="focus-btns">
+            <el-button type="primary" size="large" :disabled="running" @click="startTimer">
+              {{ secondsLeft < totalSeconds ? '继续' : '开始' }}
+            </el-button>
+            <el-button size="large" :disabled="!running" @click="pauseTimer">暂停</el-button>
+            <el-button v-if="running || secondsLeft < totalSeconds" size="large" @click="giveUp">放弃</el-button>
+          </div>
+
+          <div class="focus-stats">
+            <div class="focus-stat">
+              <div class="stat-num">{{ todayFocus.count }}<span class="unit">段</span></div>
+              <div class="stat-label">今日专注</div>
+            </div>
+            <div class="focus-stat">
+              <div class="stat-num">{{ todayFocus.totalMinutes }}<span class="unit">分钟</span></div>
+              <div class="stat-label">累计时长</div>
+            </div>
+          </div>
+        </div>
+      </el-col>
+
+      <el-col :xs="24" :sm="24" :md="10" class="focus-col">
+        <div class="stack">
+          <div class="card">
+            <div class="card-title">本次专注</div>
+
+            <div class="setting-line">
+              <span class="setting-line__label">关联待办</span>
+              <el-select v-model="linkTodo" clearable placeholder="可选" class="setting-line__control">
+                <el-option v-for="t in openTodos" :key="t.id" :label="t.title" :value="t.id" />
+              </el-select>
+            </div>
+
+            <div class="setting-line">
+              <span class="setting-line__label">专注时长</span>
+              <div class="row">
+                <el-input-number v-model="durations.focusMin" :min="5" :max="120" :step="5" size="small" controls-position="right" @change="applyDurations" />
+                <span class="muted">分钟</span>
+              </div>
+            </div>
+
+            <div class="setting-line">
+              <span class="setting-line__label">休息时长</span>
+              <div class="row">
+                <el-input-number v-model="durations.breakMin" :min="1" :max="30" size="small" controls-position="right" @change="applyDurations" />
+                <span class="muted">分钟</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>专注记录</span>
+              <span class="pill">本周</span>
+            </div>
+            <DataList :rows="weekHistory" row-key="date" empty-text="本周还没有专注记录">
+              <el-table-column label="日期" width="100">
+                <template #default="{ row }">{{ row.date.slice(5) }}</template>
+              </el-table-column>
+              <el-table-column label="专注时长">
+                <template #default="{ row }">{{ row.minutes }} 分钟</template>
+              </el-table-column>
+              <template #card="{ row }">
+                <div class="row-between">
+                  <span class="text-2">{{ row.date }}</span>
+                  <span class="pill pill--brand">{{ row.minutes }} 分钟</span>
+                </div>
+              </template>
+            </DataList>
+          </div>
+        </div>
+      </el-col>
+    </el-row>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import PageHeader from '../components/PageHeader.vue'
+import DataList from '../components/DataList.vue'
+import { useBreakpoint } from '../composables/useBreakpoint'
 import { get, post } from '../api'
 import { restorePomodoro } from '../utils/timer-restore'
-import PageHeader from '../components/PageHeader.vue'
+
+const { isMobile } = useBreakpoint()
 
 const todayFocus = ref({ count: 0, totalMinutes: 0 })
+const weekHistory = ref([])
 const todos = ref([])
 const openTodos = computed(() => todos.value.filter(t => !t.done && t.level !== 'none'))
 
@@ -159,6 +231,9 @@ async function giveUp() {
 async function loadPage() {
   todayFocus.value = await get('/api/todo/pomodoros/today')
   todos.value = await get('/api/todo/todos')
+  try {
+    weekHistory.value = await get('/api/todo/pomodoros/week')
+  } catch { /* 记录加载失败不影响计时 */ }
 }
 
 onUnmounted(() => clearInterval(timer))
@@ -166,15 +241,57 @@ onMounted(() => { loadDurations(); loadPage(); restorePomo() })
 </script>
 
 <style scoped>
-.focus-box { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 30px 24px; }
-.clock-num { font-size: 42px; font-weight: 700; color: var(--text-1); font-variant-numeric: tabular-nums; }
-.clock-mode { color: var(--text-3); }
-.focus-btns { display: flex; gap: 14px; }
-.focus-link { display: flex; gap: 10px; align-items: center; }
-.focus-dur { color: var(--text-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
-.focus-stat { color: var(--text-2); }
-.focus-stat b { color: var(--brand-500); }
+.focus-col { margin-bottom: var(--s-4); }
+.focus-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-5);
+  padding: var(--s-6) var(--s-5);
+}
+.clock { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); }
+.clock-num {
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
+}
+.clock-mode { font-size: var(--fs-12); color: var(--text-3); }
+
+.focus-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); }
+.focus-btns .el-button { margin-left: 0; min-width: 92px; }
+
+.focus-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-4);
+  width: 100%;
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--border);
+}
+.focus-stat { text-align: center; }
+.focus-stat + .focus-stat { border-left: 1px solid var(--border); }
+
+.setting-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+.setting-line:last-child { border-bottom: none; padding-bottom: 0; }
+.setting-line__label { font-size: var(--fs-13); color: var(--text-2); flex-shrink: 0; }
+.setting-line__control { flex: 1; width: 100%; max-width: 220px; }
+
+.row { display: flex; align-items: center; gap: var(--s-2); }
+
 @media (max-width: 767px) {
-  .focus-link :deep(.el-select) { width: 100% !important; }
+  .clock-num { font-size: 36px; }
+  .focus-card { padding: var(--s-5) var(--s-4); }
+  .setting-line { align-items: flex-start; flex-direction: column; gap: var(--s-2); }
+  .setting-line__control { max-width: none; width: 100%; }
 }
 </style>

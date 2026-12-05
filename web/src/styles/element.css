@@ -1,66 +1,160 @@
+/* ============================================================
+   Element Plus → 设计令牌 对齐
+   只改 CSS 变量与少量组件皮肤，不改任何 .vue 组件。
+   ============================================================ */
+
 :root {
+  /* 主色 */
   --el-color-primary: var(--brand-500);
   --el-color-primary-light-3: var(--brand-300);
   --el-color-primary-light-5: #8FA6FF;
-  --el-color-primary-light-7: var(--brand-100);
-  --el-color-primary-light-8: var(--brand-50);
+  --el-color-primary-light-7: var(--brand-200);
+  --el-color-primary-light-8: var(--brand-100);
   --el-color-primary-light-9: var(--brand-50);
   --el-color-primary-dark-2: var(--brand-600);
 
+  /* 语义色 */
   --el-color-success: var(--ok-500);
+  --el-color-success-light-9: var(--ok-50);
   --el-color-warning: var(--warn-500);
+  --el-color-warning-light-9: var(--warn-50);
   --el-color-danger: var(--danger-500);
+  --el-color-danger-light-9: var(--danger-50);
   --el-color-error: var(--danger-500);
   --el-color-info: var(--info-500);
 
+  /* 背景 / 文字 / 边框 */
   --el-bg-color: var(--bg-card);
   --el-bg-color-page: var(--bg-page);
   --el-bg-color-overlay: var(--bg-card);
-  --el-fill-color-blank: var(--bg-card);
-  --el-fill-color-light: var(--bg-subtle);
-  --el-fill-color-lighter: var(--bg-subtle);
-
   --el-text-color-primary: var(--text-1);
   --el-text-color-regular: var(--text-2);
   --el-text-color-secondary: var(--text-3);
   --el-text-color-placeholder: var(--text-3);
-
   --el-border-color: var(--border);
   --el-border-color-light: var(--border);
   --el-border-color-lighter: var(--border);
-  --el-border-radius-base: var(--r-sm);
-  --el-border-radius-small: 6px;
-  --el-border-radius-round: var(--r-full);
-
-  --el-font-size-base: 14px;
-  --el-box-shadow-light: var(--sh-card);
-  --el-box-shadow: var(--sh-pop);
-}
-
-html.dark {
-  --el-bg-color-page: var(--bg-page);
-  --el-bg-color: var(--bg-card);
-  --el-bg-color-overlay: var(--bg-card);
+  --el-border-color-extra-light: var(--border);
+  --el-border-color-dark: var(--border-strong);
   --el-fill-color-blank: var(--bg-card);
   --el-fill-color-light: var(--bg-subtle);
   --el-fill-color-lighter: var(--bg-subtle);
+  --el-fill-color-dark: var(--border);
+  --el-fill-color-darker: var(--border-strong);
+
+  /* 形状 / 字号 / 阴影 */
+  --el-border-radius-base: var(--r-sm);
+  --el-border-radius-small: var(--r-xs);
+  --el-border-radius-round: var(--r-full);
+  --el-font-size-base: 14px;
+  --el-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  --el-box-shadow-light: var(--sh-card);
+  --el-box-shadow: var(--sh-pop);
+  --el-box-shadow-lighter: var(--sh-card);
+  --el-disabled-bg-color: var(--bg-subtle);
+}
+
+/* Element 的 dark/css-vars.css 用 html.dark 提升权重，这里跟着覆盖一遍 */
+html.dark {
+  --el-color-primary: var(--brand-500);
+  --el-color-primary-light-3: var(--brand-300);
+  --el-color-primary-light-5: #3C4C86;
+  --el-color-primary-light-7: var(--brand-200);
+  --el-color-primary-light-8: var(--brand-100);
+  --el-color-primary-light-9: var(--brand-50);
+  --el-color-primary-dark-2: var(--brand-600);
+
+  --el-bg-color: var(--bg-card);
+  --el-bg-color-page: var(--bg-page);
+  --el-bg-color-overlay: var(--bg-card);
   --el-text-color-primary: var(--text-1);
   --el-text-color-regular: var(--text-2);
   --el-text-color-secondary: var(--text-3);
+  --el-text-color-placeholder: var(--text-3);
   --el-border-color: var(--border);
   --el-border-color-light: var(--border);
   --el-border-color-lighter: var(--border);
+  --el-border-color-extra-light: var(--border);
+  --el-border-color-dark: var(--border-strong);
+  --el-fill-color-blank: var(--bg-card);
+  --el-fill-color-light: var(--bg-subtle);
+  --el-fill-color-lighter: var(--bg-subtle);
+  --el-fill-color-dark: var(--border);
+  --el-fill-color-darker: var(--border-strong);
+  --el-mask-color: rgba(0, 0, 0, .6);
 }
 
-html.dark .el-card {
-  background: var(--bg-card);
-  border-color: var(--border);
-}
+/* ---------- 组件皮肤 ---------- */
 
-html.dark .el-table {
-  --el-table-bg-color: var(--bg-card);
-  --el-table-tr-bg-color: var(--bg-card);
-  --el-table-header-bg-color: var(--bg-subtle);
+/* 卡片：极淡边框 + 几乎不可见的阴影 */
+.el-card {
+  --el-card-border-color: var(--border);
+  --el-card-border-radius: var(--r-md);
+  --el-card-padding: var(--s-5);
+  border-radius: var(--r-md);
+}
+.el-card.is-never-shadow { border: 1px solid var(--border); }
+
+/* 表格：去掉外框与斑马纹，只留行间 1px */
+.el-table {
   --el-table-border-color: var(--border);
-  --el-table-row-hover-bg-color: var(--bg-subtle);
+  --el-table-header-bg-color: transparent;
+  --el-table-row-hover-bg-color: var(--bg-hover);
+  --el-table-header-text-color: var(--text-3);
+  --el-table-text-color: var(--text-1);
+  font-size: 13px;
 }
+.el-table th.el-table__cell {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  background: transparent !important;
+}
+.el-table td.el-table__cell,
+.el-table th.el-table__cell.is-leaf { border-bottom: 1px solid var(--border); }
+.el-table::before, .el-table__inner-wrapper::before { display: none; }
+.el-table__empty-text { color: var(--text-3); }
+
+/* 按钮 */
+.el-button { font-weight: 500; }
+.el-button--primary { --el-button-hover-bg-color: var(--brand-600); }
+
+/* 标签 */
+.el-tag { border-radius: var(--r-full); }
+
+/* 输入 */
+.el-input__wrapper,
+.el-textarea__inner { box-shadow: 0 0 0 1px var(--border) inset; }
+.el-input__wrapper:hover { box-shadow: 0 0 0 1px var(--border-strong) inset; }
+
+/* 菜单：扁平、选中用淡品牌底 */
+.el-menu { border-right: none; background: transparent; }
+.el-menu-item, .el-sub-menu__title { border-radius: var(--r-sm); }
+.el-menu-item.is-active { color: var(--brand-600); background: var(--brand-50); font-weight: 600; }
+
+/* 弹层 */
+.el-dialog { border-radius: var(--r-lg); }
+.el-message-box, .el-popper { border-radius: var(--r-md); }
+
+/* 折叠侧栏的分组弹层：给实底，避免透出页面内容 */
+.el-menu--popup {
+  min-width: 180px;
+  padding: var(--s-1);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-pop);
+}
+.el-menu--popup .el-menu-item { height: 36px; line-height: 36px; border-radius: var(--r-sm); }
+
+/* 进度条 */
+.el-progress-bar__outer { background: var(--bg-subtle); }
+
+/* 空状态 */
+.el-empty__description p { color: var(--text-3); }
+
+/* 深色下白底图片不刺眼 */
+html.dark img,
+html.dark .el-avatar,
+html.dark .el-image__inner { filter: brightness(.9); }

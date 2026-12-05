@@ -1,9 +1,38 @@
 <template>
   <div>
-    <PageHeader title="物品清单" subtitle="记下放哪了，找的时候不翻箱倒柜">
-      <el-button v-if="items.length" type="primary" size="small" @click="itemOpen = true">添加物品</el-button>
+    <PageHeader title="物品清单" subtitle="东西记清楚，保修期不会悄悄过期">
+      <el-button v-if="items.length" type="primary" @click="itemOpen = true">添加物品</el-button>
     </PageHeader>
-    <DataList :data="items" size="small">
+
+    <div v-if="items.length" class="stat-row">
+      <div class="card stat-card">
+        <div class="stat-label">在册物品</div>
+        <div class="stat-num">{{ items.length }}<span class="unit">件</span></div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">分类</div>
+        <div class="stat-num">{{ categories.length }}<span class="unit">类</span></div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">保修期内</div>
+        <div class="stat-num">{{ inWarranty }}<span class="unit">件</span></div>
+      </div>
+    </div>
+
+    <div v-if="items.length" class="chips">
+      <button
+        v-for="c in chips"
+        :key="c.value"
+        type="button"
+        class="pill chip"
+        :class="{ 'pill--brand': activeCat === c.value }"
+        @click="activeCat = c.value"
+      >
+        {{ c.label }}
+      </button>
+    </div>
+
+    <DataList v-if="filteredItems.length" :rows="filteredItems" row-key="id" size="small">
       <el-table-column prop="name" label="物品" width="140" />
       <el-table-column label="分类" width="100">
         <template #default="{ row }">{{ row.category || '—' }}</template>
@@ -16,23 +45,27 @@
           <el-button text type="danger" size="small" @click="delItem(row)">删除</el-button>
         </template>
       </el-table-column>
-    <template #card="{ row }">
-        <div class="dl-row">
-          <div class="dl-main">
-            <div class="dl-title">{{ row.name }}</div>
-            <div class="dl-sub">{{ row.category || '—' }} · {{ row.location || '未记录位置' }}</div>
-            <div class="dl-sub" v-if="row.warranty_until">保修至 {{ row.warranty_until }}</div>
-            <div class="dl-sub" v-if="row.note">{{ row.note }}</div>
+
+      <template #card="{ row }">
+        <div class="row-between">
+          <div class="flex-1">
+            <div class="card-name truncate">{{ row.name }}</div>
+            <div class="muted card-line">{{ row.category || '未分类' }} · {{ row.location || '位置未记' }}</div>
+            <div class="muted card-line">保修至 {{ row.warranty_until || '—' }}</div>
           </div>
-          <div class="dl-side">
-            <el-button text type="danger" size="small" @click="delItem(row)">删除</el-button>
-          </div>
+          <span class="pill pill--brand">{{ row.category || '其他' }}</span>
         </div>
       </template>
     </DataList>
-    <el-empty v-if="!items.length" description="还没有物品">
+
+    <EmptyState
+      v-else-if="!items.length"
+      icon="Box"
+      title="还没有物品"
+      description="把宿舍和家里的东西记一笔，找东西、查保修都快。"
+    >
       <el-button type="primary" @click="itemOpen = true">添加物品</el-button>
-    </el-empty>
+    </EmptyState>
 
     <el-dialog v-model="itemOpen" title="添加物品" width="420px">
       <el-form label-width="90px">
@@ -55,16 +88,36 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
 
 const items = ref([])
 const itemOpen = ref(false)
 const CATEGORIES = ['日用品', '电子产品', '衣物', '书籍', '其他']
 const itemForm = reactive({ name: '', category: '', location: '', warranty_until: '', note: '' })
+
+// 筛选与计数都是展示派生，不碰接口
+const activeCat = ref('')
+
+const categories = computed(() => [...new Set(items.value.map(i => i.category).filter(Boolean))])
+
+const chips = computed(() => [
+  { value: '', label: `全部 ${items.value.length}` },
+  ...categories.value.map(c => ({ value: c, label: c }))
+])
+
+const filteredItems = computed(() =>
+  activeCat.value ? items.value.filter(i => i.category === activeCat.value) : items.value
+)
+
+const inWarranty = computed(() => {
+  const today = new Date().toISOString().slice(0, 10)
+  return items.value.filter(i => i.warranty_until && i.warranty_until >= today).length
+})
 
 async function loadItems() {
   items.value = await get('/api/stuff/items')
@@ -88,5 +141,15 @@ onMounted(loadItems)
 </script>
 
 <style scoped>
-.list-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-weight: 600; }
+.stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); margin-bottom: var(--s-4); }
+.stat-card { padding: var(--s-4); }
+.stat-card .stat-num { margin-top: var(--s-1); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-4); }
+.chip { border: 0; cursor: pointer; font-family: inherit; }
+.card-name { font-weight: 600; color: var(--text-1); }
+.card-line { margin-top: var(--s-1); }
+@media (max-width: 767px) {
+  .stat-row { gap: var(--s-2); }
+  .stat-card { padding: var(--s-3); }
+}
 </style>

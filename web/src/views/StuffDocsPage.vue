@@ -1,28 +1,46 @@
 <template>
   <div>
-    <PageHeader title="证件" subtitle="有效期到了会提醒，别让证件过期">
-      <el-button v-if="docs.length" type="primary" size="small" @click="docOpen = true">添加证件</el-button>
+    <PageHeader title="证件" subtitle="到期日记在一处，提前 30 天心里就有数">
+      <el-button v-if="docs.length" type="primary" @click="docOpen = true">添加证件</el-button>
+      <template #meta>
+        <div class="row meta-row">
+          <span class="pill">{{ docs.length }} 件在册</span>
+          <span v-if="expiredCount" class="pill pill--danger">已过期 {{ expiredCount }}</span>
+          <span v-if="soonCount" class="pill pill--warn">30 天内 {{ soonCount }}</span>
+        </div>
+      </template>
     </PageHeader>
-    <el-row :gutter="12">
-      <el-col v-for="d in docs" :key="d.id" :xs="24" :sm="12" :md="8" style="margin-bottom: 12px">
-        <div class="card" :class="{ 'doc-danger': d.expiring, 'doc-expired': d.expired }">
-          <div class="doc-head">
-            <b>{{ d.name }}</b>
-            <el-tag size="small">{{ d.kind }}</el-tag>
+
+    <el-row v-if="docs.length" :gutter="12" class="grid-row">
+      <el-col v-for="d in docs" :key="d.id" :xs="24" :sm="12" :md="8">
+        <div class="card card-hover doc-card">
+          <div class="card-title">
+            <span class="truncate">{{ d.name }}</span>
+            <span class="pill" :class="statusClass(d)">{{ statusText(d) }}</span>
           </div>
-          <div class="doc-exp" :class="{ red: d.expiring || d.expired }">
-            <span v-if="!d.expire_date">长期有效</span>
-            <span v-else-if="d.expired">已过期 {{ Math.abs(d.daysUntil) }} 天（{{ d.expire_date }}）</span>
-            <span v-else>剩 {{ d.daysUntil }} 天（{{ d.expire_date }}）</span>
+          <div v-if="d.expire_date" class="muted">有效期至 {{ d.expire_date }}</div>
+          <div class="stat-num doc-days" :class="{ 'is-danger': d.expired }">
+            {{ d.expire_date ? Math.abs(d.daysUntil) : '∞' }}<span class="unit">{{
+              d.expire_date ? (d.expired ? '天前已过期' : '天后到期') : '长期有效'
+            }}</span>
           </div>
-          <div class="doc-note">{{ d.note }}</div>
-          <el-button text type="danger" size="small" style="margin-top: 6px" @click="delDoc(d)">删除</el-button>
+          <p v-if="d.note" class="muted clamp-2 doc-note">{{ d.note }}</p>
+          <div class="row-between doc-foot">
+            <span class="pill">{{ d.kind }}</span>
+            <el-button text type="danger" size="small" @click="delDoc(d)">删除</el-button>
+          </div>
         </div>
       </el-col>
     </el-row>
-    <el-empty v-if="!docs.length" description="还没有证件">
+
+    <EmptyState
+      v-else
+      icon="Postcard"
+      title="还没有证件"
+      description="把身份证、护照、学生证的到期日记进来，快到期的会被标出来。"
+    >
       <el-button type="primary" @click="docOpen = true">添加证件</el-button>
-    </el-empty>
+    </EmptyState>
 
     <el-dialog v-model="docOpen" title="添加证件" width="400px">
       <el-form label-width="80px">
@@ -44,14 +62,33 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
 
 const docs = ref([])
 const docOpen = ref(false)
 const docForm = reactive({ kind: '身份证', name: '', expire_date: '', note: '' })
+
+// 只看数据、不改数据的展示派生
+const expiredCount = computed(() => docs.value.filter(d => d.expired).length)
+const soonCount = computed(() => docs.value.filter(d => d.expiring && !d.expired).length)
+
+function statusText(d) {
+  if (!d.expire_date) return '长期'
+  if (d.expired) return '已过期'
+  if (d.expiring) return '30 天内'
+  return '正常'
+}
+
+function statusClass(d) {
+  if (!d.expire_date) return 'pill--ok'
+  if (d.expired) return 'pill--danger'
+  if (d.expiring) return 'pill--warn'
+  return 'pill--ok'
+}
 
 async function loadDocs() {
   docs.value = await get('/api/stuff/documents')
@@ -75,10 +112,11 @@ onMounted(loadDocs)
 </script>
 
 <style scoped>
-.doc-danger { border-color: var(--danger-500); }
-.doc-expired { opacity: .6; }
-.doc-exp { color: var(--text-2); margin: 8px 0; }
-.doc-exp.red { color: var(--danger-500); font-weight: 600; }
-.doc-head { display: flex; justify-content: space-between; align-items: center; }
-.doc-note { color: var(--text-3); font-size: 12px; }
+.grid-row { row-gap: var(--s-3); }
+.meta-row { margin-top: var(--s-2); flex-wrap: wrap; }
+.doc-card { display: flex; flex-direction: column; gap: var(--s-2); height: 100%; }
+.doc-days { margin: var(--s-1) 0; }
+.doc-days.is-danger { color: var(--danger-500); }
+.doc-note { margin: 0; }
+.doc-foot { margin-top: auto; padding-top: var(--s-3); border-top: 1px solid var(--border); }
 </style>

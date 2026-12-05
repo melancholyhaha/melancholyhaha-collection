@@ -1,36 +1,76 @@
 <template>
   <div>
-    <PageHeader title="订阅管理" subtitle="固定支出与下次扣费" />
-    <div class="list-head">
-      <span>共 {{ subs.length }} 个订阅</span>
-      <el-button type="primary" size="small" @click="subOpen = true">添加订阅</el-button>
-    </div>
-    <el-table :data="subs" size="small">
-      <el-table-column prop="name" label="名称" width="140" />
-      <el-table-column prop="monthly_fee" label="月费" width="100">
-        <template #default="{ row }">¥{{ row.monthly_fee }}</template>
-      </el-table-column>
-      <el-table-column prop="next_charge_date" label="下次扣费" width="120" />
-      <el-table-column label="倒计时" width="140">
-        <template #default="{ row }">
-          <el-tag v-if="row.expiring" type="danger" size="small">{{ row.daysUntilCharge }} 天后扣费</el-tag>
-          <span v-else>{{ row.daysUntilCharge }} 天</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="" width="70">
-        <template #default="{ row }">
-          <el-button text type="danger" size="small" @click="delSub(row)">删除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
-    <el-empty v-if="!subs.length" description="还没有订阅">
-      <el-button type="primary" @click="subOpen = true">添加订阅</el-button>
-    </el-empty>
+    <PageHeader title="订阅管理" subtitle="别让自动续费悄悄吃掉零花钱">
+      <el-button type="primary" :icon="Plus" @click="subOpen = true">添加订阅</el-button>
+    </PageHeader>
 
-    <el-dialog v-model="subOpen" title="添加订阅" width="420px">
+    <div class="card">
+      <div class="card-title">
+        <span>我的订阅</span>
+        <span class="muted">共 {{ subs.length }} 个</span>
+      </div>
+
+      <EmptyState
+        v-if="!subs.length" icon="AlarmClock" title="还没有订阅"
+        description="把自动续费都记上，扣费前心里有数"
+      >
+        <el-button type="primary" :icon="Plus" @click="subOpen = true">添加订阅</el-button>
+      </EmptyState>
+
+      <DataList v-else :rows="subs" row-key="id" size="small" empty-text="还没有订阅">
+        <el-table-column prop="name" label="名称" width="140" />
+        <el-table-column label="月费" width="100">
+          <template #default="{ row }">¥{{ row.monthly_fee }}</template>
+        </el-table-column>
+        <el-table-column prop="next_charge_date" label="下次扣费" width="120" />
+        <el-table-column label="倒计时" width="140">
+          <template #default="{ row }">
+            <span v-if="row.expiring" class="pill pill--danger">{{ row.daysUntilCharge }} 天后扣费</span>
+            <span v-else class="muted">{{ row.daysUntilCharge ?? '—' }} 天</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="" width="56" align="right">
+          <template #default="{ row }">
+            <el-dropdown trigger="click" @command="c => onRowCommand(c, row)">
+              <el-button text size="small" :icon="MoreFilled" aria-label="更多操作" />
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="delete" :icon="Delete">删除订阅</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </template>
+        </el-table-column>
+
+        <template #card="{ row }">
+          <div class="row-between">
+            <span class="flex-1 truncate">{{ row.name }}</span>
+            <b class="amount">¥{{ row.monthly_fee }}<span class="muted">/月</span></b>
+          </div>
+          <div class="row-between card-sub">
+            <span class="muted">下次 {{ row.next_charge_date || '未设置' }}</span>
+            <div class="row">
+              <span class="pill" :class="row.expiring ? 'pill--danger' : 'pill--ok'">
+                {{ row.daysUntilCharge ?? '—' }} 天后扣费
+              </span>
+              <el-dropdown trigger="click" @command="c => onRowCommand(c, row)">
+                <el-button text size="small" :icon="MoreFilled" aria-label="更多操作" />
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="delete" :icon="Delete">删除订阅</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
+          </div>
+        </template>
+      </DataList>
+    </div>
+
+    <el-dialog v-model="subOpen" title="添加订阅" width="min(420px, 92%)">
       <el-form label-width="90px">
         <el-form-item label="名称"><el-input v-model="subForm.name" /></el-form-item>
-        <el-form-item label="月费"><el-input-number v-model="subForm.monthly_fee" :min="0" style="width: 160px" /></el-form-item>
+        <el-form-item label="月费"><el-input-number v-model="subForm.monthly_fee" :min="0" class="num-field" /></el-form-item>
         <el-form-item label="下次扣费"><el-date-picker v-model="subForm.next_charge_date" type="date" value-format="YYYY-MM-DD" /></el-form-item>
       </el-form>
       <template #footer>
@@ -44,8 +84,11 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus, MoreFilled, Delete } from '@element-plus/icons-vue'
 import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
+import DataList from '../components/DataList.vue'
 
 const subs = ref([])
 const subOpen = ref(false)
@@ -69,9 +112,16 @@ async function delSub(r) {
   loadPage()
 }
 
+function onRowCommand(cmd, row) {
+  if (cmd === 'delete') delSub(row)
+}
+
 onMounted(loadPage)
 </script>
 
 <style scoped>
-.list-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-weight: 600; }
+.amount { font-variant-numeric: tabular-nums; color: var(--text-1); }
+.amount .muted { font-weight: 400; }
+.card-sub { margin-top: var(--s-2); }
+.num-field { width: 160px; }
 </style>

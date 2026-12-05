@@ -1,35 +1,121 @@
 <template>
   <div>
-    <PageHeader title="待办与 DDL" subtitle="按截止时间分组，先做今天到期的">
-      <el-button type="primary" @click="openAddTodo">＋ 添加待办</el-button>
+    <PageHeader title="待办与 DDL" subtitle="按紧急程度分组，逾期与今天到期会高亮">
+      <el-button type="primary" @click="openAddTodo">添加待办</el-button>
     </PageHeader>
 
-    <div class="exam-row">
-      <div v-for="e in exams" :key="e.id" class="exam-card" :class="{ soon: e.days <= 30 }">
-        <div class="exam-name">{{ e.name }}</div>
-        <div class="exam-days">{{ e.days < 0 ? '已考完' : `剩 ${e.days} 天` }}</div>
-        <div class="exam-date">{{ e.exam_date }}</div>
-        <el-button text size="small" type="danger" @click="delExam(e)">删除</el-button>
+    <div class="card overview">
+      <div class="overview__stat">
+        <div class="stat-num">{{ statToday }}<span class="unit">项</span></div>
+        <div class="stat-label">今日待办</div>
       </div>
-      <div class="exam-card add-exam" @click="examOpen = true">＋ 添加考试倒计时</div>
+      <div class="overview__stat">
+        <div class="stat-num overview__stat--danger">{{ statOverdue }}<span class="unit">项</span></div>
+        <div class="stat-label">已逾期</div>
+      </div>
+      <div class="overview__stat">
+        <div class="stat-num">{{ statDone }}<span class="unit">项</span></div>
+        <div class="stat-label">已完成</div>
+      </div>
     </div>
 
-    <EmptyState v-if="!todos.length" text="还没有待办，先加一件今天要完成的事">
-      <el-button type="primary" @click="openAddTodo">＋ 添加待办</el-button>
-    </EmptyState>
-    <template v-else>
-      <div v-for="g in groups" :key="g.key" class="todo-group">
-        <div class="group-header" :class="g.key">{{ g.label }}（{{ g.items.length }}）</div>
-        <div v-for="t in g.items" :key="t.id" class="todo-item" :class="{ done: t.done }">
-          <el-checkbox :model-value="!!t.done" @change="toggleTodo(t)" />
-          <span class="todo-title">{{ t.title }}</span>
-          <el-tag v-if="t.level !== 'none'" :type="tagType(t.level)" size="small">{{ t.text }}</el-tag>
-          <span class="todo-due" :title="t.due_at">{{ humanDue(t.due_at) }}</span>
-          <el-button text size="small" @click="editTodo(t)">编辑</el-button>
-          <el-button text type="danger" size="small" @click="delTodo(t)">删除</el-button>
-        </div>
+    <div class="section">
+      <div class="section__head">
+        <span class="section__title">考试倒计时</span>
       </div>
-    </template>
+      <div class="exam-row">
+        <div
+          v-for="e in exams"
+          :key="e.id"
+          class="card exam-card"
+          :class="{ 'is-soon': e.days != null && e.days >= 0 && e.days <= 7, 'is-near': e.days != null && e.days > 7 && e.days <= 30 }"
+        >
+          <div class="exam-name truncate">{{ e.name }}</div>
+          <div class="exam-days" :class="{ 'is-past': e.days < 0 }">
+            {{ e.days == null ? '日期待定' : e.days < 0 ? '已考完' : `剩 ${e.days} 天` }}
+          </div>
+          <div class="exam-date muted">{{ e.exam_date }}</div>
+          <el-button text size="small" type="danger" class="exam-del" @click="delExam(e)">删除</el-button>
+        </div>
+        <button type="button" class="exam-add" @click="examOpen = true">
+          <el-icon><Plus /></el-icon>
+          <span>添加考试倒计时</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="card todos-panel">
+      <div class="filters">
+        <button
+          v-for="op in filters"
+          :key="op.key"
+          type="button"
+          class="filter-pill"
+          :class="{ 'is-on': filter === op.key }"
+          @click="filter = op.key"
+        >
+          {{ op.label }}
+        </button>
+      </div>
+
+      <template v-for="g in groups" :key="g.key">
+        <div v-if="groupItems(g).length" class="todo-group">
+          <div class="group-head">
+            <span class="group-head__dot" :class="g.key" />
+            <span>{{ g.label }}</span>
+            <span class="pill">{{ groupItems(g).length }}</span>
+          </div>
+
+          <div class="card-list">
+            <div
+              v-for="t in groupItems(g)"
+              :key="t.id"
+              class="card-list__item todo-item"
+              :class="{ 'is-done': t.done }"
+            >
+              <button
+                type="button"
+                class="todo-check"
+                :class="{ 'is-on': t.done }"
+                :aria-label="t.done ? '标记为未完成' : '标记为完成'"
+                :aria-pressed="!!t.done"
+                @click="toggleTodo(t)"
+              >
+                <el-icon v-if="t.done"><Check /></el-icon>
+              </button>
+
+              <div class="todo-main">
+                <div class="todo-title" :title="t.title">{{ t.title }}</div>
+                <div class="todo-sub">
+                  <template v-if="t.due_at">
+                    <span class="todo-due" :class="dueTone(t)" :title="t.due_at">{{ humanDue(t.due_at) }}</span>
+                    <span v-if="isOverdue(t)" class="todo-flag">已逾期</span>
+                  </template>
+                  <span v-else class="muted">无截止时间</span>
+                </div>
+              </div>
+
+              <span v-if="t.level !== 'none'" class="pill" :class="levelPill(t.level)">{{ levelText(t.level) }}</span>
+
+              <div class="todo-actions">
+                <el-button text size="small" @click="editTodo(t)">编辑</el-button>
+                <el-button text type="danger" size="small" @click="delTodo(t)">删除</el-button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <EmptyState
+        v-if="!todos.length"
+        icon="List"
+        title="还没有待办"
+        description="添加第一条待办，把今天安排清楚"
+      >
+        <el-button type="primary" @click="openAddTodo">添加待办</el-button>
+      </EmptyState>
+      <p v-else-if="!visibleCount" class="muted empty-line">这个筛选下没有待办</p>
+    </div>
 
     <el-dialog v-model="todoEditOpen" :title="todoEditForm.id ? '编辑待办' : '添加待办'" width="380px">
       <el-form label-width="80px">
@@ -60,12 +146,20 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { get, post, put, del } from '../api'
+import { Check, Plus } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
+import { get, post, put, del } from '../api'
 
 const todos = ref([])
 const exams = ref([])
+const filter = ref('all')
+const filters = [
+  { key: 'all', label: '全部' },
+  { key: 'open', label: '未完成' },
+  { key: 'overdue', label: '逾期' },
+  { key: 'done', label: '已完成' }
+]
 
 const examOpen = ref(false)
 const examForm = reactive({ name: '', exam_date: '' })
@@ -77,7 +171,7 @@ const groups = computed(() => {
   const g = { red: [], orange: [], normal: [], none: [], done: [] }
   for (const t of todos.value) g[t.done ? 'done' : t.level].push(t)
   return [
-    { key: 'red', label: '紧急（今天到期）', items: g.red },
+    { key: 'red', label: '紧急 · 今天到期', items: g.red },
     { key: 'orange', label: '本周内', items: g.orange },
     { key: 'normal', label: '以后', items: g.normal },
     { key: 'none', label: '无截止', items: g.none },
@@ -85,9 +179,46 @@ const groups = computed(() => {
   ]
 })
 
-function tagType(level) {
-  return { red: 'danger', orange: 'warning', normal: 'info', none: 'info', done: 'success' }[level] || 'info'
+function levelPill(level) {
+  return { red: 'pill--danger', orange: 'pill--warn', normal: '', none: '' }[level] || ''
 }
+
+function levelText(level) {
+  return { red: '紧急', orange: '本周', normal: '以后' }[level] || ''
+}
+
+function pad(n) { return String(n).padStart(2, '0') }
+function todayKey() {
+  const d = new Date()
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+function isOverdue(t) {
+  if (t.done || !t.due_at) return false
+  return String(t.due_at).slice(0, 10) < todayKey()
+}
+
+function dueTone(t) {
+  if (t.done) return 'is-done'
+  if (!t.due_at) return 'is-future'
+  const day = String(t.due_at).slice(0, 10)
+  const today = todayKey()
+  if (day < today) return 'is-overdue'
+  if (day === today) return 'is-today'
+  return 'is-future'
+}
+
+function groupItems(g) {
+  if (filter.value === 'done') return g.key === 'done' ? g.items : []
+  if (filter.value === 'overdue') return g.key === 'done' ? [] : g.items.filter(t => isOverdue(t))
+  if (filter.value === 'open') return g.key === 'done' ? [] : g.items
+  return g.items
+}
+
+const statDone = computed(() => todos.value.filter(t => t.done).length)
+const statToday = computed(() => todos.value.filter(t => !t.done && String(t.due_at || '').slice(0, 10) === todayKey()).length)
+const statOverdue = computed(() => todos.value.filter(t => isOverdue(t)).length)
+const visibleCount = computed(() => groups.value.reduce((n, g) => n + groupItems(g).length, 0))
 
 async function loadPage() {
   todos.value = await get('/api/todo/todos')
@@ -110,14 +241,6 @@ function humanDue(s) {
   if (d === today) return `今天 ${t || ''}`.trim()
   if (d === tomorrow) return `明天 ${t || ''}`.trim()
   return `${d.slice(5)} ${t || ''}`.trim()
-}
-
-async function addTodo() {
-  if (!todoEditForm.title.trim()) return ElMessage.warning('请填写标题')
-  await post('/api/todo/todos', { title: todoEditForm.title, due_at: todoEditForm.due_at || null })
-  todoEditOpen.value = false
-  ElMessage.success('已添加')
-  loadPage()
 }
 
 async function toggleTodo(t) {
@@ -174,26 +297,150 @@ onMounted(loadPage)
 </script>
 
 <style scoped>
-.quick-add { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
-.exam-row { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-4);
+  margin-bottom: var(--s-5);
+}
+.overview__stat { min-width: 0; }
+.overview__stat + .overview__stat {
+  border-left: 1px solid var(--border);
+  padding-left: var(--s-4);
+}
+.overview__stat--danger { color: var(--danger-500); }
+
+.section { margin-bottom: var(--s-5); }
+.section__head { margin-bottom: var(--s-2); }
+.section__title { font-size: var(--fs-13); font-weight: 600; color: var(--text-2); }
+
+.exam-row { display: flex; gap: var(--s-3); flex-wrap: wrap; }
 .exam-card {
-  border: 1px solid var(--el-border-color); border-radius: 10px; padding: 12px 16px;
-  min-width: 130px; text-align: center; position: relative;
+  position: relative;
+  min-width: 148px;
+  padding: var(--s-3) var(--s-4);
+  text-align: center;
 }
-.exam-card.soon { border-color: var(--el-color-danger); }
-.exam-name { font-weight: 600; }
-.exam-days { font-size: 22px; color: var(--el-color-danger); font-weight: 700; margin: 4px 0; }
-.exam-date { font-size: 12px; color: var(--el-text-color-secondary); }
-.add-exam { color: var(--el-text-color-secondary); cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.todo-group { margin-bottom: 14px; }
-.group-header { font-weight: 600; margin-bottom: 6px; }
-.group-header.red { color: var(--el-color-danger); }
-.group-header.orange { color: var(--el-color-warning); }
-.todo-item {
-  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
+.exam-card.is-soon { border-color: var(--danger-500); }
+.exam-card.is-near { border-color: var(--warn-500); }
+.exam-name { font-size: var(--fs-14); font-weight: 600; color: var(--text-1); }
+.exam-days {
+  margin: var(--s-1) 0;
+  font-size: var(--fs-22);
+  font-weight: 700;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
 }
-.todo-item.done .todo-title { text-decoration: line-through; color: var(--el-text-color-secondary); }
-.todo-title { flex: 1; }
-.todo-due { font-size: 12px; color: var(--el-text-color-secondary); }
+.exam-card.is-soon .exam-days { color: var(--danger-500); }
+.exam-days.is-past { color: var(--text-3); font-size: var(--fs-16); }
+.exam-date { font-size: var(--fs-12); }
+.exam-del { margin-top: var(--s-1); }
+.exam-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+  min-width: 148px;
+  min-height: 118px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-13);
+  cursor: pointer;
+  transition: border-color var(--t-fast), color var(--t-fast), background var(--t-fast);
+}
+.exam-add:hover { border-color: var(--brand-300); color: var(--brand-600); background: var(--brand-50); }
+
+.todos-panel { padding: var(--s-4) var(--s-5) var(--s-5); }
+.filters { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-4); }
+.filter-pill {
+  height: 30px;
+  padding: 0 var(--s-3);
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  background: var(--bg-card);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  cursor: pointer;
+  transition: all var(--t-fast);
+}
+.filter-pill:hover { border-color: var(--brand-300); color: var(--brand-600); }
+.filter-pill.is-on {
+  background: var(--brand-50);
+  border-color: var(--brand-200);
+  color: var(--brand-600);
+  font-weight: 600;
+}
+
+.todo-group { margin-bottom: var(--s-5); }
+.todo-group:last-child { margin-bottom: 0; }
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+  font-size: var(--fs-13);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.group-head__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
+.group-head__dot.red { background: var(--danger-500); }
+.group-head__dot.orange { background: var(--warn-500); }
+.group-head__dot.normal { background: var(--brand-500); }
+.group-head__dot.none { background: var(--border-strong); }
+.group-head__dot.done { background: var(--ok-500); }
+
+.todo-item { display: flex; align-items: center; gap: var(--s-3); }
+.todo-check {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--bg-card);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+.todo-check:hover { border-color: var(--brand-500); }
+.todo-check.is-on { background: var(--ok-500); border-color: var(--ok-500); }
+.todo-check .el-icon { font-size: 13px; }
+
+.todo-main { flex: 1; min-width: 0; }
+.todo-title {
+  font-size: var(--fs-14);
+  line-height: 1.4;
+  color: var(--text-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.todo-item.is-done .todo-title { text-decoration: line-through; color: var(--text-3); }
+.todo-sub { display: flex; align-items: center; gap: var(--s-2); margin-top: 2px; font-size: var(--fs-12); }
+.todo-due { white-space: nowrap; }
+.todo-due.is-overdue { color: var(--danger-500); }
+.todo-due.is-today { color: var(--warn-500); }
+.todo-due.is-future, .todo-due.is-done { color: var(--text-3); }
+.todo-flag { color: var(--danger-500); font-size: var(--fs-11); }
+.todo-actions { display: flex; flex-shrink: 0; }
+.empty-line { margin: var(--s-4) 0; text-align: center; }
+
+@media (max-width: 767px) {
+  .overview { gap: var(--s-3); }
+  .overview__stat + .overview__stat { padding-left: var(--s-3); }
+  .overview .stat-num { font-size: var(--fs-22); }
+  .todos-panel { padding: var(--s-3); }
+  .todo-item { flex-wrap: wrap; }
+  .todo-main { flex-basis: calc(100% - 34px); }
+  .todo-actions { margin-left: auto; }
+  .exam-card, .exam-add { flex: 1 1 40%; min-width: 0; }
+}
 </style>

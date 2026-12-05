@@ -361,7 +361,7 @@ test('D3: 财务四子页功能完整（文件、关键逻辑与路由接线在�
     ['web/src/views/FinanceIncomePage.vue', ['addIncome', 'incomeKinds', '记一笔收入', '/api/finance/incomes']],
     ['web/src/views/FinanceAaPage.vue', ['calcAA', 'aaResult', '历史分账', '/api/finance/aa']],
     ['web/src/views/FinanceSubPage.vue', ['addSub', 'daysUntilCharge', '添加订阅', '/api/finance/subscriptions']],
-    ['web/src/views/FinanceReportPage.vue', ['renderPie', 'report-sum', '月度报表', '/api/finance/report']]
+    ['web/src/views/FinanceReportPage.vue', ['renderPie', 'report-pills', '月度报表', '/api/finance/report']]
   ]
   for (const [file, keys] of checks) {
     assert.ok(fs.existsSync(file), `${file} 应存在`)
@@ -390,9 +390,9 @@ test('E1: 财务子页路由生成（含 children 路径，点击子菜单可导
 test('E2: 财务子菜单标题样式对齐菜单项（健身/饮食风格）', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/components/AppSidebar.vue', 'utf8')
-  const m = src.match(/\.sub-fin > \.el-sub-menu__title[^}]*\}/)
+  const m = src.match(/\.sub-fin > \.el-sub-menu__title\) \{[\s\S]*?\}/)
   assert.ok(m, 'sub-fin 样式块应在位')
-  for (const k of ['height: 40px', 'line-height: 40px', 'font-size: 14px', 'color: var(--text-2)', 'padding: 0 20px']) {
+  for (const k of ['height: 40px', 'line-height: 40px', 'font-size: 13px', 'color: var(--text-2)', 'padding: 0 10px']) {
     assert.ok(m[0].includes(k), `sub-fin 样式应含 ${k}`)
   }
 })
@@ -478,19 +478,19 @@ test('G2: 首页今日课程展开多节次（不漏课）', async () => {
 test('G3: 空状态提供内置操作按钮（不再指向"右上角"）', async () => {
   const fs = await import('node:fs')
   const cases = [
-    ['web/src/views/FinancePage.vue', 'addOpen', '记一笔'],
-    ['web/src/views/FinanceIncomePage.vue', 'incOpen', '记一笔收入'],
-    ['web/src/views/FinanceSubPage.vue', 'subOpen', '添加订阅'],
-    ['web/src/views/StuffCardPage.vue', 'cardOpen', '记一笔'],
-    ['web/src/views/StuffDocsPage.vue', 'docOpen', '添加证件'],
-    ['web/src/views/StuffItemsPage.vue', 'itemOpen', '添加物品']
+    ['web/src/views/FinancePage.vue', 'addOpen = true', '记一笔'],
+    ['web/src/views/FinanceIncomePage.vue', 'incOpen = true', '记一笔收入'],
+    ['web/src/views/FinanceSubPage.vue', 'subOpen = true', '添加订阅'],
+    ['web/src/views/StuffCardPage.vue', "openCard('')", '记一笔'],
+    ['web/src/views/StuffDocsPage.vue', 'docOpen = true', '添加证件'],
+    ['web/src/views/StuffItemsPage.vue', 'itemOpen = true', '添加物品']
   ]
-  for (const [file, openVar, label] of cases) {
+  for (const [file, openExpr, label] of cases) {
     const src = fs.readFileSync(file, 'utf8')
     assert.ok(!src.includes('点击右上角'), `${file} 不应再提示点击右上角`)
-    const m = src.match(/<el-empty[\s\S]*?<\/el-empty>/)
+    const m = src.match(/<EmptyState[\s\S]*?<\/EmptyState>/)
     assert.ok(m, `${file} 空状态应含内置操作区`)
-    assert.ok(m[0].includes(`@click="${openVar} = true"`), `${file} 空状态按钮应打开 ${openVar}`)
+    assert.ok(m[0].includes(`@click="${openExpr}"`), `${file} 空状态按钮应打开 ${openExpr}`)
     assert.ok(m[0].includes(label), `${file} 空状态按钮文案应为 ${label}`)
   }
 })
@@ -509,7 +509,7 @@ test('G4: 未设预算时余额不为负数（显示未设预算）', async () =
     assert.equal(d.wallet.remaining, 0, '首页钱包未设预算时不应为负')
     assert.ok(d.wallet.spent >= 42.5)
     const fs = await import('node:fs')
-    assert.ok(fs.readFileSync('web/src/views/HomePage.vue', 'utf8').includes('未设预算'), '首页应展示未设预算')
+    assert.ok(fs.readFileSync('web/src/views/HomePage.vue', 'utf8').includes('还没设置本月预算'), '首页应展示未设预算')
     assert.ok(fs.readFileSync('web/src/views/FinancePage.vue', 'utf8').includes('未设预算'), '财务页应展示未设预算')
   } finally {
     await del(`/api/finance/expenses/${e.id}`)
@@ -607,7 +607,7 @@ test('I4: 课程时间落在节次间隙按上一节结束归整（左轴/卡片
   assert.equal(c2.height, 168, '贴节次边界的两节连排仍跨 2 节')
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/TimetablePage.vue', 'utf8')
-  assert.ok(/\.axis-month \{ height: 60px/.test(src), 'axis-month 高度 60px（对齐日期行 56+4）')
+  assert.ok(/\.axis-month \{\s*height: 60px/.test(src), 'axis-month 高度 60px（对齐日期行 56+4）')
   // R5 后：PUT periods 带杂质 → 400 拒绝（不再静默过滤丢弃）；合法 periods 正常生效
   const badPut = await put('/api/settings', { periods: [{ index: 1, start: '08:10', end: '08:55' }, { start: 'bad', end: 'x' }] })
   assert.equal(badPut.status, 400, '杂质 periods 应被拒绝（不再静默过滤）')
@@ -622,7 +622,7 @@ test('J1: 课表左侧栏显示每节起止时间（与作息表一致）', asyn
   assert.ok(m, '应找到左侧栏节次循环')
   assert.ok(m[0].includes('{{ p.start }}'), '应显示开始时间')
   assert.ok(m[0].includes('{{ p.end }}'), '应显示结束时间（起止与保存的作息表一致）')
-  assert.ok(/\.axis-time \{ display: block; font-size: 11px; line-height: 1\.25/.test(src), '两行时间紧凑排版')
+  assert.ok(/\.axis-time \{ display: block; font-size: var\(--fs-11\); line-height: 1\.3/.test(src), '两行时间紧凑排版')
 })
 test('J2: 拖拽课程按节次边界吸附（占节数保持、预览一致）', async () => {
   const { moveSection, periodSpan } = await import('../web/src/utils/grid-layout.js')
@@ -645,16 +645,17 @@ test('J2: 拖拽课程按节次边界吸附（占节数保持、预览一致）'
 test('K1: 证件页空状态隐藏头部添加按钮（不再同屏两个）', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/StuffDocsPage.vue', 'utf8')
-  assert.ok(/v-if="docs\.length" type="primary" size="small" @click="docOpen = true">添加证件/.test(src), '头部按钮应随列表为空而隐藏')
-  const m = src.match(/<el-empty[\s\S]*?<\/el-empty>/)
+  assert.ok(/v-if="docs\.length" type="primary" @click="docOpen = true">添加证件/.test(src), '头部按钮应随列表为空而隐藏')
+  const m = src.match(/<EmptyState[\s\S]*?<\/EmptyState>/)
   assert.ok(m && m[0].includes('添加证件'), '空状态内置按钮应保留')
 })
 test('K2: 首页卡片等高网格 + 健身卡开关', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
   assert.ok(/class="home-grid"/.test(src), '首页卡片应为等高网格')
-  assert.ok(/grid-template-columns: repeat\(3, 1fr\); gap: 12px; align-items: stretch/.test(src), '三列等高（stretch）')
-  assert.ok(/\.h-card \{[\s\S]*?height: 160px/.test(src), '卡片固定 160px 高度，同行等高')
+  assert.ok(/<el-row :gutter="16" class="home-grid">/.test(src), '三列等高栅格（el-row 弹性分栏）')
+  assert.ok(/<el-col v-if="cardOn\('courses'\)" :xs="24" :sm="12" :md="8">/.test(src), '三列响应式分栏（md 占 8/24）')
+  assert.ok(/\.home-card \{\s*height: 100%;\s*min-height: 168px/.test(src), '卡片高度 100% 对齐同行最高')
   assert.ok(/<el-col v-if="cardOn\('fitness'\)" :xs="24" :sm="12" :md="8">/.test(src), '训练卡应受开关控制')
   const r = await j(await fetch(`${base}/api/settings`))
   assert.equal(r.showFitnessCard, true, 'GET /api/settings 应合并默认值 showFitnessCard=true')
@@ -673,15 +674,15 @@ test('K3: 健身快速记录数字框加标签（组/次/kg）', async () => {
 test('K4: 游戏页 0 对比显示「今天还没记录」（不再误判学习占上风）', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/GamePage.vue', 'utf8')
-  assert.ok(/v-if="!weekCompare\.playMinutes && !weekCompare\.studyMinutes"[^>]*>今天还没记录/.test(src), '0 vs 0 应显示今天还没记录')
-  assert.ok(/v-else :type="weekCompare\.studyMinutes >= weekCompare\.playMinutes[\s\S]*?学习占上风，稳/.test(src), '有记录时才显示对比结论')
+  assert.ok(/if \(!playMinutes && !studyMinutes\) return '今天还没记录'/.test(src), '0 vs 0 应显示今天还没记录')
+  assert.ok(/return studyMinutes >= playMinutes \? '学习占上风' : '娱乐超标了'/.test(src), '有记录时才显示对比结论')
 })
 test('K5: 学业页无成绩显示「还没有成绩记录」（不再红字报警）', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/StudyPage.vue', 'utf8')
-  assert.ok(/!gpa\?\.totalCredits \? '还没有成绩记录'/.test(src), '无成绩应显示还没有成绩记录')
-  assert.ok(/:class="!gpa\?\.totalCredits \? 'empty'/.test(src), '无成绩状态应为中性样式（empty）')
-  assert.ok(/\.gpa-gap\.empty \{/.test(src), '应有中性样式定义')
+  assert.ok(/if \(!gpa\.value\?\.totalCredits\) return '还没有成绩记录'/.test(src), '无成绩应显示还没有成绩记录')
+  assert.ok(/const gapClass = computed\(\(\) => \{[\s\S]*?if \(!gpa\.value\?\.totalCredits\) return ''/.test(src), '无成绩状态应为中性样式（不挂彩色 pill）')
+  assert.ok(/class="pill gpa-gap" :class="gapClass"/.test(src), '中性样式应绑定到差距胶囊上')
 })
 test('K6: 导航分组默认收起（当前所在组自动展开）', async () => {
   const fs = await import('node:fs')
@@ -696,7 +697,8 @@ test('L1: 首页板块开关集中到首页（弹窗+自动保存+立即生效�
   for (const k of ['courses', 'todos', 'wallet', 'fitness', 'diet', 'habits', 'mom', 'pomo', 'game']) {
     assert.ok(new RegExp(`<el-col v-if="cardOn\\('${k}'\\)" :xs="24" :sm="12" :md="8">`).test(src), `卡片 ${k} 应受开关控制`)
   }
-  assert.ok(/首页板块/.test(src), '首页应有板块设置入口')
+  assert.ok(/@click="cardsOpen = true"/.test(src), '首页应有板块设置入口')
+  assert.ok(/<el-dialog v-model="cardsOpen" title="首页板块"/.test(src), '设置弹窗应明确为首页板块')
   assert.ok(/v-model="cardVisible\[c\.key\]" @change="toggleCard"/.test(src), '开关按下即保存')
   assert.ok(/st\.save\(\{ homeCards: JSON\.stringify\(map\) \}\)/.test(src), '开关状态持久化到 homeCards')
   assert.ok(/loadHomeCards\(\)/.test(src), '进入首页应加载开关状态')
@@ -726,19 +728,19 @@ test('L3: 设置页每个 tab 保存键只保存本页字段', async () => {
 test('L4: 校园卡/物品清单空状态隐藏头部添加按钮', async () => {
   const fs = await import('node:fs')
   const card = fs.readFileSync('web/src/views/StuffCardPage.vue', 'utf8')
-  assert.ok(/v-if="cardRows\.length" type="primary" size="small" @click="cardOpen = true">记一笔/.test(card), '校园卡头部按钮应随列表为空而隐藏')
-  const cardEmpty = card.match(/<el-empty[\s\S]*?<\/el-empty>/)
+  assert.ok(/v-if="cardRows\.length"[^>]*@click="openCard\(''\)">记一笔/.test(card), '校园卡头部按钮应随列表为空而隐藏')
+  const cardEmpty = card.match(/<EmptyState[\s\S]*?<\/EmptyState>/)
   assert.ok(cardEmpty && cardEmpty[0].includes('记一笔'), '校园卡空状态内置按钮保留')
   const items = fs.readFileSync('web/src/views/StuffItemsPage.vue', 'utf8')
-  assert.ok(/v-if="items\.length" type="primary" size="small" @click="itemOpen = true">添加物品/.test(items), '物品清单头部按钮应随列表为空而隐藏')
-  const itemsEmpty = items.match(/<el-empty[\s\S]*?<\/el-empty>/)
+  assert.ok(/v-if="items\.length" type="primary" @click="itemOpen = true">添加物品/.test(items), '物品清单头部按钮应随列表为空而隐藏')
+  const itemsEmpty = items.match(/<EmptyState[\s\S]*?<\/EmptyState>/)
   assert.ok(itemsEmpty && itemsEmpty[0].includes('添加物品'), '物品清单空状态内置按钮保留')
 })
 test('L5: 习惯页空状态添加键居中（头部按钮空时隐藏）', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/HabitsPage.vue', 'utf8')
   assert.ok(/v-if="habits\.length" type="primary" @click="openAddHabit"/.test(src), '头部按钮应随列表为空而隐藏')
-  const m = src.match(/<el-empty[\s\S]*?<\/el-empty>/)
+  const m = src.match(/<EmptyState[\s\S]*?<\/EmptyState>/)
   assert.ok(m && m[0].includes('openAddHabit'), '空状态应内置添加按钮（居中展示）')
   assert.ok(m[0].includes('还没有习惯'), '空状态文案')
 })
@@ -765,8 +767,14 @@ test('M1: 首页课程倒计时小时制 + 明天第一节', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
   assert.ok(/function countdownText\(m\) \{/.test(src), '应有倒计时格式化（小时为主）')
-  assert.ok(/v-else-if="d\.courses\?\.tomorrow"/.test(src), '今天无课应显示明天第一节')
-  assert.ok(/明天 \{\{ d\.courses\.tomorrow\.start_time \}\}-\{\{ d\.courses\.tomorrow\.end_time \}\} \{\{ d\.courses\.tomorrow\.name \}\}/.test(src), '明天课只显示时间与课程名')
+  const tomorrowBlock = src.match(/v-else-if="d\.courses\?\.tomorrow"[\s\S]*?<\/div>/)
+  assert.ok(tomorrowBlock, '今天无课应显示明天第一节')
+  assert.ok(
+    tomorrowBlock[0].includes('{{ d.courses.tomorrow.start_time }}–{{ d.courses.tomorrow.end_time }}') &&
+    tomorrowBlock[0].includes('{{ d.courses.tomorrow.name }}'),
+    '明天课只显示时间与课程名'
+  )
+  assert.ok(!tomorrowBlock[0].includes('classroom'), '明天课不应带出教室等额外信息')
 })
 test('M2: 习惯自选时间段', async () => {
   const h = await j(await post('/api/todo/habits', { name: 'M2习惯', schedule: [1, 2], start_date: '2026-12-01', end_date: '2027-01-31' }))
@@ -834,7 +842,7 @@ test('M4: 日记心情七级与语音移除', async () => {
   assert.ok(!src.includes('VoiceInput'), '日记页不应再引用语音输入')
   assert.ok(!src.includes('点麦克风'), 'placeholder 不应再提示语音')
   assert.ok(/\['😭', '😢', '😕', '😐', '🙂', '😄', '🤩'\]/.test(src), '心情应升级为七级')
-  assert.ok(/min: 1, max: 7, interval: 1/.test(src), '情绪曲线 y 轴刻度应为整数 1-7')
+  assert.ok(/min: 1,\s*max: 7,\s*interval: 1/.test(src), '情绪曲线 y 轴刻度应为整数 1-7')
 })
 test('N1: 导航家人栏常驻并可点击直接添加家人', async () => {
   const fs = await import('node:fs')
@@ -1135,7 +1143,7 @@ test('Q4: dashboard family 数组（每家人一条）', async () => {
   assert.equal(d.mom.member, '爸爸', 'mom 字段兼容 = family[0]')
   const fs2 = await import('node:fs')
   const src = fs2.readFileSync('web/src/views/HomePage.vue', 'utf8')
-  assert.ok(src.includes('family-multi'), '首页家人卡应支持多家人分块')
+  assert.ok(/v-if="\(d\.mom\?\.family\?\.length \|\| 0\) > 1"[\s\S]*?v-for="f in d\.mom\.family"[\s\S]*?family-line/.test(src), '首页家人卡应支持多家人分块')
 })
 test('R1: 番茄钟时长校验 1-180（不传默认 25）', async () => {
   const r1 = await post('/api/todo/pomodoros', { minutes: -30 })
@@ -1405,10 +1413,12 @@ test('W1: 证件卡片三分支展示（无 null 字样）', async () => {
   // 前端三分支结构断言
   const fs2 = await import('node:fs')
   const src = fs2.readFileSync('web/src/views/StuffDocsPage.vue', 'utf8')
-  assert.ok(src.includes('v-if="!d.expire_date">长期有效'), '无有效期分支')
-  assert.ok(src.includes('已过期 {{ Math.abs(d.daysUntil) }} 天'), '已过期分支（abs 正数）')
-  assert.ok(src.includes('剩 {{ d.daysUntil }} 天'), '未过期分支')
-  assert.ok(!/剩 \$\{d\.daysUntil\} 天.*null/.test(src), '不应出现 null 拼接')
+  const docDays = src.match(/<div class="stat-num doc-days"[\s\S]*?<\/div>/)
+  assert.ok(docDays, '证件卡应有剩余天数区域')
+  assert.ok(/d\.expire_date \? Math\.abs\(d\.daysUntil\) : '∞'/.test(docDays[0]), '无有效期分支显示 ∞')
+  assert.ok(/d\.expired \? '天前已过期' : '天后到期'/.test(docDays[0]), '已过期分支（abs 正数）与未过期分支')
+  assert.ok(/长期有效/.test(docDays[0]), '无有效期分支文案')
+  assert.ok(!/null/.test(docDays[0]), '不应出现 null 拼接')
   await del(`/api/stuff/documents/${r1.id}`)
   await del(`/api/stuff/documents/${r2.id}`)
   await del(`/api/stuff/documents/${r3.id}`)
@@ -1525,40 +1535,46 @@ test('Y1: settings 密钥脱敏与掩码防护', async () => {
 test('Y2: 移动端响应式（抽屉侧栏/单列九宫格/表格横滚/日期完整）', async () => {
   const fs = await import('node:fs')
   const app = fs.readFileSync('web/src/App.vue', 'utf8')
-  assert.ok(/@media \(max-width: 768px\)/.test(app), 'App.vue 应有 768px 断点')
+  assert.ok(/@media \(max-width: 767px\)/.test(app), 'App.vue 应有手机断点')
   assert.ok(/drawerOpen/.test(app), '应有抽屉开合状态')
   assert.ok(/side-mask/.test(app), '应有抽屉遮罩')
   assert.ok(/hamburger/.test(app), '应有汉堡按钮')
   assert.ok(/translateX\(-100%\)/.test(app), '侧栏默认应移出屏幕')
   assert.ok(/drawerOpen\.value = false/.test(app), '路由跳转应自动收起抽屉')
-  assert.ok(/el-table__inner-wrapper/.test(app) && /overflow-x:\s*auto/.test(app), '表格内部应可横向滑动')
+  const list = fs.readFileSync('web/src/components/DataList.vue', 'utf8')
+  assert.ok(/<el-table v-if="!isMobile"/.test(list), '桌面端才渲染表格')
+  assert.ok(/v-else class="card-list"/.test(list), '手机端应改为卡片流')
+  assert.ok(/<slot name="card"/.test(list), '卡片流应提供 #card 插槽')
+  const stuff = fs.readFileSync('web/src/views/StuffItemsPage.vue', 'utf8')
+  assert.ok(/<template #card/.test(stuff), '列表页应提供手机端卡片内容（不再横向滚动表格）')
+  assert.ok(!/el-table__inner-wrapper/.test(app), 'App.vue 不应再有表格横向滚动 hack')
   const home = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
   const media = home.match(/@media \(max-width: 767px\) \{[\s\S]*\}/)
-  assert.ok(media, 'HomePage 应有 767px 断点')
-  assert.ok(/grid-template-columns:\s*1fr/.test(media[0]), '九宫格应单列')
-  assert.ok(/overview/.test(media[0]), '顶部概览区应有移动端样式')
+  assert.ok(media, 'HomePage 应有手机断点')
+  assert.ok(/\.overview \{ flex-direction: column/.test(media[0]), '顶部应纵向排列')
+  assert.ok(/:xs="24"/.test(home), '九宫格卡片应单列（Element 响应式栅格）')
   assert.ok(!/style="width: 260px"/.test(home), '心情输入不应固定 260px（防溢出）')
 
 })
 test('Z2: 财务页分类卡响应式栅格 + 按钮移入总览卡', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/FinancePage.vue', 'utf8')
-  assert.ok(/<el-row class="cat-row" :gutter="10">/.test(src), '分类卡应独立成 el-row')
-  assert.ok(/:xs="12" :sm="8" :md="8" :lg="8"/.test(src), '分类卡应为响应式栅格（2/3 列，桌面 2×3）')
+  assert.ok(/<el-row class="cat-row" :gutter="12">/.test(src), '分类卡应独立成 el-row')
+  assert.ok(/:xs="12" :sm="8" :md="4"/.test(src), '分类卡应为响应式栅格（2/3/6 列）')
   assert.ok(/<el-col v-for="c in budget\?\.categories[\s\S]*?class="cat-card"/.test(src), 'cat-card 应在 el-col 内')
-  const actions = src.match(/<div class="total-actions">[\s\S]*?<\/div>/)
-  assert.ok(actions && actions[0].includes('记一笔') && actions[0].includes('设置预算'), '两个按钮应移入总览卡 total-actions')
-  assert.ok(/\.total-actions \{ position: absolute/.test(src), '按钮组应绝对定位右上角')
+  const header = src.match(/<PageHeader[\s\S]*?<\/PageHeader>/)
+  assert.ok(header && header[0].includes('记一笔') && header[0].includes('设置预算'), '两个按钮应收入 PageHeader 操作区')
   assert.ok(!/add-btn/.test(src), '旧混排按钮类 add-btn 应删除')
 })
 test('Z3: 习惯页 7 点图例（星期缩写/今天描边/title 提示）', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/HabitsPage.vue', 'utf8')
-  assert.ok(/class="dot-label">\{\{ c\.label \}\}<\/span>/.test(src), '每个点应有星期缩写标签')
-  assert.ok(/:class="\{ on: c\.checked, today: c\.today \}"/.test(src), '点应支持今天描边状态类')
-  assert.ok(/:title="`\$\{c\.label\} \$\{c\.checked \? '已打卡' : '未打卡'\}`"/.test(src), '点应有「X 已/未打卡」title 提示')
-  assert.ok(/\.dot-label \{ font-size: 11px; color: var\(--el-text-color-secondary\)/.test(src), '标签应 11px 灰色')
-  assert.ok(/\.dot\.today \{ outline: 2px solid/.test(src), '今天的点应有描边样式')
+  assert.ok(/class="day__label">\{\{ c\.label \}\}<\/span>/.test(src), '每个点应有星期缩写标签')
+  assert.ok(/:class="\{ 'is-on': c\.checked, 'is-today': c\.today \}"/.test(src), '点应支持今天描边状态类')
+  assert.ok(/:aria-label="`\$\{c\.label\} \$\{c\.checked \? '已打卡' : '未打卡'\}`"/.test(src), '点应有「X 已/未打卡」无障碍提示')
+  assert.ok(/:title="c\.today \? '点击切换今日打卡' : '只能打卡今天'"/.test(src), '点应有可点/只读提示')
+  assert.ok(/\.day__label \{ font-size: var\(--fs-11\); color: var\(--text-3\)/.test(src), '标签应 11px 灰色')
+  assert.ok(/\.day__dot\.is-today \{ box-shadow: 0 0 0 2px/.test(src), '今天的点应有描边样式')
   assert.ok(/today: i === 0/.test(src), 'last7 应标记末项（今天）')
   assert.ok(!/out\.push\(dates\.has\(/.test(src), 'last7 不应再返回裸布尔数组')
 })
@@ -1627,22 +1643,26 @@ test('W4: 健康图拆两张（血压固定量程+正常区间 / 血糖心率双
 test('Y3: 手机端三处（设置 tab 横滑/习惯行纵排/三餐卡单列+选择器独占行）', async () => {
   const fs = await import('node:fs')
   const settings = fs.readFileSync('web/src/views/SettingsPage.vue', 'utf8')
-  assert.ok(/\.set-tabs :deep\(\.el-tabs__nav-scroll\) \{ overflow-x: auto; \}/.test(settings), '设置页 tab 应横向可滑（8 个 tab 全部可达）')
-  assert.ok(/\.set-tabs :deep\(\.el-form-item__label\) \{ width: auto !important;/.test(settings), '设置表单 label 应上置（接口地址值不被裁）')
+  assert.ok(/<div v-if="isMobile" class="settings-mobile-nav">/.test(settings), '设置页手机端应有分组选择器（9 个分组全部可达）')
+  assert.ok(/<el-select v-model="tab"[\s\S]*?<el-option v-for="t in tabs"/.test(settings), '手机端应用下拉切换分组')
+  assert.ok(/:tab-position="isMobile \? 'top' : 'left'"/.test(settings), '桌面左栏 / 手机顶部')
+  assert.ok(/\.set-tabs--mobile :deep\(\.el-tabs__header\) \{ display: none; \}/.test(settings), '手机端应隐藏横向 tab 头')
+  assert.ok(/labelPosition: 'top', labelWidth: 'auto'/.test(settings), '设置表单 label 应上置（接口地址值不被裁）')
   const habits = fs.readFileSync('web/src/views/HabitsPage.vue', 'utf8')
   assert.ok(/class="habit-actions"/.test(habits), '习惯行按钮应有独立操作区容器')
-  assert.ok(/\.habit-row \{ flex-direction: column; align-items: stretch; \}/.test(habits), '习惯行窄屏应纵向堆叠')
-  assert.ok(/\.habit-name \{ white-space: normal; word-break: break-word;/.test(habits), '习惯名应允许换行（不竖排单字）')
+  assert.ok(/<el-col[^>]*:xs="24"[^>]*class="habit-col"/.test(habits), '习惯卡窄屏应单列')
+  assert.ok(/\.habit-foot \{ flex-wrap: wrap; \}/.test(habits), '习惯卡底部操作应换行不挤压')
+  assert.ok(/\.habit-name \{[^}]*word-break: break-word/.test(habits), '习惯名应允许换行（不竖排单字）')
   const diet = fs.readFileSync('web/src/views/DietPage.vue', 'utf8')
-  assert.ok(/:xs="24" :sm="8"/.test(diet), '三餐卡窄屏应单列（不再三列挤压）')
+  assert.ok(/:xs="24" :sm="12" :md="8"/.test(diet), '三餐卡窄屏应单列（不再三列挤压）')
   assert.ok(/\.meal-actions \{ flex-wrap: wrap; \}/.test(diet), '三餐行应允许换行')
-  assert.ok(/\.meal-actions \.el-select \{ flex: 1 1 100% !important; \}/.test(diet), '食物选择器应独占一行（+ 按钮不超出屏幕）')
+  assert.ok(/\.meal-select \{ flex: 1 1 100%; \}/.test(diet), '食物选择器应独占一行（+ 按钮不超出屏幕）')
 })
 test('X4: 「支持语音」文案条件渲染（asrKey 空时整句不渲染）', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/FamilyPage.vue', 'utf8')
-  assert.ok(/<span class="sec-sub" v-if="asrConfigured">支持语音：点麦克风说"135 85"<\/span>/.test(src), '支持语音说明应随 asrConfigured 条件渲染')
-  assert.ok(!/<span class="sec-sub">支持语音/.test(src), '不应再有无条件的支持语音说明')
+  assert.ok(/<span class="muted" v-if="asrConfigured">支持语音：点麦克风说“135 85”<\/span>/.test(src), '支持语音说明应随 asrConfigured 条件渲染')
+  assert.ok(!/<span class="muted">支持语音/.test(src), '不应再有无条件的支持语音说明')
   assert.ok(/asrConfigured\.value = \!\!String\(s\.asrKey \|\| ''\)\.trim\(\)/.test(src), 'asrKey 判空应按非空字符串（兼容 Y1 掩码）')
 })
 test('Z6: 番茄钟未开始时不显示「放弃」按钮', async () => {
@@ -1654,7 +1674,7 @@ test('Z6: 番茄钟未开始时不显示「放弃」按钮', async () => {
 test('Z7: 饮食页环形进度入卡片容器（与目标卡等高对齐）', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/DietPage.vue', 'utf8')
-  assert.ok(/<div class="ring-box">[\s\S]*?<el-progress type="dashboard"[\s\S]*?<\/div>/.test(src), '环形进度应有卡片容器包裹')
-  assert.ok(/\.ring-box \{[\s\S]*?border: 1px solid/.test(src), '环形容器应有边框背景（不悬空）')
-  assert.ok(/\.diet-top \{ display: flex; gap: 24px; align-items: stretch;/.test(src), 'diet-top 应 stretch 等高（底部对齐）')
+  assert.ok(/<div class="card today-card">[\s\S]*?<div class="today-ring">[\s\S]*?<el-progress type="dashboard"/.test(src), '环形进度应在 today-card 卡片容器内')
+  assert.ok(/\.today-ring \{[^}]*display: flex; align-items: center; justify-content: center/.test(src), '环形进度应在卡片内居中（不悬空）')
+  assert.ok(/\.today-card \{[^}]*display: flex; align-items: stretch/.test(src), '今日目标与环形进度应 stretch 等高（底部对齐）')
 })

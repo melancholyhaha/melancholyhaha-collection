@@ -1,22 +1,35 @@
 <template>
-  <div class="side-inner">
-    <div class="brand">
-      <div class="brand-logo">生</div>
-      <div class="brand-meta">
-        <div class="brand-name">生活管家</div>
-        <div class="brand-date">{{ todayText }}</div>
+  <div class="sidebar">
+    <!-- 品牌区 -->
+    <div class="brand" :class="{ 'brand--rail': rail }">
+      <div class="brand__mark">
+        <el-icon><House /></el-icon>
+      </div>
+      <div v-if="!rail" class="brand__text">
+        <span class="brand__name">生活管家</span>
+        <span class="brand__date">{{ todayText }}</span>
       </div>
     </div>
-    <el-menu router :default-active="route.path" :default-openeds="openGroups" :collapse="isTablet" :collapse-transition="false" class="sidebar-menu">
+
+    <el-menu
+      router
+      :default-active="route.path"
+      :default-openeds="openGroups"
+      :collapse="rail"
+      :collapse-transition="false"
+      class="sidebar-menu"
+    >
       <el-menu-item index="/">
         <el-icon><component :is="Icons.HomeFilled" /></el-icon>
-        <span>首页</span>
+        <template #title><span class="menu-text">首页</span></template>
       </el-menu-item>
+
       <el-sub-menu v-for="(items, g) in groups" :key="g" :index="g" class="group-sub">
         <template #title>
-          <el-icon><component :is="GROUP_ICONS[g] || Icons.Menu" /></el-icon>
-          <span class="group-title">{{ g }}</span>
+          <el-icon><component :is="Icons[GROUP_ICONS[g]] || Icons.Menu" /></el-icon>
+          <span class="menu-text group-title">{{ g }}</span>
         </template>
+
         <template v-for="i in items" :key="i.path">
           <el-sub-menu v-if="i.children && i.children.length" :index="'sub-' + i.path" class="sub-fin">
             <template #title>
@@ -25,22 +38,25 @@
             </template>
             <el-menu-item v-for="c in i.children" :key="c.path" :index="c.path">
               <el-icon><component :is="Icons[c.icon] || Icons.Menu" /></el-icon>
-              <span class="menu-text">{{ c.name }}</span>
+              <template #title><span class="menu-text">{{ c.name }}</span></template>
             </el-menu-item>
           </el-sub-menu>
+
           <div v-else-if="i.add" class="family-add-item" @click="onAddFamily">
             <el-icon><component :is="Icons.Plus" /></el-icon>
             <span class="menu-text">＋ 添加家人</span>
           </div>
+
           <el-menu-item v-else :index="i.path">
             <el-icon><component :is="Icons[i.icon] || Icons.Menu" /></el-icon>
-            <span class="menu-text">{{ i.name }}</span>
+            <template #title><span class="menu-text">{{ i.name }}</span></template>
           </el-menu-item>
         </template>
       </el-sub-menu>
-      <el-menu-item index="/settings">
+
+      <el-menu-item index="/settings" class="settings-item">
         <el-icon><component :is="Icons.Setting" /></el-icon>
-        <span>设置</span>
+        <template #title><span class="menu-text">设置</span></template>
       </el-menu-item>
     </el-menu>
   </div>
@@ -49,40 +65,44 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { useBreakpoint } from '../composables/useBreakpoint'
 import * as Icons from '@element-plus/icons-vue'
 import { NAV_ITEMS, GROUP_ICONS } from '../nav-items.js'
 import { useSettingsStore } from '../stores/settings'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { toMemberArray } from '../utils/member.js'
 
+defineProps({ rail: { type: Boolean, default: false } })
+
 const route = useRoute()
-const { isTablet } = useBreakpoint()
 const st = useSettingsStore()
 if (!st.loaded) st.load()
 
-const WEEK = ['日', '一', '二', '三', '四', '五', '六']
-const todayText = (() => {
-  const n = new Date()
-  return `${n.getMonth() + 1}月${n.getDate()}日 周${WEEK[n.getDay()]}`
-})()
+const todayText = computed(() => {
+  const d = new Date()
+  const w = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()]
+  return `${d.getMonth() + 1} 月 ${d.getDate()} 日 · ${w}`
+})
 
+// 家人组动态项（设置里添加的家人，默认无）
 const familyItems = computed(() => {
   return toMemberArray(st.s.familyMembers).map(n => ({ path: `/family/${encodeURIComponent(n)}`, name: n, icon: 'User', group: '家人' }))
 })
 
 const groups = computed(() => {
   const g = {}
+  // 家人组常驻：已添加家人 + 固定「＋ 添加家人」入口（默认空也能点着加）
   for (const i of [...NAV_ITEMS.filter(x => x.path !== '/'), ...familyItems.value, { path: '__add-family__', name: '＋ 添加家人', icon: 'Plus', group: '家人', add: true }]) (g[i.group] = g[i.group] || []).push(i)
   return g
 })
 
+// 默认收起：只展开当前路由所在分组，菜单层级保持清爽
 const openGroups = computed(() => {
   if (route.path.startsWith('/family/')) return ['家人']
   const cur = NAV_ITEMS.find(x => x.path === route.path || (x.children || []).some(c => c.path === route.path))
   return cur ? [cur.group] : []
 })
 
+// 导航里直接添加家人（不必去设置页）
 async function onAddFamily() {
   try {
     const { value } = await ElMessageBox.prompt('输入家人称呼（如：妈妈、爸爸）', '添加家人', {
@@ -102,53 +122,58 @@ async function onAddFamily() {
 </script>
 
 <style scoped>
-.side-inner {
-  height: 100vh;
+.sidebar {
   display: flex;
   flex-direction: column;
+  height: 100vh;
   background: var(--bg-card);
 }
+
+/* 品牌区 */
 .brand {
   display: flex;
   align-items: center;
-  gap: var(--s-3);
-  padding: var(--s-4) var(--s-4);
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
+  gap: 10px;
+  padding: 18px 16px 14px;
+  min-height: 64px;
 }
-.brand-logo {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: var(--brand-500);
+.brand--rail { justify-content: center; padding: 16px 0 12px; }
+.brand__mark {
+  width: 32px; height: 32px; flex-shrink: 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--brand-500), var(--brand-600));
   color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-  font-weight: 700;
-  flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 17px;
+  box-shadow: 0 4px 10px rgba(91, 124, 250, .28);
 }
-.brand-name { font-size: 14px; font-weight: 600; color: var(--text-1); line-height: 1.2; }
-.brand-date { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+.brand__text { display: flex; flex-direction: column; min-width: 0; }
+.brand__name { font-size: 14px; font-weight: 650; color: var(--text-1); letter-spacing: .01em; }
+.brand__date { font-size: 11px; color: var(--text-3); margin-top: 1px; white-space: nowrap; }
 
+/* 菜单 */
 .sidebar-menu {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 8px 8px;
   border-right: none;
   background: transparent;
-  padding: var(--s-2);
 }
-.sidebar-menu :deep(.el-menu-item) {
+.sidebar-menu :deep(.el-menu-item),
+.sidebar-menu :deep(.sub-fin > .el-sub-menu__title),
+.sidebar-menu :deep(.group-sub > .el-sub-menu__title) {
   height: 40px;
   line-height: 40px;
+  margin: 1px 0;
+  padding: 0 10px !important;
   border-radius: var(--r-sm);
-  margin: 2px 0;
-  padding-left: 20px;
+  font-size: 13px;
   color: var(--text-2);
 }
-.sidebar-menu :deep(.el-menu-item:hover) {
-  background: var(--bg-subtle);
+.sidebar-menu :deep(.el-menu-item:hover),
+.sidebar-menu :deep(.el-sub-menu__title:hover) {
+  background: var(--bg-hover);
   color: var(--text-1);
 }
 .sidebar-menu :deep(.el-menu-item.is-active) {
@@ -156,51 +181,73 @@ async function onAddFamily() {
   color: var(--brand-600);
   font-weight: 600;
 }
-.sidebar-menu :deep(.el-icon) { font-size: 16px; width: 16px; }
-.sidebar-menu :deep(.el-menu-item .el-icon),
-.sidebar-menu :deep(.sub-fin .el-sub-menu__title .el-icon) { margin-right: 10px; }
-
-.sidebar-menu :deep(.sub-fin > .el-sub-menu__title) {
-  height: 40px;
-  line-height: 40px;
-  border-radius: var(--r-sm);
-  margin: 2px 0;
-  padding: 0 20px;
-  font-size: 14px;
-  color: var(--text-2);
-  letter-spacing: normal;
+.sidebar-menu :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
+  color: var(--brand-600);
 }
-.sidebar-menu :deep(.sub-fin .el-menu-item) { padding-left: 36px !important; }
-
-.sidebar-menu :deep(.sub-fin > .el-sub-menu__title:hover) {
-  background: var(--bg-subtle);
-  color: var(--text-1);
+.sidebar-menu :deep(.el-icon) {
+  font-size: 16px;
+  width: 18px;
+  margin-right: 10px;
+  flex-shrink: 0;
+}
+.sidebar-menu :deep(.el-menu--inline) {
+  padding-left: 0;
+}
+.sidebar-menu :deep(.el-menu--inline .el-menu-item) {
+  padding-left: 34px !important;
+  font-size: 13px;
 }
 
+/* 分组标题：小字、字距拉开 */
 .sidebar-menu :deep(.group-sub > .el-sub-menu__title) {
   height: 32px;
   line-height: 32px;
-  margin-top: var(--s-2);
+  margin-top: 10px;
+  color: var(--text-3);
   font-size: 11px;
   font-weight: 600;
-  color: var(--text-3);
-  letter-spacing: .04em;
+  letter-spacing: .06em;
 }
-.sidebar-menu :deep(.group-sub > .el-sub-menu__title .el-icon) { font-size: 12px; width: 12px; }
+.sidebar-menu :deep(.group-sub > .el-sub-menu__title .el-icon) {
+  font-size: 14px;
+  color: var(--text-3);
+}
 
+/* 财务二级：与普通项同款 */
+.sidebar-menu :deep(.sub-fin > .el-sub-menu__title) {
+  height: 40px; line-height: 40px;
+  font-size: 13px; color: var(--text-2); letter-spacing: normal;
+  padding: 0 10px;
+}
+.sidebar-menu :deep(.sub-fin .el-menu-item) { padding-left: 34px !important; }
+
+/* 「＋ 添加家人」与普通菜单项一致 */
 .family-add-item {
   height: 40px;
-  border-radius: var(--r-sm);
-  margin: 2px 0;
-  padding: 0 20px;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-2);
+  padding: 0 10px 0 34px;
+  margin: 1px 0;
+  border-radius: var(--r-sm);
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 0;
-  box-sizing: border-box;
+  gap: 10px;
+  transition: background var(--t-fast), color var(--t-fast);
 }
-.family-add-item .el-icon { font-size: 16px; margin-right: 10px; }
-.family-add-item:hover { background: var(--bg-subtle); color: var(--brand-600); }
+.family-add-item:hover { background: var(--bg-hover); color: var(--brand-600); }
+.family-add-item .el-icon { font-size: 16px; }
+
+.settings-item { margin-top: 6px !important; }
+
+/* 平板图标条：只留图标 */
+.sidebar-menu.el-menu--collapse { width: 100%; }
+.sidebar-menu.el-menu--collapse :deep(.el-sub-menu__title),
+.sidebar-menu.el-menu--collapse :deep(.el-menu-item) {
+  padding: 0 !important;
+  justify-content: center;
+}
+.sidebar-menu.el-menu--collapse :deep(.el-icon) { margin-right: 0; }
+.sidebar-menu.el-menu--collapse :deep(.el-menu-tooltip__trigger) { padding: 0 !important; }
+.sidebar-menu.el-menu--collapse :deep(.group-sub > .el-sub-menu__title) { margin-top: 4px; }
 </style>

@@ -1,23 +1,68 @@
 <template>
   <div>
-    <PageHeader title="游戏 · 娱乐" subtitle="玩得开心，也守住今天的时间预算" />
+    <PageHeader title="游戏 · 娱乐" subtitle="自己定的预算，自己守着">
+      <template #meta>
+        <div class="row meta-row">
+          <span class="pill">今日 {{ budget.played }} / {{ budget.budget }} 分钟</span>
+          <span class="pill" :class="budget.over ? 'pill--danger' : 'pill--ok'">{{ budget.over ? '已超时' : '预算内' }}</span>
+          <span class="pill" :class="weekCompare.studyMinutes >= weekCompare.playMinutes ? 'pill--ok' : 'pill--warn'">{{ compareText }}</span>
+        </div>
+      </template>
+    </PageHeader>
 
-    <!-- 预算横条 + 周对比 -->
-    <div class="budget-bar" :class="{ over: budget.over }">
-      <span>今日游戏</span>
-      <el-progress :percentage="budgetPct" :color="budget.over ? 'var(--danger-500)' : 'var(--brand-500)'" style="flex: 1" />
-      <span class="budget-num">{{ budget.played }} / {{ budget.budget }} 分钟</span>
-      <el-tag v-if="budget.over" type="danger">已超时</el-tag>
-    </div>
-    <div class="compare-bar">
-      <span>本周对比</span>
-      <span class="play">娱乐 {{ weekCompare.playMinutes }} 分钟</span>
-      <span class="study">学习 {{ weekCompare.studyMinutes }} 分钟</span>
-      <el-tag v-if="!weekCompare.playMinutes && !weekCompare.studyMinutes" type="info" size="small">今天还没记录</el-tag>
-      <el-tag v-else :type="weekCompare.studyMinutes >= weekCompare.playMinutes ? 'success' : 'danger'" size="small">
-        {{ weekCompare.studyMinutes >= weekCompare.playMinutes ? '学习占上风，稳' : '娱乐超标了，注意！' }}
-      </el-tag>
-    </div>
+    <el-row :gutter="12" class="grid-row">
+      <el-col :xs="24" :sm="12" :md="8">
+        <div class="card">
+          <div class="card-title">
+            <span>今日游戏时长</span>
+            <span class="pill" :class="budget.over ? 'pill--danger' : 'pill--brand'">{{ budgetPct }}%</span>
+          </div>
+          <div class="stat-num">{{ budget.played }}<span class="unit">分钟 / 上限 {{ budget.budget }}</span></div>
+          <el-progress
+            class="budget-progress"
+            :percentage="budgetPct"
+            :stroke-width="8"
+            :show-text="false"
+            :color="budget.over ? 'var(--danger-500)' : 'var(--brand-500)'"
+          />
+        </div>
+      </el-col>
+
+      <el-col :xs="24" :sm="12" :md="8">
+        <div class="card">
+          <div class="card-title">
+            <span>本周对比</span>
+            <span class="pill">{{ weekCompare.playMinutes + weekCompare.studyMinutes === 0 ? '还没记录' : '本周合计' }}</span>
+          </div>
+          <div class="share-row">
+            <div>
+              <div class="stat-num">{{ weekCompare.playMinutes }}<span class="unit">分钟娱乐</span></div>
+            </div>
+            <div>
+              <div class="stat-num">{{ weekCompare.studyMinutes }}<span class="unit">分钟学习</span></div>
+            </div>
+          </div>
+        </div>
+      </el-col>
+
+      <el-col :xs="24" :sm="24" :md="8">
+        <div class="card">
+          <div class="card-title">
+            <span>计时</span>
+            <span class="pill" :class="timer.gameId ? 'pill--brand' : ''">{{ timer.gameId ? '计时中' : '空闲' }}</span>
+          </div>
+          <template v-if="timer.gameId">
+            <div class="timer-state">{{ timerText }}</div>
+            <div class="stat-label stat-sub truncate">{{ timerName }}</div>
+            <el-button type="danger" size="small" class="timer-btn" @click="stopTimer">停止并记录</el-button>
+          </template>
+          <template v-else>
+            <div class="stat-label stat-sub">未开始</div>
+            <div class="stat-label stat-sub">在游戏库里点「开始计时」</div>
+          </template>
+        </div>
+      </el-col>
+    </el-row>
 
     <el-tabs v-model="tab">
       <!-- 游戏库 -->
@@ -31,24 +76,20 @@
             <el-radio-button value="dropped">弃坑</el-radio-button>
           </el-radio-group>
           <el-button type="primary" size="small" @click="gameOpen = true">添加游戏</el-button>
-          <div v-if="timer.gameId" class="timer-live">
-            正在计时：{{ timerName }} {{ timerText }}
-            <el-button type="danger" size="small" @click="stopTimer">停止并记录</el-button>
-          </div>
         </div>
-        <EmptyState v-if="!filteredGames.length" text="游戏库还是空的，添加一个开始记录">
-          <el-button type="primary" @click="gameOpen = true">添加游戏</el-button>
-        </EmptyState>
-        <el-row v-else :gutter="12">
-          <el-col v-for="g in filteredGames" :key="g.id" :xs="24" :sm="12" :md="8" style="margin-bottom: 12px">
-            <div class="card game-card">
-              <div class="game-head">
-                <b>{{ g.name }}</b>
-                <el-tag size="small" :type="statusType(g.status)">{{ g.statusName }}</el-tag>
+
+        <el-row v-if="filteredGames.length" :gutter="12" class="grid-row">
+          <el-col v-for="g in filteredGames" :key="g.id" :xs="24" :sm="12" :md="8">
+            <div class="card card-hover game-card">
+              <div class="card-title">
+                <span class="truncate">{{ g.name }}</span>
+                <span class="pill" :class="statusPill(g.status)">{{ g.statusName }}</span>
               </div>
-              <div class="game-meta">
-                累计 {{ fmtMin(g.total_minutes) }} · 今日 {{ g.today_minutes }} 分钟
-                <template v-if="g.platform"> · {{ g.platform }}</template>
+              <p class="game-meta">
+                累计 {{ fmtMin(g.total_minutes) }}<template v-if="g.platform"> · {{ g.platform }}</template>
+              </p>
+              <div class="row game-pills">
+                <span class="pill pill--brand">今日 {{ g.today_minutes }} 分钟</span>
               </div>
               <div class="game-btns">
                 <el-button size="small" type="primary" :disabled="!!timer.gameId" @click="startTimer(g)">开始计时</el-button>
@@ -69,28 +110,42 @@
             </div>
           </el-col>
         </el-row>
+        <EmptyState
+          v-else
+          icon="Trophy"
+          title="游戏库还空着"
+          description="把在玩和想玩的记下来，时长才有地方落。"
+        >
+          <el-button type="primary" @click="gameOpen = true">添加游戏</el-button>
+        </EmptyState>
       </el-tab-pane>
-
-      <!-- 追剧 -->
       <el-tab-pane label="追剧" name="shows">
         <div class="lib-bar">
           <el-button type="primary" size="small" @click="showOpen = true">添加剧集</el-button>
         </div>
-        <el-row :gutter="12">
-          <el-col v-for="s in shows" :key="s.id" :xs="24" :sm="12" :md="8" style="margin-bottom: 12px">
-            <div class="card">
-              <div class="game-head">
-                <b>{{ s.name }}</b>
-                <el-tag size="small">S{{ s.season }}E{{ s.episode }}</el-tag>
+        <el-row v-if="shows.length" :gutter="12" class="grid-row">
+          <el-col v-for="s in shows" :key="s.id" :xs="24" :sm="12" :md="8">
+            <div class="card card-hover game-card">
+              <div class="card-title">
+                <span class="truncate">{{ s.name }}</span>
+                <span class="pill pill--brand">S{{ s.season }}E{{ s.episode }}</span>
               </div>
-              <div class="game-meta" v-if="s.note">{{ s.note }}</div>
+              <p v-if="s.note" class="game-meta clamp-2">{{ s.note }}</p>
               <div class="game-btns">
-                <el-button size="small" type="success" @click="nextEp(s)">▶ 下次接着看 S{{ s.season }}E{{ s.episode + 1 }}</el-button>
+                <el-button size="small" type="primary" @click="nextEp(s)">下次看 S{{ s.season }}E{{ s.episode + 1 }}</el-button>
                 <el-button size="small" type="danger" text @click="delShow(s)">删</el-button>
               </div>
             </div>
           </el-col>
         </el-row>
+        <EmptyState
+          v-else
+          icon="Film"
+          title="还没有在追的剧"
+          description="记下看到第几集，下回打开就接得上。"
+        >
+          <el-button type="primary" @click="showOpen = true">添加剧集</el-button>
+        </EmptyState>
       </el-tab-pane>
 
       <!-- 心愿单 -->
@@ -99,9 +154,9 @@
           <el-input v-model="newWish.name" placeholder="想买的游戏" style="width: 200px" />
           <el-input v-model="newWish.note" placeholder="备注（等打折）" style="width: 220px" />
           <el-button type="primary" @click="addWish">加入心愿单</el-button>
-
         </div>
-        <el-table :data="wishlist" size="small" style="max-width: 560px">
+
+        <DataList :rows="wishlist" row-key="id" size="small" empty-text="心愿单还空着" class="wish-list">
           <el-table-column prop="name" label="游戏" />
           <el-table-column prop="note" label="备注" />
           <el-table-column label="" width="70">
@@ -109,16 +164,28 @@
               <el-button text type="danger" size="small" @click="delWish(row)">删除</el-button>
             </template>
           </el-table-column>
-        </el-table>
+
+          <template #card="{ row }">
+            <div class="row-between">
+              <div class="flex-1">
+                <div class="card-name truncate">{{ row.name }}</div>
+                <div class="muted card-line">备注 · {{ row.note || '—' }}</div>
+                <div class="muted card-line">等打折再入手</div>
+              </div>
+              <span class="pill pill--warn">心愿</span>
+            </div>
+          </template>
+        </DataList>
       </el-tab-pane>
     </el-tabs>
 
     <!-- 全屏超时遮罩（自己管自己） -->
     <div v-if="budget.over && overlay" class="game-overlay">
       <div class="overlay-card">
-        <div class="overlay-icon">!</div>
-        <div class="overlay-title">今天游戏时间用完了！</div>
-        <div class="overlay-text">已玩 {{ budget.played }} 分钟 / 上限 {{ budget.budget }} 分钟<br />说好的自己管自己，去学习吧</div>
+        <div class="overlay-title">今天游戏时间用完了</div>
+        <div class="overlay-text">
+          已玩 {{ budget.played }} 分钟 / 上限 {{ budget.budget }} 分钟<br />说好的自己管自己，去学习吧。
+        </div>
         <el-button type="primary" round size="large" @click="overlay = false">我知道了</el-button>
       </div>
     </div>
@@ -175,6 +242,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
 import { restoreGameTimer } from '../utils/timer-restore'
 import PageHeader from '../components/PageHeader.vue'
+import DataList from '../components/DataList.vue'
 import EmptyState from '../components/EmptyState.vue'
 
 const tab = ref('games')
@@ -229,14 +297,23 @@ const timerText = computed(() => `${String(Math.floor(timer.seconds / 60)).padSt
 const filteredGames = computed(() => (filter.value === 'all' ? games.value : games.value.filter(g => g.status === filter.value)))
 const budgetPct = computed(() => (budget.value.budget ? Math.min(100, Math.round(budget.value.played / budget.value.budget * 100)) : 0))
 
+// 展示用文案 / 胶囊配色，不改数据
+const compareText = computed(() => {
+  const { playMinutes, studyMinutes } = weekCompare.value
+  if (!playMinutes && !studyMinutes) return '今天还没记录'
+  return studyMinutes >= playMinutes ? '学习占上风' : '娱乐超标了'
+})
+
+function statusPill(s) {
+  return { playing: 'pill--brand', backlog: '', finished: 'pill--ok', dropped: 'pill--danger' }[s] || ''
+}
+
 function fmtMin(m) {
   if (m >= 60) return `${Math.floor(m / 60)}h${m % 60}m`
   return `${m}m`
 }
 
-function statusType(s) {
-  return { playing: 'primary', backlog: 'info', finished: 'success', dropped: 'danger' }[s] || 'info'
-}
+
 
 async function loadAll() {
   games.value = await get('/api/entertainment/games')
@@ -340,32 +417,25 @@ onUnmounted(() => clearInterval(timerInt))
 </script>
 
 <style scoped>
-.budget-bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border: 1px solid var(--border); border-radius: var(--r-sm); margin-bottom: 10px; background: var(--bg-card); }
-.budget-bar.over { border-color: var(--danger-500); background: rgba(239, 68, 68, .06); }
-.budget-num { color: var(--text-2); white-space: nowrap; }
-.compare-bar { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; color: var(--text-2); flex-wrap: wrap; }
-.play { color: var(--warn-500); }
-.study { color: var(--ok-500); }
-.lib-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.timer-live { background: var(--brand-50); border-radius: var(--r-sm); padding: 6px 14px; display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--brand-600); }
-.game-card { min-height: 120px; }
-.game-head { display: flex; justify-content: space-between; align-items: center; }
-.game-meta { color: var(--text-2); font-size: 13px; margin: 8px 0; }
-.game-btns { display: flex; gap: 6px; flex-wrap: wrap; }
-.game-overlay {
-  position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 3000;
-  display: flex; align-items: center; justify-content: center;
-}
-.overlay-card {
-  background: var(--bg-card); border-radius: var(--r-lg); padding: 40px 60px; text-align: center;
-  border: 2px solid var(--danger-500);
-}
-.overlay-icon { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; background: rgba(239,68,68,.12); color: var(--danger-500); font-size: 32px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-.overlay-title { font-size: 24px; font-weight: 700; margin: 14px 0; color: var(--danger-500); }
-.overlay-text { color: var(--text-2); margin-bottom: 22px; line-height: 1.8; }
-.income-add { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
-.tip { color: var(--text-3); font-size: 12px; }
-@media (max-width: 767px) {
-  .overlay-card { padding: 28px 22px; }
-}
+.grid-row { row-gap: var(--s-4); }
+.meta-row { margin-top: var(--s-2); flex-wrap: wrap; }
+.budget-progress { margin-top: var(--s-3); }
+.stat-sub { margin-top: var(--s-1); }
+.share-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+.timer-state { font-size: var(--fs-28); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--text-1); }
+.timer-btn { margin-top: var(--s-3); }
+.lib-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-4); }
+.game-card { display: flex; flex-direction: column; gap: var(--s-2); height: 100%; }
+.game-meta { margin: 0; font-size: var(--fs-13); color: var(--text-2); }
+.game-pills { flex-wrap: wrap; gap: var(--s-1); }
+.game-btns { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: auto; }
+.game-overlay { position: fixed; inset: 0; z-index: var(--z-float); background: var(--el-mask-color); display: flex; align-items: center; justify-content: center; padding: var(--s-4); }
+.overlay-card { background: var(--bg-card); border-radius: var(--r-lg); box-shadow: var(--sh-pop); border: 1px solid var(--border); padding: var(--s-8); text-align: center; max-width: 420px; }
+.overlay-title { font-size: var(--fs-18); font-weight: 700; color: var(--danger-500); }
+.overlay-text { margin: var(--s-3) 0 var(--s-5); color: var(--text-2); font-size: var(--fs-13); line-height: 1.8; }
+.income-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-bottom: var(--s-4); }
+.wish-list { max-width: 560px; }
+.card-name { font-weight: 600; color: var(--text-1); }
+.card-line { margin-top: var(--s-1); }
+.tip { color: var(--text-3); font-size: var(--fs-12); }
 </style>

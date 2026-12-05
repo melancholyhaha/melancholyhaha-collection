@@ -25,13 +25,12 @@ export const useSettingsStore = defineStore('settings', {
     },
     apply() {
       const root = document.documentElement
-      const theme = this.theme
-      root.classList.toggle('dark', theme === 'dark')
+      root.classList.toggle('dark', this.theme === 'dark')
       root.classList.toggle('big-font', this.bigFont)
-      try {
-        localStorage.setItem('theme', theme)
-        localStorage.setItem('bigFont', this.bigFont ? '1' : '0')
-      } catch (e) { /* ignore */ }
+      // 首帧防闪烁：index.html 的内联脚本会读这个键预置 class
+      try { localStorage.setItem('lm-theme', this.theme) } catch { /* 隐私模式忽略 */ }
+      // 图表等需要跟随主题重绘
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('lm:theme'))
     }
   }
 })

@@ -1,12 +1,80 @@
+/* ============================================================
+   布局与断点：桌面 ≥1200 / 平板 768–1199 / 手机 <768
+   ============================================================ */
+
+* { box-sizing: border-box; }
+
+html, body, #app { margin: 0; height: 100%; }
+
+body {
+  font-family: var(--el-font-family);
+  background: var(--bg-page);
+  color: var(--text-1);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* 内容区：页面底色 + 留白，白卡片才浮得起来 */
 .el-main {
   background: var(--bg-page);
   padding: var(--s-6);
+  overflow-x: hidden;
 }
 
-@media (max-width: 1199px) {
+/* 页面容器：限制超宽屏行宽，读起来不散 */
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
   .el-main { padding: var(--s-5); }
 }
 
 @media (max-width: 767px) {
-  .el-main { padding: var(--s-3); }
+  .el-main { padding: 60px var(--s-3) var(--s-6); }
 }
+
+/* ---------------- 栅格工具（卡片流） ---------------- */
+.grid { display: grid; gap: var(--s-4); }
+.grid-1 { grid-template-columns: 1fr; }
+.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.grid-auto { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 767px) {
+  .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  .grid { gap: var(--s-3); }
+}
+
+/* ---------------- 手机端触控目标 ≥44×44 ---------------- */
+@media (max-width: 767px) {
+  .el-button { min-height: 44px; padding-left: var(--s-4); padding-right: var(--s-4); }
+  .el-button--small { min-height: 36px; padding: 0 var(--s-3); }
+  .el-button.is-circle { min-width: 44px; }
+  .el-input__wrapper { min-height: 44px; }
+  .el-select__wrapper { min-height: 44px; }
+  .el-input-number { width: 100%; }
+  .el-menu-item { height: 48px; line-height: 48px; }
+  .el-tabs__item { min-height: 44px; }
+  /* 弹窗占满可用宽度 */
+  .el-dialog { width: calc(100vw - 32px) !important; max-width: 520px; }
+  .el-message-box { width: calc(100vw - 48px) !important; }
+  /* 页头在窄屏纵向排列 */
+  .page-header { flex-direction: column; align-items: flex-start; gap: var(--s-2); }
+}
+
+/* ---------------- 滚动条：细、淡 ---------------- */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--r-full);
+}
+::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
+::-webkit-scrollbar-track { background: transparent; }
