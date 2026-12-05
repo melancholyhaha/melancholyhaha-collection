@@ -5,7 +5,7 @@
       <span>收支流水</span>
       <el-button v-if="cardRows.length" type="primary" size="small" @click="cardOpen = true">记一笔</el-button>
     </div>
-    <DataList :data="cardRows" size="small">
+    <el-table :data="cardRows" size="small">
       <el-table-column prop="date" label="日期" width="110" />
       <el-table-column label="类型" width="90">
         <template #default="{ row }">
@@ -24,14 +24,7 @@
           <el-button text type="danger" size="small" @click="delCard(row)">删除</el-button>
         </template>
       </el-table-column>
-      <template #card="{ row }">
-        <div class="card-list__title">{{ row.kind === 'recharge' ? '充值' : '消费' }}<span class="card-list__amount">¥{{ row.amount }}</span></div>
-        <div class="card-list__row"><span class="card-list__label">日期</span><span class="card-list__value">{{ row.date }}</span></div>
-        <div class="card-list__row"><span class="card-list__label">余额</span><span class="card-list__value">{{ row.balance }}<el-tag v-if="row.manual" size="small" style="margin-left: 4px">修正</el-tag></span></div>
-        <div class="card-list__row" v-if="row.note"><span class="card-list__label">备注</span><span class="card-list__value">{{ row.note }}</span></div>
-        <div class="card-list__actions"><el-button text type="danger" size="small" @click="delCard(row)">删除</el-button></div>
-      </template>
-    </DataList>
+    </el-table>
     <el-empty v-if="!cardRows.length" description="还没有流水">
       <el-button type="primary" @click="cardOpen = true">记一笔</el-button>
     </el-empty>
@@ -61,7 +54,6 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, del } from '../api'
-import DataList from '../components/DataList.vue'
 
 const cardRows = ref([])
 const cardOpen = ref(false)

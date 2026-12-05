@@ -5,7 +5,7 @@
       <span>共 {{ items.length }} 件</span>
       <el-button v-if="items.length" type="primary" size="small" @click="itemOpen = true">添加物品</el-button>
     </div>
-    <DataList :data="items" size="small">
+    <el-table :data="items" size="small">
       <el-table-column prop="name" label="物品" width="140" />
       <el-table-column label="分类" width="100">
         <template #default="{ row }">{{ row.category || '—' }}</template>
@@ -18,15 +18,7 @@
           <el-button text type="danger" size="small" @click="delItem(row)">删除</el-button>
         </template>
       </el-table-column>
-      <template #card="{ row }">
-        <div class="card-list__title">{{ row.name }}</div>
-        <div class="card-list__row"><span class="card-list__label">分类</span><span class="card-list__value">{{ row.category || '—' }}</span></div>
-        <div class="card-list__row" v-if="row.location"><span class="card-list__label">位置</span><span class="card-list__value">{{ row.location }}</span></div>
-        <div class="card-list__row" v-if="row.warranty_until"><span class="card-list__label">保修到期</span><span class="card-list__value">{{ row.warranty_until }}</span></div>
-        <div class="card-list__row" v-if="row.note"><span class="card-list__label">备注</span><span class="card-list__value">{{ row.note }}</span></div>
-        <div class="card-list__actions"><el-button text type="danger" size="small" @click="delItem(row)">删除</el-button></div>
-      </template>
-    </DataList>
+    </el-table>
     <el-empty v-if="!items.length" description="还没有物品">
       <el-button type="primary" @click="itemOpen = true">添加物品</el-button>
     </el-empty>
@@ -55,7 +47,6 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, del } from '../api'
-import DataList from '../components/DataList.vue'
 
 const items = ref([])
 const itemOpen = ref(false)

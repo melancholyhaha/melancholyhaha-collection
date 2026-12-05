@@ -135,11 +135,11 @@
             <el-input-number v-model="stepsForm.sleep_hours" :min="0" :max="16" :step="0.5" placeholder="睡眠h" style="width: 130px" />
             <el-button type="primary" @click="saveSteps">保存</el-button>
           </div>
-          <DataList :data="stepsRows" size="small" max-height="180" :fields="[{ prop: 'date', label: '日期' }, { prop: 'steps', label: '步数' }, { prop: 'sleep_hours', label: '睡眠h' }]">
+          <el-table :data="stepsRows" size="small" max-height="180">
             <el-table-column prop="date" label="日期" width="110" />
             <el-table-column prop="steps" label="步数" width="90" />
             <el-table-column prop="sleep_hours" label="睡眠h" width="80" />
-          </DataList>
+          </el-table>
         </el-card>
       </el-col>
     </el-row>
@@ -152,7 +152,6 @@ import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as echarts from 'echarts'
 import { get, post, put, del } from '../api'
-import DataList from '../components/DataList.vue'
 import { useNoticeStore } from '../stores/notice'
 import VoiceInput from '../components/VoiceInput.vue'
 import DropUpload from '../components/DropUpload.vue'
