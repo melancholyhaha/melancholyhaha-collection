@@ -1,20 +1,18 @@
 <template>
   <div>
-    <div class="page-title">出行清单</div>
+    <PageHeader title="出行清单" subtitle="打包清单和车票，都收在一起" />
 
     <div class="travel-bar">
       <span class="tip">一键按模板生成待打包清单：</span>
       <el-button v-for="t in templates" :key="t.id" size="small" round @click="genPack(t)">{{ t.name }}（{{ t.items.length }}项）</el-button>
     </div>
     <el-row :gutter="12">
-      <el-col v-for="p in packs" :key="p.id" :span="8" style="margin-bottom: 12px">
-        <el-card shadow="never">
-          <template #header>
-            <div class="pack-head">
-              <b>{{ p.template_name }}</b>
-              <el-tag size="small" :type="packDone(p) === p.items.length ? 'success' : 'info'">{{ packDone(p) }}/{{ p.items.length }}</el-tag>
-            </div>
-          </template>
+      <el-col v-for="p in packs" :key="p.id" :xs="24" :sm="12" :md="8" style="margin-bottom: 12px">
+        <div class="card">
+          <div class="pack-head">
+            <b>{{ p.template_name }}</b>
+            <el-tag size="small" :type="packDone(p) === p.items.length ? 'success' : 'info'">{{ packDone(p) }}/{{ p.items.length }}</el-tag>
+          </div>
           <el-progress :percentage="Math.round(packDone(p) / p.items.length * 100)" :stroke-width="8" style="margin-bottom: 8px" />
           <el-checkbox v-for="(it, i) in p.items" :key="i" :model-value="it.done" @change="togglePackItem(p, i)">
             <span :class="{ packed: it.done }">{{ it.name }}</span>
@@ -22,7 +20,7 @@
           <div style="margin-top: 8px">
             <el-button text type="danger" size="small" @click="delPack(p)">删除清单</el-button>
           </div>
-        </el-card>
+        </div>
       </el-col>
     </el-row>
 
@@ -64,6 +62,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
 import DropUpload from '../components/DropUpload.vue'
+import PageHeader from '../components/PageHeader.vue'
 
 const templates = ref([])
 const packs = ref([])
@@ -120,9 +119,9 @@ onMounted(loadTravel)
 
 <style scoped>
 .travel-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
-.pack-head { display: flex; justify-content: space-between; align-items: center; }
-.packed { text-decoration: line-through; color: var(--el-text-color-secondary); }
+.pack-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.packed { text-decoration: line-through; color: var(--text-3); }
 .ticket-add { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
 .list-head { font-weight: 600; margin: 16px 0 8px; }
-.tip { color: var(--el-text-color-secondary); font-size: 12px; }
+.tip { color: var(--text-3); font-size: 12px; }
 </style>

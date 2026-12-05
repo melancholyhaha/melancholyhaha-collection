@@ -1,13 +1,11 @@
 <template>
   <div>
-    <div class="page-title">证件</div>
-    <div class="list-head">
-      <span>共 {{ docs.length }} 件</span>
+    <PageHeader title="证件" subtitle="有效期到了会提醒，别让证件过期">
       <el-button v-if="docs.length" type="primary" size="small" @click="docOpen = true">添加证件</el-button>
-    </div>
+    </PageHeader>
     <el-row :gutter="12">
-      <el-col v-for="d in docs" :key="d.id" :span="8" style="margin-bottom: 12px">
-        <el-card shadow="never" :class="{ 'doc-danger': d.expiring, 'doc-expired': d.expired }">
+      <el-col v-for="d in docs" :key="d.id" :xs="24" :sm="12" :md="8" style="margin-bottom: 12px">
+        <div class="card" :class="{ 'doc-danger': d.expiring, 'doc-expired': d.expired }">
           <div class="doc-head">
             <b>{{ d.name }}</b>
             <el-tag size="small">{{ d.kind }}</el-tag>
@@ -19,7 +17,7 @@
           </div>
           <div class="doc-note">{{ d.note }}</div>
           <el-button text type="danger" size="small" style="margin-top: 6px" @click="delDoc(d)">删除</el-button>
-        </el-card>
+        </div>
       </el-col>
     </el-row>
     <el-empty v-if="!docs.length" description="还没有证件">
@@ -49,6 +47,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, del } from '../api'
+import PageHeader from '../components/PageHeader.vue'
 
 const docs = ref([])
 const docOpen = ref(false)
@@ -76,11 +75,10 @@ onMounted(loadDocs)
 </script>
 
 <style scoped>
-.doc-danger { border-color: var(--el-color-danger); }
-.doc-expired { border-color: var(--el-border-color); opacity: .6; }
-.doc-exp { color: var(--el-text-color-secondary); margin: 8px 0; }
-.doc-exp.red { color: var(--el-color-danger); font-weight: 700; }
+.doc-danger { border-color: var(--danger-500); }
+.doc-expired { opacity: .6; }
+.doc-exp { color: var(--text-2); margin: 8px 0; }
+.doc-exp.red { color: var(--danger-500); font-weight: 600; }
 .doc-head { display: flex; justify-content: space-between; align-items: center; }
-.doc-note { color: var(--el-text-color-secondary); font-size: 12px; }
-.list-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-weight: 600; }
+.doc-note { color: var(--text-3); font-size: 12px; }
 </style>

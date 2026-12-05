@@ -1,10 +1,8 @@
 <template>
   <div>
-    <div class="page-title">物品清单</div>
-    <div class="list-head">
-      <span>共 {{ items.length }} 件</span>
+    <PageHeader title="物品清单" subtitle="记下放哪了，找的时候不翻箱倒柜">
       <el-button v-if="items.length" type="primary" size="small" @click="itemOpen = true">添加物品</el-button>
-    </div>
+    </PageHeader>
     <el-table :data="items" size="small">
       <el-table-column prop="name" label="物品" width="140" />
       <el-table-column label="分类" width="100">
@@ -47,6 +45,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, del } from '../api'
+import PageHeader from '../components/PageHeader.vue'
 
 const items = ref([])
 const itemOpen = ref(false)
