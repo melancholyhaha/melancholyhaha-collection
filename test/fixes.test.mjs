@@ -392,7 +392,7 @@ test('E2: 财务子菜单标题样式对齐菜单项（健身/饮食风格）', 
   const src = fs.readFileSync('web/src/components/AppSidebar.vue', 'utf8')
   const m = src.match(/\.sub-fin > \.el-sub-menu__title[^}]*\}/)
   assert.ok(m, 'sub-fin 样式块应在位')
-  for (const k of ['height: 56px', 'line-height: 56px', 'font-size: 14px', 'color: var(--el-menu-text-color)', 'padding: 0 20px']) {
+  for (const k of ['height: 40px', 'line-height: 40px', 'font-size: 14px', 'color: var(--text-2)', 'padding: 0 20px']) {
     assert.ok(m[0].includes(k), `sub-fin 样式应含 ${k}`)
   }
 })
@@ -655,7 +655,7 @@ test('K2: 首页卡片等高网格 + 健身卡开关', async () => {
   assert.ok(/class="home-grid"/.test(src), '首页卡片应为等高网格')
   assert.ok(/grid-template-columns: repeat\(3, 1fr\); gap: 12px; align-items: stretch/.test(src), '三列等高（stretch）')
   assert.ok(/\.h-card \{ cursor: pointer; min-height: 150px; height: 100%/.test(src), '卡片高度 100% 对齐同行最高')
-  assert.ok(/<el-col v-if="cardOn\('fitness'\)" :span="8">/.test(src), '训练卡应受开关控制')
+  assert.ok(/<el-col v-if="cardOn\('fitness'\)" :xs="24" :sm="12" :md="8">/.test(src), '训练卡应受开关控制')
   const r = await j(await fetch(`${base}/api/settings`))
   assert.equal(r.showFitnessCard, true, 'GET /api/settings 应合并默认值 showFitnessCard=true')
 })
@@ -694,7 +694,7 @@ test('L1: 首页板块开关集中到首页（弹窗+自动保存+立即生效�
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
   for (const k of ['courses', 'todos', 'wallet', 'fitness', 'diet', 'habits', 'mom', 'pomo', 'game']) {
-    assert.ok(new RegExp(`<el-col v-if="cardOn\\('${k}'\\)" :span="8">`).test(src), `卡片 ${k} 应受开关控制`)
+    assert.ok(new RegExp(`<el-col v-if="cardOn\\('${k}'\\)" :xs="24" :sm="12" :md="8">`).test(src), `卡片 ${k} 应受开关控制`)
   }
   assert.ok(/⚙ 首页板块/.test(src), '首页应有板块设置入口')
   assert.ok(/v-model="cardVisible\[c\.key\]" @change="toggleCard"/.test(src), '开关按下即保存')

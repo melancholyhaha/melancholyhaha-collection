@@ -39,8 +39,8 @@ onMounted(() => {
 <style>
 html, body, #app { margin: 0; height: 100%; }
 .shell { height: 100vh; }
-.side { border-right: 1px solid var(--el-border-color); }
-.main { background: var(--el-bg-color); }
+.side { border-right: 1px solid var(--border); background: var(--bg-card); }
+.main { background: var(--bg-page); }
 .notice-wrap { position: fixed; top: 14px; right: 18px; z-index: 2000; }
 
 /* 大字模式（×1.5 适配） */
@@ -54,7 +54,7 @@ html.big-font .el-card__body { font-size: 17px; }
 html.big-font .el-table { font-size: 16px; }
 html.big-font .el-tabs__item { font-size: 18px; }
 
-.page-title { font-size: 22px; font-weight: 600; margin: 4px 0 16px; }
+.page-title { font-size: 22px; font-weight: 600; margin: 4px 0 16px; color: var(--text-1); }
 
 /* 移动端（<=768px）：侧栏变抽屉 + 汉堡按钮 + 表格横滚 */
 .hamburger { display: none; position: fixed; top: 10px; left: 10px; z-index: 2100; }
