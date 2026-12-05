@@ -5,7 +5,7 @@
     <!-- 预算横条 + 周对比 -->
     <div class="budget-bar" :class="{ over: budget.over }">
       <span>今日游戏</span>
-      <el-progress :percentage="budgetPct" :color="budget.over ? 'var(--danger-500)' : 'var(--brand-500)'" style="flex: 1" />
+      <el-progress :percentage="budgetPct" :color="budget.over ? '#F56C6C' : '#409EFF'" style="flex: 1" />
       <span class="budget-num">{{ budget.played }} / {{ budget.budget }} 分钟</span>
       <el-tag v-if="budget.over" type="danger">已超时</el-tag>
     </div>

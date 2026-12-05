@@ -2,7 +2,7 @@
   <div>
     <div class="page-title">番茄钟</div>
     <div class="focus-box">
-      <el-progress type="dashboard" :percentage="percent" :color="mode === 'focus' ? 'var(--brand-500)' : 'var(--ok-500)'" :width="220" :stroke-width="14">
+      <el-progress type="dashboard" :percentage="percent" :color="mode === 'focus' ? '#409EFF' : '#67C23A'" :width="220" :stroke-width="14">
         <template #default>
           <div class="clock-num">{{ mmss }}</div>
           <div class="clock-mode">{{ clockMode }}</div>

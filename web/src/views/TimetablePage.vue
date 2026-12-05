@@ -308,7 +308,7 @@ const monthLabel = computed(() => (weekDates.value.length ? `${weekDates.value[0
 
 // ---- 课程编辑 ----
 const editOpen = ref(false)
-const form = reactive({ id: null, name: '', classroom: '', teacher: '', color: '#5B7CFA', sections: [{ weekday: 1, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20 }] })
+const form = reactive({ id: null, name: '', classroom: '', teacher: '', color: '#409EFF', sections: [{ weekday: 1, startTime: '08:00', endTime: '09:40', weekType: 'all', weekStart: 1, weekEnd: 20 }] })
 
 function newSection(weekday = 1) {
   const p0 = periodsList.value[0]

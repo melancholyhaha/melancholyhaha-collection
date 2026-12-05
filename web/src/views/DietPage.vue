@@ -164,8 +164,8 @@ const aiMeal = ref('lunch')
 const totals = computed(() => day.value?.totals || { calories: 0, protein: 0 })
 const calPct = computed(() => Math.min(100, Math.round(totals.value.calories / (goals.value?.target_calories || 1) * 100)))
 const proPct = computed(() => Math.min(100, Math.round(totals.value.protein / (goals.value?.target_protein || 1) * 100)))
-const calColor = computed(() => (calPct.value >= 100 ? 'var(--danger-500)' : calPct.value >= 85 ? 'var(--warn-500)' : 'var(--ok-500)'))
-const proColor = computed(() => (proPct.value >= 100 ? 'var(--ok-500)' : 'var(--brand-500)'))
+const calColor = computed(() => (calPct.value >= 100 ? '#F56C6C' : calPct.value >= 85 ? '#E6A23C' : '#67C23A'))
+const proColor = computed(() => (proPct.value >= 100 ? '#67C23A' : '#409EFF'))
 
 function mealSum(key) {
   const list = day.value.byMeal?.[key] || []
