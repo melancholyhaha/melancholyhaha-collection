@@ -1,21 +1,25 @@
 <template>
   <div class="mom-page">
-    <div class="page-title">
-      {{ member }} · 健康关怀
+    <div class="mom-head">
+      <div>
+        <div class="page-title">{{ member }} · 健康关怀</div>
+        <div class="muted">每天一条平安，家人都放心</div>
+      </div>
+      <el-button v-if="!peace.peace" class="peace-btn" @click="reportPeace">一键报平安</el-button>
+      <span v-else class="peace-done">✓ 今天已报平安</span>
     </div>
 
-    <!-- 一键报平安 -->
-    <div class="peace-box">
-      <el-button type="success" size="large" class="peace-btn" :disabled="peace.peace" @click="reportPeace">
-        {{ peace.peace ? '✅ 今天已报平安' : '✅ 一键报平安' }}
-      </el-button>
-      <div class="peace-note" v-if="peace.peace">{{ peace.note }}</div>
-      <div class="peace-tip" v-else>按下按钮，记录今天一切安好</div>
+    <div v-if="peace.peace" class="peace-panel">
+      <span class="peace-check">✓</span>
+      <div>
+        <div class="peace-name">{{ member }}今天很好</div>
+        <div class="muted">{{ peace.note }}</div>
+      </div>
     </div>
 
     <!-- 吃药 -->
     <el-card shadow="never" class="sec-card">
-      <template #header><b>💊 今日吃药</b><span class="sec-sub" v-if="medWeek.compliance?.rate == null">本周还没有用药记录</span><span class="sec-sub" v-else>本周依从率 {{ medWeek.compliance.rate }}% · 漏服 {{ medWeek.compliance.missed ?? 0 }} 次</span></template>
+      <template #header><b>今日吃药</b><span class="sec-sub" v-if="medWeek.compliance?.rate == null">本周还没有用药记录</span><span class="sec-sub" v-else>本周依从率 {{ medWeek.compliance.rate }}% · 漏服 {{ medWeek.compliance.missed ?? 0 }} 次</span></template>
       <div v-if="!medWeek.todayMeds?.length" class="sec-empty">还没有设置药物，先添加一种药</div>
       <div v-for="m in medWeek.todayMeds" :key="m.id" class="med-row">
         <div class="med-name">{{ m.name }}<span class="med-dose">{{ m.dose }}</span></div>
@@ -38,37 +42,41 @@
 
     <!-- 健康指标 -->
     <el-card shadow="never" class="sec-card">
-      <template #header><b>🩺 血压 / 血糖 / 心率</b><span class="sec-sub" v-if="asrConfigured">支持语音：点麦克风说"135 85"</span></template>
+      <template #header><b>血压 / 血糖 / 心率</b><span class="sec-sub" v-if="asrConfigured">支持语音：点麦克风说"135 85"</span></template>
       <div class="vital-form">
         <div class="vital-item">
-          <label>血压（收缩/舒张）</label>
+          <label>血压 <span class="vital-unit">mmHg</span></label>
           <div class="vital-input">
-            <el-input v-model="vital.bp" placeholder="如 135/85" size="large" @focus="focusField = 'bp'" />
+            <el-input-number v-model="vital.sys" :min="0" :max="300" :controls="false" placeholder="收缩" size="large" class="v-num" />
+            <span class="v-sep">/</span>
+            <el-input-number v-model="vital.dia" :min="0" :max="200" :controls="false" placeholder="舒张" size="large" class="v-num" />
             <VoiceInput v-if="asrConfigured" circle @result="t => onVoice(t, 'bp')" />
           </div>
         </div>
         <div class="vital-item">
-          <label>血糖（mmol/L）</label>
+          <label>血糖 <span class="vital-unit">mmol/L</span></label>
           <div class="vital-input">
-            <el-input v-model="vital.sugar" placeholder="如 6.5" size="large" />
+            <el-input-number v-model="vital.sugar" :min="0" :max="40" :step="0.1" :precision="1" :controls="false" placeholder="如 6.5" size="large" class="v-num" />
             <VoiceInput v-if="asrConfigured" circle @result="t => onVoice(t, 'sugar')" />
           </div>
         </div>
         <div class="vital-item">
-          <label>心率（次/分）</label>
+          <label>心率 <span class="vital-unit">bpm</span></label>
           <div class="vital-input">
-            <el-input v-model="vital.heart" placeholder="如 76" size="large" />
+            <el-input-number v-model="vital.heart" :min="0" :max="300" :controls="false" placeholder="如 76" size="large" class="v-num" />
             <VoiceInput v-if="asrConfigured" circle @result="t => onVoice(t, 'heart')" />
           </div>
         </div>
-        <el-date-picker v-model="vital.date" type="date" value-format="YYYY-MM-DD" size="large" style="width: 170px" />
-        <el-button type="primary" size="large" @click="saveVitals">保存记录</el-button>
+        <div class="vital-actions">
+          <el-date-picker v-model="vital.date" type="date" value-format="YYYY-MM-DD" size="large" style="width: 170px" />
+          <el-button type="primary" size="large" @click="saveVitals">保存记录</el-button>
+        </div>
       </div>
-      <div class="metric-block">
+      <div class="metric-card card">
         <div class="metric-title">血压</div>
         <div ref="bpChartRef" class="metric-chart" />
       </div>
-      <div class="metric-block">
+      <div class="metric-card card">
         <div class="metric-title">血糖 / 心率</div>
         <div ref="shChartRef" class="metric-chart" />
       </div>
@@ -76,7 +84,7 @@
 
     <!-- 体检报告 -->
     <el-card shadow="never" class="sec-card">
-      <template #header><b>📋 体检报告存档</b><span class="sec-sub">拍照存档，随时翻看</span></template>
+      <template #header><b>体检报告存档</b><span class="sec-sub">拍照存档，随时翻看</span></template>
       <div class="photo-add">
         <DropUpload accept="image/*" @file="onPhotoFile" style="min-width: 260px" />
         <el-input v-model="photoNote" placeholder="备注（如 2026 年度体检）" style="width: 220px" />
@@ -94,7 +102,7 @@
 
     <!-- 复诊/疫苗提醒 -->
     <el-card shadow="never" class="sec-card">
-      <template #header><b>🏥 复诊 / 拿药 / 疫苗提醒</b></template>
+      <template #header><b>复诊 / 拿药 / 疫苗提醒</b></template>
       <div class="med-add">
         <el-input v-model="apptForm.title" placeholder="事项（如：心内科复诊）" style="width: 220px" />
         <el-date-picker v-model="apptForm.at" type="datetime" value-format="YYYY-MM-DD HH:mm" format="YYYY-MM-DD HH:mm" placeholder="日期时间" style="width: 200px" />
@@ -111,11 +119,11 @@
     <el-row :gutter="14">
       <el-col :span="12">
         <el-card shadow="never" class="sec-card">
-          <template #header><b>📞 紧急联系人</b></template>
+          <template #header><b>紧急联系人</b></template>
           <div v-for="c in contacts" :key="c.id" class="appt-row">
             <span class="flex-1">{{ c.name }}（{{ c.phone }}）</span>
-            <el-button size="large" round @click="copyPhone(c.phone)">📋 复制号码</el-button>
-            <a :href="`tel:${c.phone}`"><el-button type="danger" size="large" round>📞 拨打</el-button></a>
+            <el-button size="large" round @click="copyPhone(c.phone)">复制号码</el-button>
+            <a :href="`tel:${c.phone}`"><el-button type="danger" size="large" round>拨打</el-button></a>
             <el-button text type="danger" size="small" @click="delContact(c)">删除</el-button>
           </div>
           <div class="med-add">
@@ -127,7 +135,7 @@
       </el-col>
       <el-col :span="12">
         <el-card shadow="never" class="sec-card">
-          <template #header><b>🚶 步数 / 睡眠（手动填也行）</b></template>
+          <template #header><b>步数 / 睡眠（手动填也行）</b></template>
           <div class="med-add">
             <el-date-picker v-model="stepsForm.date" type="date" value-format="YYYY-MM-DD" style="width: 150px" />
             <el-input-number v-model="stepsForm.steps" :min="0" :max="60000" :step="500" placeholder="步数" style="width: 140px" />
@@ -161,8 +169,7 @@ const member = computed(() => decodeURIComponent(route.params.member || '妈妈'
 const peace = ref({ peace: false, note: '', date: null })
 const medWeek = ref({ todayMeds: [], compliance: {} })
 const medForm = reactive({ name: '', dose: '', times: [] })
-const vital = reactive({ bp: '', sugar: '', heart: '', date: new Date().toISOString().slice(0, 10) })
-const focusField = ref('bp')
+const vital = reactive({ sys: null, dia: null, sugar: null, heart: null, date: new Date().toISOString().slice(0, 10) })
 const photos = ref([])
 const photoDataUrl = ref('')
 const photoNote = ref('')
@@ -183,10 +190,10 @@ function onVoice(text, field) {
   import('../utils/voice-parse.js').then(({ extractBp, extractNumber }) => {
     if (field === 'bp') {
       const bp = extractBp(text)
-      if (bp) { vital.bp = `${bp.sys}/${bp.dia}`; return }
+      if (bp) { vital.sys = bp.sys; vital.dia = bp.dia; return }
     }
     const n = extractNumber(text)
-    if (n != null) vital[field] = String(n)
+    if (n != null) vital[field] = n
     else ElMessage.warning('没听清数字，请再说一遍')
   })
 }
@@ -309,19 +316,16 @@ async function delMed(m) {
 }
 
 async function saveVitals() {
-  if (!vital.bp && !vital.sugar && !vital.heart) return ElMessage.warning('请填写至少一项数值')
+  if (!vital.sys && !vital.dia && !vital.sugar && !vital.heart) return ElMessage.warning('请填写至少一项数值')
   try {
     const results = []
-    if (vital.bp) {
-      const parts = vital.bp.split(/[\/\s]+/).map(Number)
-      if (parts[0]) results.push(await post('/api/mom/metrics', { kind: 'bp_sys', value: parts[0], date: vital.date, member: member.value }))
-      if (parts[1]) results.push(await post('/api/mom/metrics', { kind: 'bp_dia', value: parts[1], date: vital.date, member: member.value }))
-    }
+    if (vital.sys) results.push(await post('/api/mom/metrics', { kind: 'bp_sys', value: Number(vital.sys), date: vital.date, member: member.value }))
+    if (vital.dia) results.push(await post('/api/mom/metrics', { kind: 'bp_dia', value: Number(vital.dia), date: vital.date, member: member.value }))
     if (vital.sugar) results.push(await post('/api/mom/metrics', { kind: 'sugar', value: Number(vital.sugar), date: vital.date, member: member.value }))
     if (vital.heart) results.push(await post('/api/mom/metrics', { kind: 'heart', value: Number(vital.heart), date: vital.date, member: member.value }))
-    if (results.some(r => r.abnormal)) ElMessage.warning('⚠ 有数值异常，请留意身体状态')
+    if (results.some(r => r.abnormal)) ElMessage.warning('有数值异常，请留意身体状态')
     else ElMessage.success('已保存')
-    vital.bp = ''; vital.sugar = ''; vital.heart = ''
+    vital.sys = null; vital.dia = null; vital.sugar = null; vital.heart = null
     loadMetrics()
   } catch (e) {
     ElMessage.error(String(e.message || e).replace(/^\d+:\s*/, ''))
@@ -409,33 +413,49 @@ watch(() => route.params.member, () => { loadAll() })
 </script>
 
 <style scoped>
-.peace-box { text-align: center; padding: 20px 0 24px; }
-.peace-btn { font-size: 22px !important; height: 64px !important; padding: 0 48px !important; border-radius: 14px !important; }
-.peace-note { margin-top: 10px; color: var(--el-color-success); font-weight: 600; font-size: 16px; }
-.peace-tip { margin-top: 10px; color: var(--el-text-color-secondary); }
+.mom-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.peace-btn { height: 48px !important; padding: 0 28px !important; border-radius: var(--r-full) !important; background: var(--ok-500) !important; border-color: var(--ok-500) !important; color: #fff !important; font-size: 16px !important; font-weight: 600 !important; }
+.peace-btn:hover { opacity: .9; }
+.peace-done { color: var(--ok-500); font-size: 14px; font-weight: 600; }
+.peace-panel { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 16px 20px; background: rgba(34, 197, 94, .08); border: 1px solid rgba(34, 197, 94, .2); border-radius: var(--r-md); }
+.peace-check { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--ok-500); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; }
+.peace-name { margin-bottom: 2px; color: var(--text-1); font-size: 16px; font-weight: 600; }
 .sec-card { margin-bottom: 14px; }
-.sec-sub { margin-left: 12px; color: var(--el-text-color-secondary); font-size: 13px; }
-.sec-empty { color: var(--el-text-color-secondary); padding: 8px 0; }
-.med-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--el-border-color-lighter); flex-wrap: wrap; }
-.med-name { font-weight: 700; font-size: 16px; min-width: 120px; }
-.med-dose { color: var(--el-text-color-secondary); font-weight: 400; margin-left: 6px; font-size: 13px; }
+.sec-sub { margin-left: 12px; color: var(--text-2); font-size: 13px; }
+.sec-empty { color: var(--text-3); padding: 8px 0; }
+.med-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.med-name { font-weight: 600; font-size: 15px; min-width: 120px; color: var(--text-1); }
+.med-dose { color: var(--text-2); font-weight: 400; margin-left: 6px; font-size: 13px; }
 .med-slot { display: flex; align-items: center; gap: 8px; }
-.med-time { font-size: 16px; color: var(--el-text-color-secondary); }
-.med-slot.missed .med-time { color: var(--el-color-danger); }
+.med-time { font-size: 14px; color: var(--text-2); }
+.med-slot.missed .med-time { color: var(--danger-500); }
 .med-add { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
 .vital-form { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 16px; }
-.vital-item label { display: block; color: var(--el-text-color-secondary); font-size: 13px; margin-bottom: 4px; }
+.vital-item { flex: 1 1 150px; }
+.vital-item label { display: block; color: var(--text-2); font-size: 13px; margin-bottom: 6px; }
+.vital-unit { color: var(--text-3); font-size: 12px; }
 .vital-input { display: flex; gap: 6px; align-items: center; }
-.vital-input .el-input { width: 150px; }
-.metric-block { margin-bottom: 16px; }
-.metric-block:last-child { margin-bottom: 0; }
-.metric-title { font-size: 13px; color: #606266; margin: 0 0 6px 2px; }
+.v-num { width: 86px; }
+.v-num :deep(.el-input__inner) { text-align: center; }
+.v-sep { color: var(--text-3); }
+.vital-actions { display: flex; gap: 10px; align-items: center; }
+.metric-card { padding: 14px 16px; margin-bottom: 12px; }
+.metric-card:last-child { margin-bottom: 0; }
+.metric-title { font-size: 13px; color: var(--text-2); margin: 0 0 6px 2px; }
 .metric-chart { width: 100%; height: 220px; }
 .photo-add { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
 .photo-list { display: flex; gap: 12px; flex-wrap: wrap; }
-.photo-item { width: 150px; border: 1px solid var(--el-border-color); border-radius: 8px; padding: 8px; text-align: center; }
+.photo-item { width: 150px; border: 1px solid var(--border); border-radius: var(--r-sm); padding: 8px; text-align: center; }
 .photo-item img { width: 100%; height: 110px; object-fit: cover; border-radius: 6px; }
-.photo-note { font-size: 12px; color: var(--el-text-color-secondary); margin: 6px 0; }
-.appt-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--el-border-color-lighter); }
+.photo-note { font-size: 12px; color: var(--text-2); margin: 6px 0; }
+.appt-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 .flex-1 { flex: 1; }
+@media (max-width: 767px) {
+  .mom-head { align-items: stretch; }
+  .peace-btn { width: 100%; }
+  .vital-form { flex-direction: column; align-items: stretch; }
+  .vital-actions { justify-content: space-between; }
+  .photo-item { width: calc(50% - 6px); }
+  .metric-chart { height: 180px; }
+}
 </style>
