@@ -28,12 +28,15 @@
     </div>
 
     <el-row class="cat-row" :gutter="10">
-      <el-col v-for="c in budget?.categories || []" :key="c.category" :xs="12" :sm="8" :md="6" :lg="4">
+      <el-col v-for="c in budget?.categories || []" :key="c.category" :xs="12" :sm="8" :md="8" :lg="8">
         <div class="cat-card" :class="c.level">
-          <div class="cat-name">{{ c.category }}</div>
-          <div class="cat-spent">¥{{ c.spent }}</div>
-          <div class="cat-limit">/ {{ c.limit }}</div>
-          <el-progress :percentage="c.limit ? Math.min(100, Math.round(c.spent / c.limit * 100)) : 0" :color="levelColor(c.level)" :stroke-width="6" :show-text="false" />
+          <div class="cat-head">
+            <span class="cat-name">{{ c.category }}</span>
+            <span class="cat-ratio" :class="{ over: c.limit && c.spent > c.limit }">
+              {{ c.spent }}<span class="cat-limit"> / {{ c.limit || '—' }}</span>
+            </span>
+          </div>
+          <el-progress :percentage="c.limit ? Math.min(100, Math.round(c.spent / c.limit * 100)) : 0" :color="levelColor(c.level)" :stroke-width="4" :show-text="false" />
         </div>
       </el-col>
     </el-row>
@@ -49,9 +52,16 @@
         <template #default="{ row }">¥{{ row.amount }}</template>
       </el-table-column>
       <el-table-column prop="note" label="备注" />
-      <el-table-column label="" width="70">
+      <el-table-column label="" width="56" align="center">
         <template #default="{ row }">
-          <el-button text type="danger" size="small" @click="delExpense(row)">删除</el-button>
+          <el-dropdown trigger="click" @command="cmd => onRowCommand(cmd, row)">
+            <el-button text class="row-more" :icon="MoreFilled" @click.stop />
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="del">删除</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </template>
       </el-table-column>
     </el-table>
@@ -97,7 +107,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Setting } from '@element-plus/icons-vue'
+import { Plus, Setting, MoreFilled } from '@element-plus/icons-vue'
 import { get, post, put, del } from '../api'
 
 const categories = ['吃饭', '交通', '日用', '社交', '学习', '游戏']
@@ -132,7 +142,11 @@ const percentUsed = computed(() => {
 })
 const totalColor = computed(() => levelColor(budget.value?.total?.level))
 function levelColor(level) {
-  return { red: '#F56C6C', orange: '#E6A23C', normal: '#67C23A', none: '#909399' }[level] || '#909399'
+  return { red: 'var(--danger-500)', orange: 'var(--warn-500)', normal: 'var(--ok-500)', none: 'var(--info-500)' }[level] || 'var(--info-500)'
+}
+
+function onRowCommand(cmd, row) {
+  if (cmd === 'del') delExpense(row)
 }
 
 async function loadAll() {
@@ -159,33 +173,38 @@ onMounted(loadAll)
 </script>
 
 <style scoped>
-.fin-top { display: flex; gap: 10px; align-items: stretch; margin-bottom: 16px; flex-wrap: wrap; }
+.fin-top { display: flex; gap: var(--s-3); align-items: stretch; margin-bottom: var(--s-4); flex-wrap: wrap; }
 .total-box {
-  position: relative; border: 1px solid var(--el-border-color); border-radius: 10px; padding: 10px 16px; min-width: 300px;
+  position: relative; border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--s-4) var(--s-5); min-width: 300px;
+  background: var(--bg-card); box-shadow: var(--sh-card); flex: 1;
 }
-.total-actions { position: absolute; top: 8px; right: 10px; }
-.cat-row { margin-bottom: 12px; }
-.total-box.red { border-color: var(--el-color-danger); }
-.total-box.orange { border-color: var(--el-color-warning); }
-.total-label { font-size: 13px; color: var(--el-text-color-secondary); }
-.total-num b { font-size: 20px; color: var(--el-color-danger); }
-.income-line { font-size: 13px; margin-top: 6px; }
-.income-line .pos { color: var(--el-color-success); }
-.income-line .neg { color: var(--el-color-danger); }
+.total-actions { position: absolute; top: 10px; right: 12px; }
+.cat-row { margin-bottom: var(--s-3); }
+.total-box.red { border-color: var(--danger-500); }
+.total-box.orange { border-color: var(--warn-500); }
+.total-label { font-size: 13px; color: var(--text-3); }
+.total-num b { font-size: 28px; color: var(--danger-500); font-variant-numeric: tabular-nums; }
+.income-line { font-size: 13px; margin-top: 6px; color: var(--text-2); }
+.income-line .pos { color: var(--ok-500); }
+.income-line .neg { color: var(--danger-500); }
 .cat-card {
-  border: 1px solid var(--el-border-color); border-radius: 10px; padding: 8px 12px; width: 100%; box-sizing: border-box; margin-bottom: 8px;
+  border: 1px solid var(--border); border-radius: var(--r-sm); padding: 10px 12px; width: 100%; box-sizing: border-box; margin-bottom: var(--s-2);
+  background: var(--bg-card);
 }
-.cat-card.red { border-color: var(--el-color-danger); }
-.cat-card.orange { border-color: var(--el-color-warning); }
-.cat-name { font-weight: 600; }
-.cat-spent { font-size: 18px; }
-.cat-limit { font-size: 12px; color: var(--el-text-color-secondary); }
+.cat-card.red { border-color: var(--danger-500); }
+.cat-card.orange { border-color: var(--warn-500); }
+.cat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.cat-name { font-weight: 600; font-size: 13px; color: var(--text-1); }
+.cat-ratio { font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.cat-ratio.over { color: var(--danger-500); font-weight: 700; }
+.cat-limit { font-size: 12px; color: var(--text-3); }
 
-.list-head { font-weight: 600; margin: 14px 0 10px; }
+.list-head { font-weight: 600; margin: 18px 0 10px; color: var(--text-1); }
+.row-more { color: var(--text-3); }
 .amount-input { display: flex; align-items: center; gap: 8px; font-size: 24px; margin-bottom: 14px; }
 .cat-picker { display: flex; gap: 8px; flex-wrap: wrap; }
 .budget-rows { display: flex; flex-direction: column; gap: 10px; }
 .budget-row { display: flex; align-items: center; gap: 10px; }
 .budget-cat { width: 60px; font-weight: 600; }
-.budget-unit { color: var(--el-text-color-secondary); font-size: 12px; }
+.budget-unit { color: var(--text-3); font-size: 12px; }
 </style>

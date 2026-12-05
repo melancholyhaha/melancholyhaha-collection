@@ -1544,7 +1544,7 @@ test('Z2: 财务页分类卡响应式栅格 + 按钮移入总览卡', async () =
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/FinancePage.vue', 'utf8')
   assert.ok(/<el-row class="cat-row" :gutter="10">/.test(src), '分类卡应独立成 el-row')
-  assert.ok(/:xs="12" :sm="8" :md="6" :lg="4"/.test(src), '分类卡应为响应式栅格（2/3/4/6 列）')
+  assert.ok(/:xs="12" :sm="8" :md="8" :lg="8"/.test(src), '分类卡应为响应式栅格（2/3 列，桌面 2×3）')
   assert.ok(/<el-col v-for="c in budget\?\.categories[\s\S]*?class="cat-card"/.test(src), 'cat-card 应在 el-col 内')
   const actions = src.match(/<div class="total-actions">[\s\S]*?<\/div>/)
   assert.ok(actions && actions[0].includes('记一笔') && actions[0].includes('设置预算'), '两个按钮应移入总览卡 total-actions')

@@ -29,3 +29,15 @@
   color: var(--text-3);
   font-size: 12px;
 }
+.el-table {
+  --el-table-border-color: transparent;
+  --el-table-header-bg-color: var(--bg-subtle);
+  --el-table-header-text-color: var(--text-3);
+  --el-table-row-hover-bg-color: var(--bg-subtle);
+  font-size: 13px;
+}
+.el-table th.el-table__cell { font-weight: 500; height: 40px; }
+.el-table th.el-table__cell,
+.el-table td.el-table__cell { border-bottom: 1px solid var(--border); }
+.el-table::before,
+.el-table__inner-wrapper::before { display: none; }
