@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="page-title">健身 <el-tag type="danger" size="large" style="margin-left: 10px">🔥 连续 {{ streak }} 天</el-tag></div>
+    <div class="page-title">健身 <el-tag type="warning" size="large" style="margin-left: 10px">连续 {{ streak }} 天</el-tag></div>
     <el-tabs v-model="tab">
       <!-- 今日训练 -->
       <el-tab-pane label="今日训练" name="today">
@@ -24,27 +24,25 @@
             <el-input-number v-model="q.weight" :min="0" :max="500" :step="2.5" style="width: 130px" />
             <el-button type="primary" @click="logSet">记录</el-button>
           </div>
-          <el-table :data="todaySets" size="small" style="margin-top: 12px">
-            <el-table-column prop="exercise_name" label="动作" width="140" />
-            <el-table-column label="组次重" width="150">
-              <template #default="{ row }">{{ row.sets }}组 × {{ row.reps }}次 × {{ row.weight }}kg</template>
-            </el-table-column>
-            <el-table-column prop="volume" label="容量" width="100">
-              <template #default="{ row }">{{ row.volume }} kg</template>
-            </el-table-column>
-            <el-table-column label="" width="70">
-              <template #default="{ row }">
-                <el-button text type="danger" size="small" @click="delSet(row)">删除</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
+          <div class="set-list">
+            <div v-for="row in todaySets" :key="row.id" class="set-row">
+              <div class="set-main">
+                <div class="set-name">{{ row.exercise_name }}</div>
+                <div class="set-detail">{{ row.sets }} 组 × {{ row.reps }} 次 × {{ row.weight }}kg</div>
+              </div>
+              <span class="set-vol">容量 {{ row.volume }} kg</span>
+              <span class="set-check">✓</span>
+              <el-button text size="small" class="set-del" @click="delSet(row)">删除</el-button>
+            </div>
+            <div v-if="!todaySets.length" class="set-empty">今天还没有训练记录，从上面记一组吧</div>
+          </div>
         </template>
 
         <div class="log-box">
           <div class="sim-title">训练日志：今天状态怎么样？哪里酸？</div>
           <el-input v-model="logForm.feeling" placeholder="今天状态（如：睡眠足，力量不错）" />
           <el-input v-model="logForm.soreness" placeholder="酸痛部位（如：胸、三角肌前束）" style="margin-top: 8px" />
-          <el-button type="success" style="margin-top: 10px" @click="saveLog">保存日志</el-button>
+          <el-button type="primary" style="margin-top: 10px" @click="saveLog">保存日志</el-button>
         </div>
       </el-tab-pane>
 
@@ -237,18 +235,32 @@ onUnmounted(() => { window.removeEventListener('resize', onResize); chart?.dispo
 
 <style scoped>
 .today-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
-.today-part { font-size: 24px; font-weight: 800; color: var(--el-color-primary); }
-.today-part.rest { color: var(--el-text-color-secondary); }
-.today-tip { color: var(--el-text-color-secondary); }
+.today-part { font-size: 24px; font-weight: 700; color: var(--brand-500); }
+.today-part.rest { color: var(--text-2); }
+.today-tip { color: var(--text-2); }
 .quick-log { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.q-label { color: var(--el-text-color-secondary); font-size: 13px; }
-.log-box { border: 1px dashed var(--el-border-color); border-radius: 10px; padding: 14px; margin-top: 18px; max-width: 520px; }
-.sim-title { font-weight: 600; margin-bottom: 10px; }
+.q-label { color: var(--text-2); font-size: 13px; }
+.set-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.set-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--bg-subtle); border-radius: var(--r-sm); }
+.set-main { flex: 1; min-width: 0; }
+.set-name { font-size: 14px; font-weight: 600; color: var(--text-1); }
+.set-detail { margin-top: 2px; font-size: 12px; color: var(--text-3); }
+.set-vol { font-size: 13px; color: var(--text-2); }
+.set-check { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--ok-500); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
+.set-del { opacity: .55; }
+.set-del:hover { opacity: 1; }
+.set-empty { padding: 4px 0; font-size: 13px; color: var(--text-3); }
+.log-box { border: 1px dashed var(--border); border-radius: var(--r-md); padding: 14px; margin-top: 18px; max-width: 520px; }
+.sim-title { font-weight: 600; margin-bottom: 10px; color: var(--text-1); }
 .plan-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; max-width: 760px; }
 .plan-day-name { text-align: center; margin-bottom: 6px; font-weight: 600; }
 .lib-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
 .add-ex { display: flex; gap: 8px; }
 .list-head { font-weight: 600; margin: 16px 0 8px; }
-.body-chart { width: 560px; height: 280px; }
+.body-chart { width: 100%; max-width: 560px; height: 280px; }
 .income-add { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+@media (max-width: 767px) {
+  .today-head { flex-wrap: wrap; gap: 6px; }
+  .plan-grid { grid-template-columns: repeat(2, 1fr); }
+}
 </style>
