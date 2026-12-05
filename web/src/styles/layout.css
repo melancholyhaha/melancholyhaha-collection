@@ -1,0 +1,12 @@
+.el-main {
+  background: var(--bg-page);
+  padding: var(--s-6);
+}
+
+@media (max-width: 1199px) {
+  .el-main { padding: var(--s-5); }
+}
+
+@media (max-width: 767px) {
+  .el-main { padding: var(--s-3); }
+}

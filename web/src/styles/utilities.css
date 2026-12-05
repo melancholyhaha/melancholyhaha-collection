@@ -1,0 +1,31 @@
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-card);
+  padding: var(--s-5);
+}
+
+.card-hover:hover {
+  box-shadow: var(--sh-pop);
+  transform: translateY(-1px);
+  transition: .18s;
+}
+
+.stat-num {
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  color: var(--text-1);
+}
+
+.stat-label {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.muted {
+  color: var(--text-3);
+  font-size: 12px;
+}

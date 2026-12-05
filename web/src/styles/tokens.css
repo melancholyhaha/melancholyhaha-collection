@@ -1,0 +1,63 @@
+:root {
+  /* 品牌主色：靛蓝 */
+  --brand-50: #EEF2FF;
+  --brand-100: #E0E7FF;
+  --brand-300: #A5B4FC;
+  --brand-500: #5B7CFA;
+  --brand-600: #4A66E0;
+  --brand-700: #3B51B8;
+
+  /* 语义色 */
+  --ok-500: #22C55E;
+  --warn-500: #F59E0B;
+  --danger-500: #EF4444;
+  --info-500: #64748B;
+
+  /* 中性色 */
+  --bg-page: #F7F8FA;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #F1F3F7;
+  --border: #E8EBF0;
+  --text-1: #1A1D24;
+  --text-2: #5A6070;
+  --text-3: #9AA1B0;
+
+  /* 圆角 */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-full: 999px;
+
+  /* 间距 */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+
+  /* 阴影 */
+  --sh-card: 0 1px 2px rgba(16, 24, 40, .04), 0 1px 3px rgba(16, 24, 40, .06);
+  --sh-pop: 0 8px 24px rgba(16, 24, 40, .12), 0 2px 6px rgba(16, 24, 40, .06);
+}
+
+html.dark {
+  --bg-page: #12141A;
+  --bg-card: #1A1D24;
+  --bg-subtle: #22262F;
+  --border: #2A2F3A;
+  --text-1: #E8EAF0;
+  --text-2: #A0A7B8;
+  --text-3: #6B7385;
+
+  --brand-50: #232A45;
+  --brand-100: #2C3557;
+  --brand-300: #5F76C8;
+  --brand-500: #7B96FF;
+  --brand-600: #6A85F0;
+  --brand-700: #8FA6FF;
+
+  --sh-card: 0 1px 2px rgba(0, 0, 0, .3);
+  --sh-pop: 0 8px 24px rgba(0, 0, 0, .45);
+}
