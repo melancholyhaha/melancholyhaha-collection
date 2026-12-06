@@ -9,6 +9,7 @@ export const ROOT = path.resolve(__dirname, '..', '..')
 export const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data')
 export const DB_PATH = path.join(DATA_DIR, 'app.db')
 export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads')
+export const STICKER_DIR = path.join(UPLOADS_DIR, 'stickers')
 
 let db = null
 
@@ -16,6 +17,7 @@ export function getDb() {
   if (db) return db
   fs.mkdirSync(DATA_DIR, { recursive: true })
   fs.mkdirSync(UPLOADS_DIR, { recursive: true })
+  fs.mkdirSync(STICKER_DIR, { recursive: true })
   db = new Database(DB_PATH)
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
@@ -112,6 +114,11 @@ function migrate(db) {
     // collections 收藏表：SCHEMA_SQL 幂等建表即可（v11 新增）
     db.exec(SCHEMA_SQL)
     db.pragma('user_version = 11')
+  }
+  if (v < 12) {
+    // stickers 首页装饰贴纸表：SCHEMA_SQL 幂等建表即可（v12 新增）
+    db.exec(SCHEMA_SQL)
+    db.pragma('user_version = 12')
   }
   seed(db)
 }

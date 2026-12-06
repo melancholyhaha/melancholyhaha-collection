@@ -21,6 +21,7 @@ import dashboardRoutes from './routes/dashboard.js'
 import collectionsRoutes from './routes/collections.js'
 import reviewRoutes from './routes/review.js'
 import searchRoutes from './routes/search.js'
+import stickersRoutes from './routes/stickers.js'
 
 export function createApp() {
   const app = express()
@@ -46,6 +47,7 @@ export function createApp() {
   app.use('/api/collections', collectionsRoutes)
   app.use('/api/review', reviewRoutes)
   app.use('/api/search', searchRoutes)
+  app.use('/api/stickers', stickersRoutes)
   app.use('/uploads', express.static(UPLOADS_DIR))
 
   const dist = path.join(ROOT, 'web', 'dist')

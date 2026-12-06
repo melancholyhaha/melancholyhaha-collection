@@ -1,5 +1,5 @@
 // 全量建表 SQL（幂等，各业务阶段随实现启用）
-export const SCHEMA_VERSION = 11
+export const SCHEMA_VERSION = 12
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS settings (
@@ -344,6 +344,17 @@ CREATE TABLE IF NOT EXISTS collections (
   rating INTEGER DEFAULT 0,
   play_count INTEGER DEFAULT 0,
   last_active TEXT,
+  created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS stickers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL DEFAULT 'image',
+  src TEXT NOT NULL,
+  x REAL NOT NULL,
+  y REAL NOT NULL,
+  w REAL NOT NULL DEFAULT 80,
+  rotate REAL NOT NULL DEFAULT 0,
+  z INTEGER NOT NULL DEFAULT 1,
   created_at TEXT
 );
 `

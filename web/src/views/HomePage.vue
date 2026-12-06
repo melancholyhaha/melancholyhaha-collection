@@ -1,5 +1,30 @@
 <template>
-  <div class="home">
+  <div class="home" :class="{ 'is-editing': editing }">
+    <!-- 装饰贴纸层：浏览态点击穿透，编辑态可交互 -->
+    <div class="sticker-layer" :class="{ editing }" @pointermove="onDragMove" @pointerup="endDrag" @pointercancel="endDrag" @pointerdown.self="selectedId = null">
+      <div
+        v-for="s in stickers"
+        :key="s.id"
+        class="sticker"
+        :class="{ selected: selectedId === s.id }"
+        :style="stickerStyle(s)"
+        :data-id="s.id"
+        @pointerdown="startDrag($event, s)"
+      >
+        <div class="sticker__body" :style="stickerBodyStyle(s)">
+          <img v-if="s.kind === 'image'" :src="'/' + s.src" alt="" draggable="false" />
+          <span v-else class="sticker__emoji" :style="{ fontSize: Math.round(s.w * 0.62) + 'px' }">{{ s.src }}</span>
+        </div>
+
+        <div v-if="editing && selectedId === s.id" class="sticker-tools" @pointerdown.stop>
+          <button type="button" title="缩小" @click.stop="shrink(s)">－</button>
+          <button type="button" title="逆时针旋转 15°" @click.stop="rotateBy(s, -15)">↺</button>
+          <button type="button" title="顺时针旋转 15°" @click.stop="rotateBy(s, 15)">↻</button>
+          <button type="button" title="放大" @click.stop="grow(s)">＋</button>
+          <button type="button" class="is-del" title="删除" @click.stop="removeSticker(s)">删</button>
+        </div>
+      </div>
+    </div>
     <!-- 概览条：不是卡片，一行读完今天 -->
     <div class="overview">
       <div class="overview__main">
@@ -26,6 +51,30 @@
       </div>
 
       <el-button class="overview__settings" :icon="Setting" text @click="cardsOpen = true">板块</el-button>
+      <el-button v-if="!editing" class="overview__decor" text @click="startEdit">✨ 装饰</el-button>
+      <el-button v-else class="overview__decor" type="primary" @click="finishEdit">完成</el-button>
+    </div>
+
+    <div v-if="editing" class="sticker-tip">
+      <span>拖动贴纸摆放到喜欢的位置，点右上角「完成」退出</span>
+      <div class="sticker-tip__actions">
+        <el-button size="small" type="primary" @click="openAdd">＋ 添加贴纸</el-button>
+        <el-popover v-model:visible="emojiOpen" placement="bottom" :width="300" trigger="click">
+          <template #reference>
+            <el-button size="small" @click="emojiOpen = true">😀 表情</el-button>
+          </template>
+          <div class="emoji-grid">
+            <button
+              v-for="e in EMOJI_PRESET"
+              :key="e"
+              type="button"
+              class="emoji-pick"
+              :title="e"
+              @click="addEmoji(e)"
+            >{{ e }}</button>
+          </div>
+        </el-popover>
+      </div>
     </div>
 
     <!-- 本周心情贴纸 -->
@@ -304,6 +353,39 @@
       </el-col>
     </el-row>
 
+    <!-- 添加装饰贴纸（前端压缩 + 白底去除 + 预览） -->
+    <el-dialog v-model="addOpen" title="添加贴纸" width="min(420px, 92vw)" @closed="resetAdd">
+      <div class="sticker-add">
+        <DropUpload accept="image/*" @file="onPickFile" @bad="onBadFile">
+          <div class="sticker-add__drop">
+            <span class="sticker-add__plus">＋</span>
+            <p>点击或拖入图片</p>
+            <p class="muted">自动压到 256px，白底可去成透明</p>
+          </div>
+        </DropUpload>
+
+        <div v-if="pendingDataUrl" class="sticker-add__preview">
+          <img :src="pendingDataUrl" alt="贴纸预览" />
+          <span class="muted">约 {{ previewKb }} KB</span>
+        </div>
+
+        <div class="sticker-add__opts">
+          <div class="row-between">
+            <span>去掉白色背景</span>
+            <el-switch v-model="removeBg" @change="reprocess" />
+          </div>
+          <div v-if="removeBg" class="row-between">
+            <span class="muted">白底阈值 {{ bgThreshold }}</span>
+            <el-slider v-model="bgThreshold" :min="220" :max="250" :step="1" style="width: 170px" @change="reprocess" />
+          </div>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="addOpen = false">取消</el-button>
+        <el-button type="primary" :loading="processing" :disabled="!pendingDataUrl" @click="confirmAdd">添加</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 首页板块设置 -->
     <el-dialog v-model="cardsOpen" title="首页板块" width="380px">
       <div v-for="c in cardList" :key="c.key" class="cards-row">
@@ -326,8 +408,10 @@ import {
   Calendar, List, Wallet, Basketball, Food, CircleCheck,
   UserFilled, Timer, VideoPlay, Setting, Headset
 } from '@element-plus/icons-vue'
-import { get, post, put, patch } from '../api'
+import { get, post, put, patch, del } from '../api'
 import { useSettingsStore } from '../stores/settings'
+import DropUpload from '../components/DropUpload.vue'
+import { compressSticker } from '../utils/sticker-image.js'
 
 const router = useRouter()
 const d = ref({})
@@ -395,6 +479,192 @@ async function playToday() {
   await post(`/api/collections/${playlist.value.id}/play`, {})
   await loadPlaylist()
   ElMessage.success('记一次成功')
+}
+
+// ---- 首页装饰贴纸 ----
+const stickers = ref([])
+const editing = ref(false)
+
+async function loadStickers() {
+  stickers.value = await get('/api/stickers')
+}
+function startEdit() { editing.value = true }
+async function finishEdit() {
+  editing.value = false
+  await loadStickers()
+}
+function stickerStyle(s) {
+  return {
+    left: `${s.x}%`,
+    top: `${s.y}%`,
+    width: `${s.w}px`,
+    zIndex: s.z
+  }
+}
+function stickerBodyStyle(s) {
+  return { transform: `rotate(${s.rotate}deg)` }
+}
+
+// ---- 添加贴纸：前端压缩 + 白底去除 + 预览 ----
+const addOpen = ref(false)
+const rawFile = ref(null)
+const pendingDataUrl = ref('')
+const previewBytes = ref(0)
+const removeBg = ref(true)
+const bgThreshold = ref(235)
+const processing = ref(false)
+const previewKb = computed(() => Math.max(1, Math.round(previewBytes.value / 1024)))
+
+function openAdd() {
+  resetAdd()
+  addOpen.value = true
+}
+function resetAdd() {
+  rawFile.value = null
+  pendingDataUrl.value = ''
+  previewBytes.value = 0
+  removeBg.value = true
+  bgThreshold.value = 235
+  processing.value = false
+}
+function onBadFile() { ElMessage.warning('请选择图片文件') }
+
+async function onPickFile(file) {
+  if (!file) return
+  if (!/^image\//.test(file.type)) return onBadFile()
+  if (file.size > 5 * 1024 * 1024) return ElMessage.warning('图片不要超过 5MB')
+  rawFile.value = file
+  await reprocess()
+}
+
+async function reprocess() {
+  if (!rawFile.value) return
+  processing.value = true
+  try {
+    const r = await compressSticker(rawFile.value, { maxSize: 256, removeBg: removeBg.value, threshold: bgThreshold.value })
+    pendingDataUrl.value = r.dataUrl
+    previewBytes.value = r.size
+  } catch {
+    ElMessage.error('图片处理失败，换一张试试')
+  } finally {
+    processing.value = false
+  }
+}
+
+async function confirmAdd() {
+  if (!pendingDataUrl.value) return
+  const x = Math.round(20 + Math.random() * 60)
+  const y = Math.round(20 + Math.random() * 50)
+  await post('/api/stickers', { kind: 'image', dataUrl: pendingDataUrl.value, x, y, w: 90 })
+  addOpen.value = false
+  await loadStickers()
+  ElMessage.success('贴纸已添加')
+}
+
+// ---- 拖拽（Pointer Events + 百分比坐标，pointerup 才落库） ----
+let drag = null
+
+function clampPct(v) {
+  return Math.min(98, Math.max(2, Math.round(v * 10) / 10))
+}
+
+function startDrag(e, s) {
+  if (!editing.value || e.button > 0) return
+  selectedId.value = s.id
+  const rect = e.currentTarget.parentElement?.getBoundingClientRect()
+  if (!rect || !rect.width || !rect.height) return
+  drag = {
+    id: s.id,
+    pointerId: e.pointerId,
+    rectW: rect.width,
+    rectH: rect.height,
+    startX: e.clientX,
+    startY: e.clientY,
+    origX: s.x,
+    origY: s.y
+  }
+  e.currentTarget.setPointerCapture?.(e.pointerId)
+  e.preventDefault()
+}
+
+function onDragMove(e) {
+  if (!drag || drag.pointerId !== e.pointerId) return
+  const s = stickers.value.find(x => x.id === drag.id)
+  if (!s) return
+  s.x = clampPct(drag.origX + (e.clientX - drag.startX) / drag.rectW * 100)
+  s.y = clampPct(drag.origY + (e.clientY - drag.startY) / drag.rectH * 100)
+}
+
+async function endDrag(e) {
+  if (!drag || drag.pointerId !== e.pointerId) return
+  const cur = drag
+  drag = null
+  const s = stickers.value.find(x => x.id === cur.id)
+  if (!s) return
+  try {
+    await put(`/api/stickers/${s.id}`, { x: s.x, y: s.y })
+  } catch {
+    ElMessage.error('位置没保存成功')
+    await loadStickers()
+  }
+}
+
+// ---- emoji 预设贴纸 ----
+const EMOJI_PRESET = ['😀', '😍', '🥳', '😎', '🤩', '🐱', '🐶', '🐼', '🌈', '⭐', '❤️', '🔥', '🍀', '🌸', '☁️', '🍓', '🎈', '🎵', '✨', '👑']
+const emojiOpen = ref(false)
+
+async function addEmoji(emoji) {
+  if (stickers.value.length >= 20) return ElMessage.warning('最多贴 20 个，先删几个')
+  const x = Math.round(20 + Math.random() * 60)
+  const y = Math.round(20 + Math.random() * 50)
+  try {
+    await post('/api/stickers', { kind: 'emoji', emoji, x, y, w: 72 })
+    emojiOpen.value = false
+    await loadStickers()
+    ElMessage.success('表情已添加')
+  } catch {
+    ElMessage.error('添加失败，可能已达上限')
+  }
+}
+
+// ---- 选中贴纸的缩放 / 旋转 / 删除 ----
+const selectedId = ref(null)
+const MIN_W = 40
+const MAX_W = 200
+
+async function patchSticker(s, data) {
+  try {
+    await put(`/api/stickers/${s.id}`, data)
+  } catch {
+    ElMessage.error('保存失败')
+    await loadStickers()
+  }
+}
+
+function grow(s) {
+  s.w = Math.min(MAX_W, Math.round(s.w + 10))
+  patchSticker(s, { w: s.w })
+}
+function shrink(s) {
+  s.w = Math.max(MIN_W, Math.round(s.w - 10))
+  patchSticker(s, { w: s.w })
+}
+function rotateBy(s, deg) {
+  let r = s.rotate + deg
+  if (r > 180) r -= 360
+  if (r < -180) r += 360
+  s.rotate = r
+  patchSticker(s, { rotate: s.rotate })
+}
+async function removeSticker(s) {
+  try {
+    await del(`/api/stickers/${s.id}`)
+    selectedId.value = null
+    await loadStickers()
+    ElMessage.success('已删除')
+  } catch {
+    ElMessage.error('删除失败')
+  }
 }
 
 // ---- 本周复盘入口 ----
@@ -485,6 +755,7 @@ async function load() {
   await loadMood()
   await loadPlaylist()
   await loadReview()
+  await loadStickers()
 }
 
 async function saveMood() {
@@ -509,6 +780,116 @@ onMounted(load)
 </script>
 
 <style scoped>
+.home { position: relative; }
+
+/* 装饰贴纸层 */
+.sticker-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+.sticker-layer.editing {
+  z-index: 50;
+  pointer-events: auto;
+  touch-action: none;
+}
+.sticker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  transform-origin: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sticker__body { width: 100%; transform-origin: center; }
+.sticker img { display: block; width: 100%; height: auto; pointer-events: none; }
+.sticker__emoji { display: block; line-height: 1; text-align: center; }
+.sticker-layer.editing .sticker {
+  outline: 1px dashed var(--brand-500);
+  outline-offset: 4px;
+  border-radius: 4px;
+  cursor: move;
+}
+.sticker-layer.editing .sticker.selected { outline-style: solid; }
+.sticker-tools {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, .12);
+  white-space: nowrap;
+  cursor: default;
+}
+.sticker-tools button {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-1);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sticker-tools button:hover { background: var(--bg-subtle); }
+.sticker-tools button.is-del { color: var(--danger-500); font-size: 12px; }
+.home.is-editing .overview { position: relative; z-index: 60; }
+.sticker-tip {
+  margin: calc(var(--s-4) * -1) 0 var(--s-4);
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  background: var(--brand-50);
+  color: var(--brand-600);
+  font-size: var(--fs-12);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+.sticker-tip__actions { display: flex; align-items: center; gap: var(--s-2); }
+
+/* emoji 预设面板 */
+.emoji-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.emoji-pick {
+  font-size: 24px;
+  line-height: 1;
+  padding: 6px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  cursor: pointer;
+  transition: transform .15s, background .15s;
+}
+.emoji-pick:hover { background: var(--bg-subtle); transform: scale(1.12); }
+
+/* 添加贴纸对话框 */
+.sticker-add { display: flex; flex-direction: column; gap: var(--s-3); }
+.sticker-add__drop { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.sticker-add__drop p { margin: 0; font-size: var(--fs-13); }
+.sticker-add__plus { font-size: 24px; color: var(--brand-500); line-height: 1; }
+.sticker-add__preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-3);
+  padding: var(--s-2);
+  border-radius: var(--r-sm);
+  background: var(--bg-subtle);
+}
+.sticker-add__preview img { max-width: 120px; max-height: 120px; display: block; }
+.sticker-add__opts { display: flex; flex-direction: column; gap: var(--s-2); }
+
 /* 概览条 */
 .overview {
   display: flex;
@@ -716,5 +1097,12 @@ onMounted(load)
   .mood-cell__emoji { font-size: 18px; }
   .mood-pick__emoji { font-size: 30px; }
   .mood-pick__label { font-size: 10px; }
+
+  /* 手机：贴纸整体缩小，工具条更紧凑，提示条纵排 */
+  .sticker { transform: translate(-50%, -50%) scale(.7); }
+  .sticker-tools { top: calc(100% + 6px); gap: 0; padding: 2px; }
+  .sticker-tools button { width: 24px; height: 24px; font-size: 13px; }
+  .sticker-tip { flex-direction: column; align-items: flex-start; }
+  .sticker-tip__actions { width: 100%; }
 }
 </style>
