@@ -100,13 +100,6 @@
       </div>
     </div>
 
-    <div v-if="reviewWeek" class="review-banner card card-hover" @click="go('/review')">
-      <div class="review-banner__left">
-        <span class="review-banner__title">📊 {{ reviewTitle }}</span>
-        <span class="review-banner__sub">{{ reviewLine }}</span>
-      </div>
-      <span class="review-banner__more">查看完整回顾 →</span>
-    </div>
 
     <el-dialog v-model="moodPickerOpen" title="今天心情怎么样？" width="min(440px, 92vw)" align-center class="mood-dialog">
       <div class="mood-picker">
@@ -127,64 +120,14 @@
       </div>
     </el-dialog>
 
-    <el-row :gutter="16" class="home-grid">
-      <!-- 今日课程 -->
-      <el-col v-if="cardOn('courses')" :xs="24" :sm="12" :md="8">
-        <div class="card card-hover home-card" @click="go('/timetable')">
-          <div class="card-title">
-            <span class="home-card__head"><el-icon><Calendar /></el-icon> 今日课程</span>
-            <span v-if="d.courses?.remainingToday" class="pill pill--brand">还剩 {{ d.courses.remainingToday }} 节</span>
-          </div>
-
-          <div class="home-card__body">
-            <div v-if="d.courses?.ongoing" class="highlight-line">
-              正在上 <b>{{ d.courses.ongoing.name }}</b>
-              <span class="muted">{{ d.courses.ongoing.start_time }}–{{ d.courses.ongoing.end_time }}</span>
-              <span class="pill pill--danger">剩 {{ countdownText(d.courses.ongoing.minutesLeft) }}</span>
-            </div>
-            <div v-else-if="d.courses?.next" class="highlight-line">
-              下一节 <b>{{ d.courses.next.name }}</b>
-              <span class="muted">{{ d.courses.next.start_time }}</span>
-              <span v-if="d.courses.next.minutesLeft > 0" class="pill pill--warn">{{ countdownText(d.courses.next.minutesLeft) }}</span>
-            </div>
-            <div v-else-if="d.courses?.tomorrow" class="highlight-line">
-              明天 <b>{{ d.courses.tomorrow.name }}</b>
-              <span class="muted">{{ d.courses.tomorrow.start_time }}–{{ d.courses.tomorrow.end_time }}</span>
-            </div>
-
-            <div v-for="c in (d.courses?.list || []).slice(0, 3)" :key="c._key || c.id" class="course-line">
-              <span class="course-line__time">{{ c.start_time }}</span>
-              <span class="flex-1 truncate">{{ c.name }}</span>
-              <span class="muted truncate">{{ c.classroom || '待定' }}</span>
-            </div>
-            <p v-if="!d.courses?.list?.length" class="muted">今天没有课</p>
-          </div>
-
-          <div class="home-card__more">查看课表 →</div>
-        </div>
-      </el-col>
-
-      <!-- 今日待办 -->
-      <el-col v-if="cardOn('todos')" :xs="24" :sm="12" :md="8">
-        <div class="card card-hover home-card" @click="go('/todo')">
-          <div class="card-title">
-            <span class="home-card__head"><el-icon><List /></el-icon> 今日待办</span>
-            <span v-if="d.todos?.length" class="pill">{{ d.todos.length }} 项</span>
-          </div>
-          <div class="home-card__body">
-            <div v-for="t in (d.todos || []).slice(0, 4)" :key="t.id" class="todo-line" @click.stop>
-              <el-checkbox v-model="t._done" @click.stop="finishTodo(t)" />
-              <span class="flex-1 truncate">{{ t.title }}</span>
-              <span class="pill" :class="t.level === 'red' ? 'pill--danger' : 'pill--warn'">{{ t.text }}</span>
-            </div>
-            <p v-if="!d.todos?.length" class="muted">没有紧急待办，轻松的一天</p>
-          </div>
-          <div class="home-card__more">查看待办 →</div>
-        </div>
-      </el-col>
+    <div class="home-grid">
+      <!-- 今日日程（课程 + 待办混排） -->
+      <HomeCardCell v-if="cardOn('agenda')" card-key="agenda" wide :order="orderOf('agenda')">
+        <AgendaList />
+      </HomeCardCell>
 
       <!-- 生活费 -->
-      <el-col v-if="cardOn('wallet')" :xs="24" :sm="12" :md="8">
+      <HomeCardCell v-if="cardOn('wallet')" card-key="wallet" :order="orderOf('wallet')">
         <div class="card card-hover home-card" @click="go('/finance')">
           <div class="card-title">
             <span class="home-card__head"><el-icon><Wallet /></el-icon> 生活费</span>
@@ -208,10 +151,10 @@
           </div>
           <div class="home-card__more">查看财务 →</div>
         </div>
-      </el-col>
+      </HomeCardCell>
 
       <!-- 今日训练 -->
-      <el-col v-if="cardOn('fitness')" :xs="24" :sm="12" :md="8">
+      <HomeCardCell v-if="cardOn('fitness')" card-key="fitness" :order="orderOf('fitness')">
         <div class="card card-hover home-card" @click="go('/fitness')">
           <div class="card-title">
             <span class="home-card__head"><el-icon><Basketball /></el-icon> 今日训练</span>
@@ -223,10 +166,10 @@
           </div>
           <div class="home-card__more">查看训练 →</div>
         </div>
-      </el-col>
+      </HomeCardCell>
 
       <!-- 今日饮食 -->
-      <el-col v-if="cardOn('diet')" :xs="24" :sm="12" :md="8">
+      <HomeCardCell v-if="cardOn('diet')" card-key="diet" :order="orderOf('diet')">
         <div class="card card-hover home-card" @click="go('/diet')">
           <div class="card-title">
             <span class="home-card__head"><el-icon><Food /></el-icon> 今日饮食</span>
@@ -247,10 +190,10 @@
           </div>
           <div class="home-card__more">查看饮食 →</div>
         </div>
-      </el-col>
+      </HomeCardCell>
 
       <!-- 今日习惯 -->
-      <el-col v-if="cardOn('habits')" :xs="24" :sm="12" :md="8">
+      <HomeCardCell v-if="cardOn('habits')" card-key="habits" :order="orderOf('habits')">
         <div class="card card-hover home-card" @click="go('/habits')">
           <div class="card-title">
             <span class="home-card__head"><el-icon><CircleCheck /></el-icon> 今日习惯</span>
@@ -265,10 +208,10 @@
           </div>
           <div class="home-card__more">查看习惯 →</div>
         </div>
-      </el-col>
+      </HomeCardCell>
 
       <!-- 家人 -->
-      <el-col v-if="cardOn('mom')" :xs="24" :sm="12" :md="8">
+      <HomeCardCell v-if="cardOn('mom')" card-key="mom" :order="orderOf('mom')">
         <div class="card card-hover home-card" @click="go('/family/' + encodeURIComponent(d.mom?.family?.length ? d.mom.family[0].member : (d.mom?.member || '妈妈')))">
           <div class="card-title">
             <span class="home-card__head"><el-icon><UserFilled /></el-icon> 家人今天</span>
@@ -297,10 +240,10 @@
           </div>
           <div class="home-card__more">查看家人 →</div>
         </div>
-      </el-col>
+      </HomeCardCell>
 
       <!-- 番茄钟 -->
-      <el-col v-if="cardOn('pomo')" :xs="24" :sm="12" :md="8">
+      <HomeCardCell v-if="cardOn('pomo')" card-key="pomo" :order="orderOf('pomo')">
         <div class="card card-hover home-card" @click="go('/focus')">
           <div class="card-title">
             <span class="home-card__head"><el-icon><Timer /></el-icon> 专注</span>
@@ -311,10 +254,10 @@
           </div>
           <div class="home-card__more">开始专注 →</div>
         </div>
-      </el-col>
+      </HomeCardCell>
 
       <!-- 游戏时间 -->
-      <el-col v-if="cardOn('game')" :xs="24" :sm="12" :md="8">
+      <HomeCardCell v-if="cardOn('game')" card-key="game" :order="orderOf('game')">
         <div class="card card-hover home-card" @click="go('/game')">
           <div class="card-title">
             <span class="home-card__head"><el-icon><VideoPlay /></el-icon> 游戏时间</span>
@@ -327,10 +270,10 @@
           </div>
           <div class="home-card__more">查看记录 →</div>
         </div>
-      </el-col>
+      </HomeCardCell>
 
       <!-- 今日单曲（收藏） -->
-      <el-col v-if="cardOn('playlist')" :xs="24" :sm="12" :md="8">
+      <HomeCardCell v-if="cardOn('playlist')" card-key="playlist" :order="orderOf('playlist')">
         <div class="card card-hover home-card">
           <div class="card-title">
             <span class="home-card__head"><el-icon><Headset /></el-icon> 今日单曲</span>
@@ -350,8 +293,8 @@
             <template v-else>查看收藏 →</template>
           </div>
         </div>
-      </el-col>
-    </el-row>
+      </HomeCardCell>
+    </div>
 
     <!-- 添加装饰贴纸（前端压缩 + 白底去除 + 预览） -->
     <el-dialog v-model="addOpen" title="添加贴纸" width="min(420px, 92vw)" @closed="resetAdd">
@@ -401,16 +344,18 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, provide, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  Calendar, List, Wallet, Basketball, Food, CircleCheck,
+  Wallet, Basketball, Food, CircleCheck,
   UserFilled, Timer, VideoPlay, Setting, Headset
 } from '@element-plus/icons-vue'
 import { get, post, put, patch, del } from '../api'
 import { useSettingsStore } from '../stores/settings'
 import DropUpload from '../components/DropUpload.vue'
+import AgendaList from '../components/AgendaList.vue'
+import HomeCardCell from '../components/HomeCardCell.vue'
 import { compressSticker } from '../utils/sticker-image.js'
 
 const router = useRouter()
@@ -675,23 +620,6 @@ async function removeSticker(s) {
   }
 }
 
-// ---- 本周复盘入口 ----
-const reviewWeek = ref(null)
-const reviewTitle = computed(() => (reviewWeek.value?.week?.number ? `第 ${reviewWeek.value.week.number} 周复盘` : '本周复盘'))
-const reviewLine = computed(() => {
-  const r = reviewWeek.value
-  if (!r) return ''
-  const parts = [`完成 ${r.todos?.done || 0} 件待办`, `花销 ${r.money?.spent || 0} 元`, `${r.courses?.count || 0} 节课`]
-  return parts.join(' · ')
-})
-
-async function loadReview() {
-  try {
-    reviewWeek.value = await get('/api/review/week')
-  } catch {
-    reviewWeek.value = null
-  }
-}
 
 const walletPct = computed(() => (d.value.wallet?.limit ? Math.min(100, Math.round(d.value.wallet.spent / d.value.wallet.limit * 100)) : 0))
 const dietPct = computed(() => (d.value.diet?.targetCalories ? Math.min(100, Math.round(d.value.diet.calories / d.value.diet.targetCalories * 100)) : 0))
@@ -726,8 +654,7 @@ function go(path) {
 
 const st = useSettingsStore()
 const cardList = [
-  { key: 'courses', name: '今日课程' },
-  { key: 'todos', name: '今日待办' },
+  { key: 'agenda', name: '今日日程' },
   { key: 'wallet', name: '生活费' },
   { key: 'fitness', name: '今日训练' },
   { key: 'diet', name: '今日饮食' },
@@ -739,20 +666,85 @@ const cardList = [
 ]
 const cardsOpen = ref(false)
 const cardVisible = reactive({})
+const cardOrder = ref([])
+
+function parseOrder(raw) {
+  let arr = raw
+  if (typeof raw === 'string') {
+    try { arr = JSON.parse(raw) } catch { arr = [] }
+  }
+  return Array.isArray(arr) ? arr : []
+}
 
 function loadHomeCards() {
   let map = {}
   try { map = JSON.parse(st.s.homeCards || '{}') } catch { map = {} }
   for (const c of cardList) cardVisible[c.key] = map[c.key] !== false
+
+  const keys = cardList.map(c => c.key)
+  const kept = []
+  for (const k of parseOrder(st.s.homeCardOrder)) {
+    if (keys.includes(k) && !kept.includes(k)) kept.push(k)
+  }
+  for (const k of keys) if (!kept.includes(k)) kept.push(k)
+  cardOrder.value = kept
 }
 function cardOn(key) { return cardVisible[key] !== false }
-
-function countdownText(m) {
-  const h = Math.floor(m / 60)
-  const mm = m % 60
-  if (h >= 1) return mm ? `${h} 小时 ${mm} 分钟` : `${h} 小时`
-  return `${m} 分钟`
+function orderOf(key) {
+  const i = cardOrder.value.indexOf(key)
+  return i < 0 ? cardList.length : i
 }
+
+const dragState = reactive({ key: '', over: '' })
+
+function onDragStart(key, e) {
+  dragState.key = key
+  dragState.over = ''
+  try {
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', key)
+  } catch { /* 忽略 */ }
+}
+function onDragOver(key) {
+  if (dragState.key && dragState.key !== key) dragState.over = key
+}
+function onDragLeave(key) {
+  if (dragState.over === key) dragState.over = ''
+}
+function onDragEnd() {
+  dragState.key = ''
+  dragState.over = ''
+}
+async function onDrop(key) {
+  const from = dragState.key
+  dragState.key = ''
+  dragState.over = ''
+  if (!from || from === key) return
+  const i = cardOrder.value.indexOf(from)
+  const j = cardOrder.value.indexOf(key)
+  if (i < 0 || j < 0) return
+  const prev = cardOrder.value.slice()
+  const next = cardOrder.value.slice()
+  ;[next[i], next[j]] = [next[j], next[i]]
+  cardOrder.value = next
+  try {
+    await st.save({ homeCardOrder: JSON.stringify(next) })
+  } catch {
+    cardOrder.value = prev
+    ElMessage.error('顺序没保存成功')
+  }
+}
+
+provide('homeCardDrag', {
+  state: dragState,
+  start: onDragStart,
+  over: onDragOver,
+  leave: onDragLeave,
+  drop: onDrop,
+  end: onDragEnd
+})
+
+
 function toggleCard() {
   const map = {}
   for (const c of cardList) map[c.key] = cardVisible[c.key] !== false
@@ -764,7 +756,7 @@ async function load() {
   loadHomeCards()
   d.value = await get('/api/dashboard')
   moodInput.value = ''
-  await Promise.allSettled([loadMood(), loadPlaylist(), loadReview(), loadStickers()])
+  await Promise.allSettled([loadMood(), loadPlaylist(), loadStickers()])
 }
 
 async function saveMood() {
@@ -774,11 +766,6 @@ async function saveMood() {
   load()
 }
 
-async function finishTodo(t) {
-  await put(`/api/todo/todos/${t.id}`, { done: true })
-  ElMessage.success('完成！')
-  load()
-}
 
 async function toggleHabit(h) {
   await post(`/api/todo/habits/${h.id}/check`, {})
@@ -954,7 +941,14 @@ onMounted(load)
 .overview__settings { color: var(--text-3); }
 
 /* 卡片 */
-.home-grid > .el-col { margin-bottom: var(--s-4); }
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 768px) {
+  .home-grid { grid-template-columns: 1fr; }
+}
 .home-card {
   height: 100%;
   min-height: 168px;
@@ -1080,20 +1074,6 @@ onMounted(load)
 .mood-pick.is-on .mood-pick__label { color: var(--brand-600); }
 .mood-pick__more { text-align: center; margin-top: var(--s-2); }
 
-/* 本周复盘入口 */
-.review-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-4);
-  padding: var(--s-3) var(--s-4);
-  margin: 0 0 var(--s-5);
-  cursor: pointer;
-}
-.review-banner__left { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.review-banner__title { font-weight: 650; color: var(--text-1); }
-.review-banner__sub { font-size: var(--fs-12); color: var(--text-3); }
-.review-banner__more { font-size: var(--fs-13); color: var(--brand-600); white-space: nowrap; }
 
 /* 手机：概览条纵排，卡片去掉 hover 提示 */
 @media (max-width: 767px) {

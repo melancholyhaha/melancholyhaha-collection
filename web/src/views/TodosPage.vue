@@ -127,6 +127,19 @@
     </div>
 
     <div v-else class="card history-panel">
+      <div class="history-head">
+        <div class="history-head__title">完成记录</div>
+        <el-date-picker
+          v-model="historyMonth"
+          type="month"
+          value-format="YYYY-MM"
+          format="YYYY 年 M 月"
+          :clearable="false"
+          size="small"
+          @change="onMonthChange"
+        />
+      </div>
+
       <div class="history-stats">
         <div class="history-stat">
           <span class="history-stat__num">{{ doneStats.weekDone }}</span>
@@ -142,47 +155,49 @@
         </div>
       </div>
 
-      <EmptyState
-        v-if="!doneTodos.length"
-        icon="Check"
-        title="还没有完成的待办"
-        description="完成任务后会在这里留下记录，方便回顾"
-      />
-
-      <div v-else class="card-list">
-        <div v-for="t in doneRecent" :key="t.id" class="card-list__item history-item">
-          <el-icon class="history-item__check"><Check /></el-icon>
-          <div class="history-item__main">
-            <div class="history-item__title">{{ t.title }}</div>
-            <div class="history-item__sub">
-              <span class="history-item__done">完成于 {{ fmtDoneAt(t.done_at) }}</span>
-              <span class="history-item__sep">·</span>
-              <span v-if="t.due_at" :class="deltaTone(t)">{{ deltaText(t) }}</span>
-              <span v-else class="muted">无截止时间</span>
-            </div>
-          </div>
-          <el-button text size="small" @click="undoTodo(t)">撤销</el-button>
+      <div class="history-cols">
+        <div class="history-cal">
+          <el-calendar v-model="historyDate">
+            <template #date-cell="{ data }">
+              <div class="cal-cell">
+                <span class="cal-day">{{ Number(data.day.slice(8)) }}</span>
+                <span v-if="historyCounts[data.day]" class="cal-dot" :class="dotClass(historyCounts[data.day])">
+                  <template v-if="historyCounts[data.day] >= 4">{{ historyCounts[data.day] }}</template>
+                </span>
+              </div>
+            </template>
+          </el-calendar>
         </div>
 
-        <div v-if="doneOlder.length" class="history-older">
-          <button v-if="!showAllDone" type="button" class="history-older__btn" @click="showAllDone = true">
-            更早的 {{ doneOlder.length }} 条 ▾
-          </button>
-          <template v-else>
-            <div v-for="t in doneOlder" :key="t.id" class="card-list__item history-item">
+        <div class="history-day">
+          <div class="history-day__head">
+            <span class="history-day__title">{{ historyDateLabel }}</span>
+            <span class="muted">{{ historyItems.length }} 条</span>
+          </div>
+
+          <EmptyState
+            v-if="!historyItems.length"
+            icon="Check"
+            title="这天没有完成待办"
+            description="点日历上有圆点的日期看看别的日子"
+          />
+
+          <div v-else class="card-list">
+            <div v-for="t in historyItems" :key="t.id" class="card-list__item history-item">
               <el-icon class="history-item__check"><Check /></el-icon>
               <div class="history-item__main">
                 <div class="history-item__title">{{ t.title }}</div>
                 <div class="history-item__sub">
-                  <span class="history-item__done">完成于 {{ fmtDoneAt(t.done_at) }}</span>
-                  <span class="history-item__sep">·</span>
-                  <span v-if="t.due_at" :class="deltaTone(t)">{{ deltaText(t) }}</span>
-                  <span v-else class="muted">无截止时间</span>
+                  <span class="history-item__done">完成于 {{ fmtTime(t.done_at) }}</span>
+                  <template v-if="t.due_at">
+                    <span class="history-item__sep">·</span>
+                    <span :class="t.late ? 'is-danger' : 'is-ok'">{{ t.late ? '逾期完成' : '按时完成' }}</span>
+                  </template>
                 </div>
               </div>
               <el-button text size="small" @click="undoTodo(t)">撤销</el-button>
             </div>
-          </template>
+          </div>
         </div>
       </div>
     </div>
@@ -214,7 +229,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Check, Plus } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
@@ -291,22 +306,65 @@ const statToday = computed(() => todos.value.filter(t => !t.done && String(t.due
 const statOverdue = computed(() => todos.value.filter(t => isOverdue(t)).length)
 const visibleCount = computed(() => groups.value.reduce((n, g) => n + groupItems(g).length, 0))
 
-// ---- 已完成历史 ----
+// ---- 已完成历史（日历视图）----
 const doneCount = computed(() => todos.value.filter(t => t.done).length)
 const openCount = computed(() => todos.value.filter(t => !t.done).length)
 
-const doneTodos = computed(() => todos.value
-  .filter(t => t.done)
-  .sort((a, b) => new Date(b.done_at || 0) - new Date(a.done_at || 0)))
+const historyDate = ref(new Date())
+const historyMonth = ref(todayKey().slice(0, 7))
+const historyCounts = ref({})
+const historyItems = ref([])
 
-const DONE_FOLD_MS = 90 * 86400000
-const doneRecent = computed(() => {
-  const cutoff = Date.now() - DONE_FOLD_MS
-  return doneTodos.value.filter(t => !t.done_at || new Date(t.done_at) >= cutoff)
+const historyDayKey = computed(() => dateKey(historyDate.value))
+const historyDateLabel = computed(() => {
+  const d = historyDate.value
+  const w = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()]
+  return `${d.getMonth() + 1} 月 ${d.getDate()} 日 · 周${w}`
 })
-const doneOlder = computed(() => {
-  const cutoff = Date.now() - DONE_FOLD_MS
-  return doneTodos.value.filter(t => t.done_at && new Date(t.done_at) < cutoff)
+
+function dateKey(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
+function dotClass(n) { return n >= 4 ? 'is-many' : n >= 2 ? 'is-mid' : 'is-few' }
+
+async function loadHistoryDays() {
+  const [y, m] = historyMonth.value.split('-').map(Number)
+  const from = `${historyMonth.value}-01`
+  const to = `${historyMonth.value}-${pad(new Date(y, m, 0).getDate())}`
+  const rows = await get(`/api/todo/history/days?from=${from}&to=${to}`)
+  const map = {}
+  for (const r of rows) map[r.date] = r.count
+  historyCounts.value = map
+}
+
+async function loadHistoryItems() {
+  historyItems.value = await get(`/api/todo/history?date=${historyDayKey.value}`)
+}
+
+function onMonthChange(v) {
+  if (!v) return
+  const [y, m] = String(v).split('-').map(Number)
+  historyDate.value = new Date(y, m - 1, 1)
+}
+
+function fmtTime(s) {
+  if (!s) return '—'
+  const d = new Date(s)
+  if (Number.isNaN(d.getTime())) return String(s)
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+watch(activeTab, v => {
+  if (v === 'done') {
+    loadHistoryDays()
+    loadHistoryItems()
+  }
+})
+watch(historyDate, d => {
+  const ym = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
+  if (ym !== historyMonth.value) {
+    historyMonth.value = ym
+    loadHistoryDays()
+  }
+  if (activeTab.value === 'done') loadHistoryItems()
 })
 
 function fmtDur(h) {
@@ -323,25 +381,7 @@ function fmtDur(h) {
   return hh ? `${dd} 天 ${hh} 小时` : `${dd} 天`
 }
 
-function deltaText(t) {
-  if (t.deltaHours == null) return '—'
-  if (t.deltaHours > 0) return `逾期 ${fmtDur(t.deltaHours)}`
-  if (t.deltaHours < 0) return `提前 ${fmtDur(t.deltaHours)}`
-  return '准时完成'
-}
-
-function deltaTone(t) {
-  if (t.deltaHours == null) return ''
-  return t.deltaHours > 0 ? 'is-danger' : 'is-ok'
-}
-
-function fmtDoneAt(s) {
-  if (!s) return '—'
-  const d = new Date(s)
-  if (Number.isNaN(d.getTime())) return String(s)
-  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
+const doneTodos = computed(() => todos.value.filter(t => t.done))
 const doneStats = computed(() => {
   const done = doneTodos.value
   const now = new Date()
@@ -362,7 +402,11 @@ const doneStats = computed(() => {
 async function undoTodo(t) {
   await put(`/api/todo/todos/${t.id}`, { done: false })
   ElMessage.success('已撤销')
-  loadPage()
+  await loadPage()
+  if (activeTab.value === 'done') {
+    loadHistoryDays()
+    loadHistoryItems()
+  }
 }
 
 async function loadPage() {
@@ -591,6 +635,39 @@ onMounted(loadPage)
 
 /* ---------- 已完成历史 ---------- */
 .history-panel { padding: var(--s-4); }
+.history-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--s-3); margin-bottom: var(--s-3);
+}
+.history-head__title { font-size: var(--fs-14); font-weight: 600; color: var(--text-1); }
+.history-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--s-4); }
+.history-cal { min-width: 0; }
+.history-cal :deep(.el-calendar) { background: transparent; }
+.history-cal :deep(.el-calendar__header) { padding: 6px 0; }
+.history-cal :deep(.el-calendar__title) { font-size: var(--fs-13); }
+.history-cal :deep(.el-calendar__body) { padding: 6px 0 0; }
+.history-cal :deep(.el-calendar-table .el-calendar-day) { height: 46px; padding: 2px; }
+.cal-cell {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  height: 100%; font-size: var(--fs-12); color: var(--text-2);
+}
+.cal-dot {
+  position: absolute; right: 5px; top: 4px; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--text-3);
+}
+.cal-dot.is-mid { background: var(--brand-500); }
+.cal-dot.is-many {
+  width: auto; height: 14px; min-width: 14px; padding: 0 3px;
+  border-radius: 7px; background: var(--brand-600); color: #fff;
+  font-size: 10px; line-height: 14px; text-align: center;
+}
+.history-day { min-width: 0; }
+.history-day__head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--s-2); padding-bottom: var(--s-2); margin-bottom: var(--s-2);
+  border-bottom: 1px solid var(--border);
+}
+.history-day__title { font-size: var(--fs-13); font-weight: 600; color: var(--text-1); }
 .history-stats {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--s-4); padding-bottom: var(--s-4); margin-bottom: var(--s-3);
@@ -611,12 +688,7 @@ onMounted(loadPage)
 .history-item__sep { color: var(--border-strong); }
 .is-ok { color: var(--ok-500); }
 .is-danger { color: var(--danger-500); }
-.history-older { margin-top: var(--s-2); }
-.history-older__btn {
-  width: 100%; padding: 10px; border: 1px dashed var(--border); border-radius: var(--r-sm);
-  background: transparent; color: var(--text-3); font-size: var(--fs-12); cursor: pointer;
-}
-.history-older__btn:hover { color: var(--text-1); border-color: var(--border-strong); }
+
 
 @media (max-width: 767px) {
   .overview { gap: var(--s-3); }
@@ -627,5 +699,6 @@ onMounted(loadPage)
   .todo-main { flex-basis: calc(100% - 34px); }
   .todo-actions { margin-left: auto; }
   .exam-card, .exam-add { flex: 1 1 40%; min-width: 0; }
+  .history-cols { grid-template-columns: 1fr; }
 }
 </style>

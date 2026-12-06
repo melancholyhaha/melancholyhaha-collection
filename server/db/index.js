@@ -42,6 +42,13 @@ export function fixFamilyMembersDoubleEncoding(db) {
   return false
 }
 
+// 历史已完成但缺 done_at 的记录：用 created_at 兜底补一次（v14 迁移使用，导出以便测试）
+export function backfillTodoDoneAt(db) {
+  return db.prepare(
+    "UPDATE todos SET done_at = COALESCE(created_at, strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE done = 1 AND done_at IS NULL"
+  ).run().changes
+}
+
 function migrate(db) {
   const v = db.pragma('user_version', { simple: true })
   if (v < 1) {
@@ -120,6 +127,20 @@ function migrate(db) {
     db.exec(SCHEMA_SQL)
     db.pragma('user_version = 12')
   }
+  if (v < 13) {
+    // agenda_order 首页日程手动排序表：SCHEMA_SQL 幂等建表即可（v13 新增）
+    db.exec(SCHEMA_SQL)
+    db.pragma('user_version = 13')
+  }
+  if (v < 14) {
+    // 完成历史需要 done_at：给旧数据补一次（v14 新增）
+    backfillTodoDoneAt(db)
+    db.pragma('user_version = 14')
+  }
+  // 日程排序记录只保留最近 30 天：服务启动时清理一次
+  const keepFrom = new Date()
+  keepFrom.setDate(keepFrom.getDate() - 30)
+  db.prepare('DELETE FROM agenda_order WHERE date < ?').run(todayStr(keepFrom))
   seed(db)
 }
 

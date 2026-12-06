@@ -30,6 +30,51 @@ router.get('/todos', (req, res) => {
   }))
 })
 
+// ---------- 完成历史 ----------
+function localDay(iso) {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? null : todayStr(d)
+}
+
+function isValidDay(s) {
+  if (!DATE_RE.test(s)) return false
+  const d = new Date(`${s}T00:00:00`)
+  return !Number.isNaN(d.getTime()) && todayStr(d) === s
+}
+
+router.get('/history/days', (req, res) => {
+  const from = String(req.query.from || '')
+  const to = String(req.query.to || '')
+  if (!isValidDay(from) || !isValidDay(to)) return res.status(400).json({ error: '日期格式应为 YYYY-MM-DD' })
+  if (to < from) return res.status(400).json({ error: '结束日期不能早于开始日期' })
+  const span = Math.round((new Date(`${to}T00:00:00`) - new Date(`${from}T00:00:00`)) / 86400000)
+  if (span > 366) return res.status(400).json({ error: '查询跨度不能超过 366 天' })
+  const rows = getDb().prepare('SELECT done_at FROM todos WHERE done = 1 AND done_at IS NOT NULL').all()
+  const counts = new Map()
+  for (const r of rows) {
+    const day = localDay(r.done_at)
+    if (!day || day < from || day > to) continue
+    counts.set(day, (counts.get(day) || 0) + 1)
+  }
+  res.json([...counts.entries()]
+    .map(([date, count]) => ({ date, count }))
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)))
+})
+
+router.get('/history', (req, res) => {
+  const date = String(req.query.date || '')
+  if (!isValidDay(date)) return res.status(400).json({ error: '日期格式应为 YYYY-MM-DD' })
+  const rows = getDb().prepare('SELECT id, title, due_at, done_at FROM todos WHERE done = 1 AND done_at IS NOT NULL ORDER BY done_at').all()
+  const out = []
+  for (const t of rows) {
+    if (localDay(t.done_at) !== date) continue
+    const doneTs = new Date(t.done_at).getTime()
+    const dueTs = t.due_at ? new Date(String(t.due_at).replace(' ', 'T')).getTime() : NaN
+    out.push({ id: t.id, title: t.title, done_at: t.done_at, due_at: t.due_at, late: !Number.isNaN(dueTs) && doneTs > dueTs })
+  }
+  res.json(out)
+})
+
 router.post('/todos', (req, res) => {
   const db = getDb()
   const { title, due_at = null, client_id } = req.body || {}

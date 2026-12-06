@@ -1,5 +1,5 @@
 // 全量建表 SQL（幂等，各业务阶段随实现启用）
-export const SCHEMA_VERSION = 12
+export const SCHEMA_VERSION = 14
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS settings (
@@ -357,4 +357,13 @@ CREATE TABLE IF NOT EXISTS stickers (
   z INTEGER NOT NULL DEFAULT 1,
   created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS agenda_order (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  date       TEXT NOT NULL,
+  item_key   TEXT NOT NULL,
+  seq        INTEGER NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(date, item_key)
+);
+CREATE INDEX IF NOT EXISTS idx_agenda_date ON agenda_order(date);
 `

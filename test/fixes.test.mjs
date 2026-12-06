@@ -8,7 +8,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lm-fix-'))
 process.env.DATA_DIR = tmp
 
 const { createApp } = await import('../server/index.js')
-const { closeDb, UPLOADS_DIR, getDb } = await import('../server/db/index.js')
+const { closeDb, UPLOADS_DIR, getDb, backfillTodoDoneAt } = await import('../server/db/index.js')
 
 const server = createApp().listen(0)
 const base = `http://127.0.0.1:${server.address().port}`
@@ -472,8 +472,11 @@ test('G2: 首页今日课程展开多节次（不漏课）', async () => {
     assert.equal(rows.length, 1, 'list 应排除正在上的那节（只剩第二节）')
     assert.equal(d.courses.remainingToday, 1, '剩余节数不含进行中（只剩第二节）')
     const fs = await import('node:fs')
-    const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
-    assert.ok(/c\._key \|\| c\.id/.test(src), '首页课程行应使用唯一 key')
+    const comp = fs.readFileSync('web/src/components/AgendaList.vue', 'utf8')
+    assert.ok(/:key="it\.key"/.test(comp), '日程行应使用唯一 key')
+    const ag = await j(await fetch(`${base}/api/agenda/today?date=2026-12-01&now=2026-12-01T09:30:00`))
+    const keys = ag.items.filter(x => x.title === 'G2多节次课').map(x => x.key)
+    assert.deepEqual(keys, [`course:${c.id}:0`, `course:${c.id}:1`], '多节次应拆成两条且 key 唯一')
   } finally {
     await del(`/api/timetable/courses/${c.id}`)
   }
@@ -656,10 +659,10 @@ test('K2: 首页卡片等高网格 + 健身卡开关', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
   assert.ok(/class="home-grid"/.test(src), '首页卡片应为等高网格')
-  assert.ok(/<el-row :gutter="16" class="home-grid">/.test(src), '三列等高栅格（el-row 弹性分栏）')
-  assert.ok(/<el-col v-if="cardOn\('courses'\)" :xs="24" :sm="12" :md="8">/.test(src), '三列响应式分栏（md 占 8/24）')
+  assert.ok(/<HomeCardCell v-if="cardOn\('agenda'\)" card-key="agenda" wide/.test(src), '日程卡整行（wide）')
+  assert.ok(/<HomeCardCell v-if="cardOn\('wallet'\)" card-key="wallet"/.test(src), '三列等宽网格（普通卡占一列）')
   assert.ok(/\.home-card \{\s*height: 100%;\s*min-height: 168px/.test(src), '卡片高度 100% 对齐同行最高')
-  assert.ok(/<el-col v-if="cardOn\('fitness'\)" :xs="24" :sm="12" :md="8">/.test(src), '训练卡应受开关控制')
+  assert.ok(/<HomeCardCell v-if="cardOn\('fitness'\)" card-key="fitness"/.test(src), '训练卡应受开关控制')
   const r = await j(await fetch(`${base}/api/settings`))
   assert.equal(r.showFitnessCard, true, 'GET /api/settings 应合并默认值 showFitnessCard=true')
 })
@@ -697,9 +700,10 @@ test('K6: 导航分组默认收起（当前所在组自动展开）', async () =
 test('L1: 首页板块开关集中到首页（弹窗+自动保存+立即生效）', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
-  for (const k of ['courses', 'todos', 'wallet', 'fitness', 'diet', 'habits', 'mom', 'pomo', 'game']) {
-    assert.ok(new RegExp(`<el-col v-if="cardOn\\('${k}'\\)" :xs="24" :sm="12" :md="8">`).test(src), `卡片 ${k} 应受开关控制`)
+  for (const k of ['wallet', 'fitness', 'diet', 'habits', 'mom', 'pomo', 'game']) {
+    assert.ok(new RegExp(`<HomeCardCell v-if="cardOn\\('${k}'\\)" card-key="${k}"`).test(src), `卡片 ${k} 应受开关控制`)
   }
+  assert.ok(/<HomeCardCell v-if="cardOn\('agenda'\)" card-key="agenda" wide/.test(src), '日程卡应受开关控制且整行')
   assert.ok(/@click="cardsOpen = true"/.test(src), '首页应有板块设置入口')
   assert.ok(/<el-dialog v-model="cardsOpen" title="首页板块"/.test(src), '设置弹窗应明确为首页板块')
   assert.ok(/v-model="cardVisible\[c\.key\]" @change="toggleCard"/.test(src), '开关按下即保存')
@@ -768,16 +772,11 @@ test('M1: 首页课程倒计时小时制 + 明天第一节', async () => {
     await put('/api/settings', { semesterStart: '2027-03-01' })
   }
   const fs = await import('node:fs')
-  const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
-  assert.ok(/function countdownText\(m\) \{/.test(src), '应有倒计时格式化（小时为主）')
-  const tomorrowBlock = src.match(/v-else-if="d\.courses\?\.tomorrow"[\s\S]*?<\/div>/)
-  assert.ok(tomorrowBlock, '今天无课应显示明天第一节')
-  assert.ok(
-    tomorrowBlock[0].includes('{{ d.courses.tomorrow.start_time }}–{{ d.courses.tomorrow.end_time }}') &&
-    tomorrowBlock[0].includes('{{ d.courses.tomorrow.name }}'),
-    '明天课只显示时间与课程名'
-  )
-  assert.ok(!tomorrowBlock[0].includes('classroom'), '明天课不应带出教室等额外信息')
+  const comp = fs.readFileSync('web/src/components/AgendaList.vue', 'utf8')
+  assert.ok(/class="agenda-time"/.test(comp), '日程行应有固定时间列')
+  assert.ok(/\{\{ it\.start \|\| '--:--' \}\}/.test(comp), '时间列应显示 HH:mm')
+  assert.ok(/\{\{ it\.title \}\}/.test(comp), '日程行应显示课程/待办标题')
+  assert.ok(/v-for="it in items"/.test(comp), '日程按接口返回顺序渲染')
 })
 test('M2: 习惯自选时间段', async () => {
   const h = await j(await post('/api/todo/habits', { name: 'M2习惯', schedule: [1, 2], start_date: '2026-12-01', end_date: '2027-01-31' }))
@@ -1555,7 +1554,7 @@ test('Y2: 移动端响应式（抽屉侧栏/单列九宫格/表格横滚/日期�
   const media = home.match(/@media \(max-width: 767px\) \{[\s\S]*\}/)
   assert.ok(media, 'HomePage 应有手机断点')
   assert.ok(/\.overview \{ flex-direction: column/.test(media[0]), '顶部应纵向排列')
-  assert.ok(/:xs="24"/.test(home), '九宫格卡片应单列（Element 响应式栅格）')
+  assert.ok(/@media \(max-width: 768px\) \{\s*\.home-grid \{ grid-template-columns: 1fr; \}/.test(home), '手机端九宫格应单列（网格断点）')
   assert.ok(!/style="width: 260px"/.test(home), '心情输入不应固定 260px（防溢出）')
 
 })
@@ -1748,7 +1747,9 @@ test('I5: 待办历史（已完成补算 deltaHours + 历史 tab 结构）', asy
   assert.ok(/doneStats/.test(src), '应有历史统计条')
   assert.ok(/function undoTodo\(t\)/.test(src), '应有撤销恢复')
   assert.ok(/history-item/.test(src), '应渲染历史条目')
-  assert.ok(/更早的 \{\{ doneOlder\.length \}\} 条/.test(src), '超过 90 天应折叠')
+  assert.ok(/<el-calendar v-model="historyDate">/.test(src), '已完成应改为日历视图')
+  assert.ok(/\/api\/todo\/history\/days/.test(src), '日历打点应调用区间接口')
+  assert.ok(/\/api\/todo\/history\?date=/.test(src), '右栏应调用当天明细接口')
   assert.ok(/deltaHours/.test(src), '应使用后端补算的 deltaHours 计算提前/逾期')
 })
 test('I6: 首页心情贴纸（PATCH 只改心情不清正文 + 结构）', async () => {
@@ -1823,54 +1824,18 @@ test('I7: 收藏模块（CRUD + 记一次 + 今日推荐当天稳定 + 前端结
   assert.ok(/\/api\/collections\/daily/.test(home), '首页应取今日推荐')
   assert.ok(/\{ key: 'playlist', name: '今日单曲' \}/.test(home), '板块设置应含今日单曲')
 })
-test('I8: 周复盘聚合（课程/待办/花销/训练/心情/专注 + 上周切换）', async () => {
-  const db = getDb()
-  const iso = new Date().toISOString()
-  const insExp = db.prepare('INSERT INTO expense_records(amount, category, note, date, created_at) VALUES(?,?,?,?,?)')
-  insExp.run(150, '吃饭', 'i8', '2027-05-04', iso)
-  insExp.run(50, '交通', 'i8', '2027-05-06', iso)
-  const insSet = db.prepare('INSERT INTO workout_sets(exercise_id, date, sets, reps, weight, created_at) VALUES(?,?,?,?,?,?)')
-  insSet.run(1, '2027-05-03', 3, 10, 60, iso)
-  insSet.run(1, '2027-05-04', 4, 10, 60, iso)
-  const insPomo = db.prepare('INSERT INTO pomodoros(date, minutes, started_at, finished_at) VALUES(?,?,?,?)')
-  insPomo.run('2027-05-05', 25, iso, iso)
-  insPomo.run('2027-05-05', 25, iso, iso)
-  db.prepare('INSERT INTO diaries(date, content, mood, created_at) VALUES(?,?,?,?)').run('2027-05-03', '', 4, iso)
-  db.prepare('INSERT INTO diaries(date, content, mood, created_at) VALUES(?,?,?,?)').run('2027-05-05', '', 6, iso)
-  const insTodo = db.prepare('INSERT INTO todos(title, due_at, done, done_at, created_at) VALUES(?,?,?,?,?)')
-  insTodo.run('I8 逾期完成', '2027-05-04 10:00', 1, new Date('2027-05-05T12:00:00').toISOString(), iso)
-  insTodo.run('I8 按时完成', '2027-05-06 18:00', 1, new Date('2027-05-06T10:00:00').toISOString(), iso)
-
-  const r = await j(await fetch(`${base}/api/review/week?now=2027-05-05T10:00:00`))
-  assert.equal(r.week.start, '2027-05-03', '周一为起始')
-  assert.equal(r.week.end, '2027-05-09', '周日为结束')
-  assert.ok(r.money.spent >= 200, '花销应包含本周两笔')
-  assert.equal(r.money.topCategory, '吃饭')
-  assert.ok(r.workouts.sessions >= 2)
-  assert.ok(r.workouts.sets >= 7)
-  assert.ok(r.pomodoro.minutes >= 50)
-  assert.ok(r.pomodoro.sessions >= 2)
-  assert.ok(r.mood.count >= 2)
-  assert.ok(Math.abs(r.mood.avg - 5) < 0.01, '心情均值为 (4+6)/2')
-  assert.equal(r.mood.bestDay, '周三')
-  assert.ok(r.todos.done >= 2)
-  assert.ok(r.todos.overdue >= 1)
-  assert.equal(typeof r.courses.count, 'number')
-
-  const prev = await j(await fetch(`${base}/api/review/week?now=2027-05-05T10:00:00&offset=-1`))
-  assert.equal(prev.week.start, '2027-04-26')
-  assert.equal(prev.week.end, '2027-05-02')
+test('I8: 周复盘已下线（接口 404 + 页面/路由/首页入口清理）', async () => {
+  const r = await fetch(`${base}/api/review/week`)
+  assert.equal(r.status, 404, '复盘接口应已下线')
 
   const fs = await import('node:fs')
-  assert.ok(fs.existsSync('web/src/views/ReviewPage.vue'), '应有复盘页')
+  assert.ok(!fs.existsSync('web/src/views/ReviewPage.vue'), '复盘页应已删除')
   const rs = fs.readFileSync('web/src/router.js', 'utf8')
-  assert.ok(rs.includes("'/review'") && rs.includes('ReviewPage'), '路由应接线复盘页')
-  const page = fs.readFileSync('web/src/views/ReviewPage.vue', 'utf8')
-  assert.ok(/\/api\/review\/week/.test(page), '复盘页应调用聚合接口')
-  assert.ok(/shift\(-1\)/.test(page), '应支持查看上周')
+  assert.ok(!/\/review/.test(rs) && !/ReviewPage/.test(rs), '路由不应再接线复盘页')
   const home = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
-  assert.ok(/review-banner/.test(home), '首页应有复盘入口')
-  assert.ok(/\/api\/review\/week/.test(home), '首页应加载复盘摘要')
+  assert.ok(!/review-banner/.test(home), '首页不应再有复盘横幅')
+  assert.ok(!/\/api\/review/.test(home), '首页不应再加载复盘摘要')
+  assert.ok(!/loadReview/.test(home), '不应残留 loadReview')
 });
 test('I9: 数据导出（全量 JSON + 记账/待办 CSV + 设置页入口）', async () => {
   const db = getDb()
@@ -1993,7 +1958,7 @@ test('I11: 首页装饰贴纸（建表 + 增删改查 + 坐标钳制 + 20 上限
   const db = getDb()
   const cols = db.prepare('PRAGMA table_info(stickers)').all().map(c => c.name)
   for (const c of ['kind', 'src', 'x', 'y', 'w', 'rotate', 'z']) assert.ok(cols.includes(c), `缺少列 ${c}`)
-  assert.equal(db.pragma('user_version', { simple: true }), 12, 'schema 版本应为 12')
+  assert.equal(db.pragma('user_version', { simple: true }), 14, 'schema 版本应为 14')
 })
 test('I12: 首页装饰贴纸图层与编辑态开关', async () => {
   const fs = await import('node:fs')
@@ -2163,7 +2128,7 @@ test('I19: 编辑态工具条位于贴纸层之上（按钮可点击）', async 
 test('I20: 首页初始化互不影响（allSettled + 三个模块兜底）', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
-  assert.ok(/await Promise\.allSettled\(\[loadMood\(\), loadPlaylist\(\), loadReview\(\), loadStickers\(\)\]\)/.test(src), '四个加载应并行且互不影响')
+  assert.ok(/await Promise\.allSettled\(\[loadMood\(\), loadPlaylist\(\), loadStickers\(\)\]\)/.test(src), '三个加载应并行且互不影响')
   assert.ok(!/await loadMood\(\)\s*\n\s*await loadPlaylist\(\)/.test(src), '不应再串行 await')
 
   const block = name => {
@@ -2175,9 +2140,6 @@ test('I20: 首页初始化互不影响（allSettled + 三个模块兜底）', as
   assert.ok(/try \{/.test(playlist) && /catch \{/.test(playlist), 'loadPlaylist 应捕获失败')
   assert.ok(/playlist\.value = null/.test(playlist), '失败时应置空')
 
-  const review = block('loadReview')
-  assert.ok(/try \{/.test(review) && /catch \{/.test(review), 'loadReview 应捕获失败')
-  assert.ok(/reviewWeek\.value = null/.test(review), '失败时应置空')
 
   const stickers = block('loadStickers')
   assert.ok(/try \{/.test(stickers) && /catch \{/.test(stickers), 'loadStickers 应捕获失败')
@@ -2204,4 +2166,167 @@ test('I21: 心情弹窗七键不溢出（网格等分 + 可收缩 + 弹窗自适
   const dlg = src.match(/<el-dialog[^>]*v-model="moodPickerOpen"[^>]*>/)
   assert.ok(dlg, '应存在心情弹窗')
   assert.ok(/width="min\(440px, 92vw\)"/.test(dlg[0]), '弹窗宽度应随视口收缩')
+})
+test('I22: 今日日程（课程与待办混排 + 手动排序 + 参数校验）', async () => {
+  const db = getDb()
+  const prev = db.prepare("SELECT value FROM settings WHERE key = 'semesterStart'").get()
+  db.prepare("INSERT OR REPLACE INTO settings(key, value) VALUES('semesterStart', ?)").run(JSON.stringify('2027-03-01'))
+
+  const c = await j(await post('/api/timetable/courses', { name: '日程测试课', weekday: 3, start_time: '08:00', end_time: '09:40', force: true }))
+  assert.equal(c.ok, true, '测试课程应创建成功')
+  const t = await j(await post('/api/todo/todos', { title: '日程测试待办', due_at: '2027-03-03 18:00' }))
+
+  const r = await j(await fetch(`${base}/api/agenda/today?date=2027-03-03&now=2027-03-03T10:00:00`))
+  assert.equal(r.date, '2027-03-03')
+  assert.equal(r.manual, false, '没有顺序记录时 manual=false')
+  const course = r.items.find(x => x.type === 'course' && x.id === c.id)
+  const todo = r.items.find(x => x.type === 'todo' && x.id === t.id)
+  assert.ok(course && todo, '课程与待办应同时出现在日程里')
+  assert.equal(course.key, `course:${c.id}:0`)
+  assert.equal(todo.key, `todo:${t.id}`)
+  assert.ok(r.items.indexOf(course) < r.items.indexOf(todo), '默认按时间升序（08:00 在 18:00 前）')
+  assert.equal(course.start, '08:00')
+  assert.equal(todo.start, '18:00')
+  assert.ok(!r.items.some(x => String(x.key).startsWith('habit:')), '习惯不进日程接口')
+  assert.ok(r.items.every((x, i, a) => i === 0 || a[i - 1].minutes <= x.minutes), '默认顺序按分钟升序')
+
+  assert.equal((await fetch(`${base}/api/agenda/today?date=2026-13-40`)).status, 400, '非法日期应 400')
+
+  const ok = await put('/api/agenda/order', { date: '2027-03-03', items: [`todo:${t.id}`, course.key] })
+  assert.equal(ok.status, 200)
+  const r2 = await j(await fetch(`${base}/api/agenda/today?date=2027-03-03&now=2027-03-03T10:00:00`))
+  assert.equal(r2.manual, true, '保存顺序后 manual=true')
+  assert.equal(r2.items[0].key, `todo:${t.id}`, '手动顺序应生效')
+
+  assert.equal((await put('/api/agenda/order', { date: '2026-13-40', items: ['todo:1'] })).status, 400, '非法日期应 400')
+  assert.equal((await put('/api/agenda/order', { date: '2027-03-03', items: [] })).status, 400, '空数组应 400')
+  assert.equal((await put('/api/agenda/order', { date: '2027-03-03', items: ['habit:5'] })).status, 400, '习惯项应 400')
+  assert.equal((await put('/api/agenda/order', { date: '2027-03-03', items: ['todo:1', 'todo:1'] })).status, 400, '重复项应 400')
+
+  assert.equal((await del('/api/agenda/order?date=2027-03-03')).status, 200)
+  const r3 = await j(await fetch(`${base}/api/agenda/today?date=2027-03-03&now=2027-03-03T10:00:00`))
+  assert.equal(r3.manual, false, '删除记录后回到时间顺序')
+
+  const home = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
+  assert.ok(/\{ key: 'agenda', name: '今日日程' \}/.test(home), 'cardList 应注册 agenda')
+  assert.ok(!/\{ key: 'courses'/.test(home) && !/\{ key: 'todos'/.test(home), '课程/待办旧卡应移除')
+  assert.ok(/\{ key: 'habits', name: '今日习惯' \}/.test(home), '习惯卡必须保留')
+  assert.ok(/<AgendaList \/>/.test(home), '首页应渲染 AgendaList')
+
+  const comp = fs.readFileSync('web/src/components/AgendaList.vue', 'utf8')
+  assert.ok(/draggable="true"/.test(comp), '日程行可拖动')
+  assert.ok(/\/api\/agenda\/order/.test(comp), '拖动后应保存顺序')
+  assert.ok(/恢复时间顺序/.test(comp), '应提供恢复时间顺序')
+  assert.ok(/ctx-menu/.test(comp) && /在这里添加待办/.test(comp), '应有右键菜单与添加待办')
+  assert.ok(/function timeFromY/.test(comp) && /8 \* 60/.test(comp) && /22|14 \* 60/.test(comp), '空白处右键按位置映射时间')
+  assert.ok(/api\/todo\/todos/.test(comp), '右键操作应走待办接口')
+  assert.ok(/ElMessage\.error\('顺序没保存成功'\)/.test(comp), '保存失败应提示')
+  assert.ok(/effectAllowed = 'move'/.test(comp), 'dragstart 应设 move')
+
+  await del(`/api/timetable/courses/${c.id}`)
+  await del(`/api/todo/todos/${t.id}`)
+  if (prev) db.prepare("UPDATE settings SET value = ? WHERE key = 'semesterStart'").run(prev.value)
+  else db.prepare("DELETE FROM settings WHERE key = 'semesterStart'").run()
+})
+
+test('I23: agenda_order 表与 30 天清理', async () => {
+  const db = getDb()
+  const cols = db.prepare('PRAGMA table_info(agenda_order)').all().map(c => c.name)
+  for (const c of ['date', 'item_key', 'seq', 'updated_at']) assert.ok(cols.includes(c), `缺少列 ${c}`)
+  const idx = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_agenda_date'").get()
+  assert.ok(idx, '应有 idx_agenda_date 索引')
+})
+test('I24: 首页模块拖动换位（顺序持久化 + 网格渲染）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
+  assert.ok(/grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/.test(src), '首页应为三列网格')
+  assert.ok(/@media \(max-width: 768px\) \{\s*\.home-grid \{ grid-template-columns: 1fr; \}/.test(src), '窄屏应单列')
+  assert.ok(/homeCardOrder/.test(src), '顺序应存到 homeCardOrder')
+  assert.ok(/function orderOf\(key\)/.test(src), '卡片应按顺序数组排布')
+  assert.ok(/\[next\[i\], next\[j\]\] = \[next\[j\], next\[i\]\]/.test(src), 'drop 应交换两卡位置')
+  assert.ok(/st\.save\(\{ homeCardOrder: JSON\.stringify\(next\) \}\)/.test(src), '交换后立即持久化')
+  assert.ok(/ElMessage\.error\('顺序没保存成功'\)/.test(src), '保存失败应提示并回滚')
+  assert.ok(/if \(keys\.includes\(k\) && !kept\.includes\(k\)\) kept\.push\(k\)/.test(src), '读取时应过滤失效 key')
+  assert.ok(/for \(const k of keys\) if \(!kept\.includes\(k\)\) kept\.push\(k\)/.test(src), '缺失 key 应补到末尾')
+
+  const cell = fs.readFileSync('web/src/components/HomeCardCell.vue', 'utf8')
+  assert.ok(/draggable="true"/.test(cell), '手柄应可拖动')
+  assert.ok(/class="drag-handle"/.test(cell), '应有拖动手柄')
+  assert.ok(/⠿/.test(cell), '手柄图标应为 ⠿')
+  assert.ok(/is-drop-target/.test(cell), '拖到目标应有高亮态')
+  assert.ok(/\.grid-cell\.is-drag-source \{ opacity: \.4; \}/.test(cell), '拖动源应半透明')
+  assert.ok(/data-wide/.test(cell) && /grid-column: 1 \/ -1/.test(cell), '宽卡应占满整行')
+
+  const body = o => ({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) })
+  const ok = await fetch(`${base}/api/settings`, body({ homeCardOrder: JSON.stringify(['playlist', 'agenda']) }))
+  assert.equal(ok.status, 200, '合法顺序应保存成功')
+  const r = await j(await fetch(`${base}/api/settings`))
+  const got = typeof r.homeCardOrder === 'string' ? JSON.parse(r.homeCardOrder) : r.homeCardOrder
+  assert.deepEqual(got, ['playlist', 'agenda'], '顺序应持久化')
+
+  for (const bad of [{ homeCardOrder: '"not-array"' }, { homeCardOrder: JSON.stringify(['a', 'a']) }, { homeCardOrder: JSON.stringify(['1bad']) }]) {
+    const res = await fetch(`${base}/api/settings`, body(bad))
+    assert.equal(res.status, 400, `非法顺序应 400：${bad.homeCardOrder}`)
+  }
+
+  const reset = await fetch(`${base}/api/settings`, body({ homeCardOrder: '[]' }))
+  assert.equal(reset.status, 200, '测试后应能恢复默认顺序')
+})
+test('I25: 待办完成历史（日历打点 + 当天明细 + 旧数据补写 + 参数校验）', async () => {
+  const db = getDb()
+  const p = n => String(n).padStart(2, '0')
+  const key = d => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  const now = new Date()
+  const today = key(now)
+  const yesterday = key(new Date(now.getTime() - 86400000))
+  const twoAgo = key(new Date(now.getTime() - 2 * 86400000))
+
+  const ins = db.prepare('INSERT INTO todos(title, due_at, done, done_at, created_at) VALUES(?,?,?,?,?)')
+  const iso = new Date().toISOString()
+  const ids = []
+  ids.push(ins.run('I25 今天完成', null, 1, iso, iso).lastInsertRowid)
+  ids.push(ins.run('I25 昨天完成', null, 1, new Date(now.getTime() - 86400000).toISOString(), iso).lastInsertRowid)
+  const lateDone = new Date(now)
+  lateDone.setHours(12, 0, 0, 0)
+  ids.push(ins.run('I25 逾期完成', `${today} 08:00`, 1, lateDone.toISOString(), iso).lastInsertRowid)
+
+  const days = await j(await fetch(`${base}/api/todo/history/days?from=${twoAgo}&to=${today}`))
+  const dayMap = Object.fromEntries(days.map(d => [d.date, d.count]))
+  assert.ok(dayMap[today] >= 2, '今天应至少有 2 条完成')
+  assert.ok(dayMap[yesterday] >= 1, '昨天应有完成记录')
+
+  const items = await j(await fetch(`${base}/api/todo/history?date=${today}`))
+  const late = items.find(x => x.id === ids[2])
+  assert.ok(late, '今天明细应包含逾期完成那条')
+  assert.equal(late.late, true, '完成晚于截止应标记逾期')
+  assert.ok(items.every((x, i) => i === 0 || new Date(items[i - 1].done_at) <= new Date(x.done_at)), '明细应按完成时间升序')
+
+  for (const u of [
+    '/api/todo/history?date=2026-13-40',
+    '/api/todo/history/days?from=2026-12-10&to=2026-12-01',
+    '/api/todo/history/days?from=2025-01-01&to=2026-12-31'
+  ]) {
+    const r = await fetch(`${base}${u}`)
+    assert.equal(r.status, 400, `非法参数应 400：${u}`)
+  }
+
+  const dirty1 = ins.run('I25 旧数据 A', null, 1, null, '2026-11-11T10:00:00.000Z').lastInsertRowid
+  const dirty2 = ins.run('I25 旧数据 B', null, 1, null, null).lastInsertRowid
+  backfillTodoDoneAt(db)
+  const a = db.prepare('SELECT done_at FROM todos WHERE id = ?').get(dirty1)
+  const b = db.prepare('SELECT done_at FROM todos WHERE id = ?').get(dirty2)
+  assert.equal(a.done_at, '2026-11-11T10:00:00.000Z', '旧数据应用 created_at 补齐')
+  assert.ok(b.done_at && !Number.isNaN(new Date(b.done_at).getTime()), '无 created_at 时补当前时间')
+
+  for (const id of [...ids, dirty1, dirty2]) db.prepare('DELETE FROM todos WHERE id = ?').run(id)
+
+  const src = fs.readFileSync('web/src/views/TodosPage.vue', 'utf8')
+  assert.ok(/activeTab === 'done'/.test(src), '应有已完成 tab')
+  assert.ok(/<el-calendar v-model="historyDate">/.test(src), '应渲染日历')
+  assert.ok(/#date-cell/.test(src), '应用 date-cell 插槽画打点')
+  assert.ok(/historyCounts\[data\.day\]/.test(src), '打点应读取当天完成数')
+  assert.ok(/is-many/.test(src) && /dotClass/.test(src), '4+ 应用深色数字点')
+  assert.ok(/type="month"/.test(src), '应有月份切换')
+  assert.ok(/逾期完成/.test(src), '逾期记录应显示逾期完成')
+  assert.ok(/这天没有完成待办/.test(src), '无记录应有空状态')
 })

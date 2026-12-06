@@ -36,6 +36,7 @@ export const SETTINGS_DEFAULTS = {
   momHospitals: '',
   momMeds: '',
   homeCards: '',
+  homeCardOrder: '[]',
   familyMembers: '[]'
 }
 
@@ -63,6 +64,15 @@ const SETTING_RULES = {
     let obj
     try { obj = typeof v === 'string' ? JSON.parse(v) : v } catch { return '首页板块设置格式不合法' }
     if (typeof obj !== 'object' || Array.isArray(obj) || obj === null) return '首页板块设置应为对象'
+    return true
+  },
+  homeCardOrder: v => {
+    let arr
+    try { arr = typeof v === 'string' ? JSON.parse(v) : v } catch { return '首页卡片顺序格式不合法' }
+    if (!Array.isArray(arr)) return '首页卡片顺序应为数组'
+    if (arr.length > 30) return '首页卡片数量不能超过 30'
+    if (arr.some(k => typeof k !== 'string' || !/^[a-zA-Z][a-zA-Z0-9]*$/.test(k))) return '首页卡片标识应为字母开头的字符串'
+    if (new Set(arr).size !== arr.length) return '首页卡片顺序不能有重复项'
     return true
   },
   periods: v => {
