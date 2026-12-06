@@ -18,6 +18,9 @@ import momRoutes from './routes/mom.js'
 import stuffRoutes from './routes/stuff.js'
 import diaryRoutes from './routes/diary.js'
 import dashboardRoutes from './routes/dashboard.js'
+import collectionsRoutes from './routes/collections.js'
+import reviewRoutes from './routes/review.js'
+import searchRoutes from './routes/search.js'
 
 export function createApp() {
   const app = express()
@@ -40,6 +43,9 @@ export function createApp() {
   app.use('/api/stuff', stuffRoutes)
   app.use('/api/diary', diaryRoutes)
   app.use('/api/dashboard', dashboardRoutes)
+  app.use('/api/collections', collectionsRoutes)
+  app.use('/api/review', reviewRoutes)
+  app.use('/api/search', searchRoutes)
   app.use('/uploads', express.static(UPLOADS_DIR))
 
   const dist = path.join(ROOT, 'web', 'dist')

@@ -17,6 +17,19 @@
         <el-button text @click="goToday">回到本周</el-button>
       </div>
       <span class="spacer" />
+      <el-date-picker
+        v-model="jumpDate"
+        type="date"
+        size="small"
+        placeholder="跳到某天"
+        value-format="YYYY-MM-DD"
+        class="tt-jump"
+        @change="jumpTo"
+      />
+      <label class="tt-toggle">
+        <el-switch v-model="showTodos" size="small" />
+        <span>显示待办</span>
+      </label>
       <div class="tt-stats">
         <span class="pill">今日还剩 {{ view.stats?.remainingToday ?? 0 }} 节</span>
         <span class="pill pill--warn">本周剩余 {{ view.stats?.remainingWeek ?? 0 }} 节</span>
@@ -39,12 +52,13 @@
           <div class="tt-date-row">
             <div v-for="(wd, di) in weekDates" :key="di" class="date-cell" :class="{ today: di + 1 === view.weekday && isCurrentWeek }">
               <div class="date-dow">{{ ['一','二','三','四','五','六','日'][di] }}</div>
-              <div class="date-num">{{ wd.dateNum }}</div>
+              <div class="date-num">{{ wd.month }}<span class="date-num__sep">/</span><span class="date-num__day">{{ wd.dateNum }}</span></div>
             </div>
           </div>
           <div class="tt-cols" :style="{ height: periodsList.length * rowH + 'px' }">
             <div v-for="d in 7" :key="d" class="tt-col" :class="{ today: d === view.weekday && isCurrentWeek, 'drop-ok': dropWeekday === d }"
-              @dragover.prevent="onDragOverCol(d, $event)" @dragleave="dropWeekday === d && (dropWeekday = null)" @drop.prevent="onDropCol(d, $event)">
+              @dragover.prevent="onDragOverCol(d, $event)" @dragleave="dropWeekday === d && (dropWeekday = null)" @drop.prevent="onDropCol(d, $event)"
+              @contextmenu.prevent="onEmptyContext(d, $event)">
               <div v-if="dropCell.weekday === d" class="drop-hint" :style="{ top: dropCell.idx * rowH + 'px', height: (dragging.span || 1) * rowH + 'px' }"></div>
               <div
                 v-for="c in positionedByDay(d)"
@@ -62,6 +76,26 @@
                 <div class="c-time">{{ c.start_time }}–{{ c.end_time }}<template v-if="weekTag(c)"> · {{ weekTag(c) }}</template></div>
                 <div class="c-room truncate">{{ c.classroom || '教室待定' }}<template v-if="c.teacher"> · {{ c.teacher }}</template></div>
               </div>
+              <template v-if="showTodos">
+                <div
+                  v-for="grp in todoPins(d)"
+                  :key="'tp-' + grp.idx"
+                  class="todo-pins"
+                  :style="{ top: (grp.idx + 1) * rowH - (Math.min(grp.items.length, 2) * 24 + 6) + 'px' }"
+                >
+                  <div
+                    v-for="t in grp.items.slice(0, 2)"
+                    :key="t.id"
+                    class="todo-pin"
+                    :title="t.title"
+                    @click.stop="openTodoPop(t)"
+                  >
+                    <span class="todo-pin__title">{{ t.title }}</span>
+                    <span class="todo-pin__time">{{ hhmm(t.due_at) }}</span>
+                  </div>
+                  <div v-if="grp.items.length > 2" class="todo-pin__more" @click.stop="openTodoPop(grp.items[2])">+{{ grp.items.length - 2 }}</div>
+                </div>
+              </template>
             </div>
           </div>
         </div>
@@ -71,7 +105,7 @@
     <!-- 手机：按天分组的纵向列表，不做 7 列压缩表 -->
     <div v-else class="stack">
       <EmptyState
-        v-if="!view.courses?.length"
+        v-if="!hasAnyContent"
         icon="Calendar"
         title="本周还没有课程"
         description="可以手动添加，也可以把教务系统的课表文字或截图导入"
@@ -83,22 +117,30 @@
           <div class="card-title">
             <span class="tt-day__label">{{ g.label }}<span class="muted"> · {{ g.dateText }}</span></span>
             <span v-if="g.today" class="pill pill--brand">今天</span>
-            <span v-else class="pill">{{ g.list.length }} 节</span>
+            <span v-else class="pill">{{ g.courseCount }} 节</span>
           </div>
-          <p v-if="!g.list.length" class="muted tt-day__empty">今天没有课</p>
+          <p v-if="!g.list.length" class="muted tt-day__empty">今天没有安排</p>
           <div
-            v-for="c in g.list"
-            :key="c.id + '-' + c.sectionIndex"
+            v-for="item in g.list"
+            :key="item.kind + '-' + item.id + '-' + (item.sectionIndex ?? '')"
             class="line-item tt-line"
-            @click="openEdit(c)"
+            :class="{ 'tt-line--todo': item.kind === 'todo' }"
+            @click="item.kind === 'todo' ? openTodoPop(item) : openEdit(item)"
           >
             <div class="tt-line__main">
               <div class="tt-line__head">
-                <span class="tt-line__period">第{{ periodLabel(c) }}节</span>
-                <span v-if="weekTag(c)" class="pill tt-line__wk">{{ weekTag(c) }}</span>
+                <template v-if="item.kind === 'todo'">
+                  <span class="tt-line__period tt-line__period--todo">待办</span>
+                  <span class="pill tt-line__todo-time">{{ hhmm(item.due_at) }}</span>
+                </template>
+                <template v-else>
+                  <span class="tt-line__period">第{{ periodLabel(item) }}节</span>
+                  <span v-if="weekTag(item)" class="pill tt-line__wk">{{ weekTag(item) }}</span>
+                </template>
               </div>
-              <div class="tt-line__name clamp-2">{{ c.name }}</div>
-              <div class="tt-line__meta">{{ c.classroom ? '@' + c.classroom : '教室待定' }}<template v-if="c.teacher"> · {{ c.teacher }}</template></div>
+              <div class="tt-line__name clamp-2">{{ item.kind === 'todo' ? item.title : item.name }}</div>
+              <div v-if="item.kind === 'todo'" class="tt-line__meta">截止 {{ humanDue(item.due_at) }}</div>
+              <div v-else class="tt-line__meta">{{ item.classroom ? '@' + item.classroom : '教室待定' }}<template v-if="item.teacher"> · {{ item.teacher }}</template></div>
             </div>
             <el-icon class="tt-line__go"><ArrowRight /></el-icon>
           </div>
@@ -110,10 +152,43 @@
     <Teleport to="body">
       <div v-if="ctxMenu.show" class="ctx-mask" @click="closeCtx" @contextmenu.prevent="closeCtx"></div>
       <div v-if="ctxMenu.show" class="ctx-menu" :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }" @click.stop>
-        <div class="ctx-item" @click="ctxEdit">修改课程</div>
-        <div class="ctx-item danger" @click="ctxDelete">删除课程</div>
+        <template v-if="ctxMenu.mode === 'course'">
+          <div class="ctx-item" @click="ctxEdit">修改课程</div>
+          <div class="ctx-item danger" @click="ctxDelete">删除课程</div>
+        </template>
+        <template v-else>
+          <div class="ctx-item" @click="ctxAddTodoHere">在这里加待办</div>
+        </template>
       </div>
     </Teleport>
+
+    <!-- 待办详情小卡片（课表内点击胶囊） -->
+    <el-dialog v-model="todoPop.open" :show-close="false" width="340px" align-center class="todo-pop-dialog">
+      <template #header>
+        <div class="todo-pop__head">
+          <span class="todo-pop__title">{{ todoPop.title }}</span>
+        </div>
+      </template>
+      <div class="todo-pop__meta">截止：{{ humanDue(todoPop.due) }}</div>
+      <div class="todo-pop__due">{{ todoDueInfo(todoPop.due) }}</div>
+      <div class="todo-pop__actions">
+        <el-button type="primary" size="small" @click="completeTodo(todoPop.id)">✓ 完成</el-button>
+        <el-button size="small" @click="gotoTodoPage">→ 去待办页</el-button>
+        <el-button text size="small" @click="todoPop.open = false">关闭</el-button>
+      </div>
+    </el-dialog>
+
+    <!-- 在课表空格添加待办 -->
+    <el-dialog v-model="todoAdd.open" title="在这里加待办" width="380px">
+      <el-form label-width="64px">
+        <el-form-item label="内容"><el-input v-model="todoAdd.title" placeholder="待办内容" @keyup.enter="saveTodoHere" /></el-form-item>
+        <el-form-item label="截止"><el-input v-model="todoAdd.due" placeholder="YYYY-MM-DD HH:mm" /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button size="small" @click="todoAdd.open = false">取消</el-button>
+        <el-button type="primary" size="small" :loading="todoAdd.saving" @click="saveTodoHere">添加</el-button>
+      </template>
+    </el-dialog>
 
     <!-- 课程编辑 -->
     <el-dialog v-model="editOpen" :title="form.id ? '编辑课程' : '添加课程'" width="640px">
@@ -226,11 +301,13 @@ import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
 import { useBreakpoint } from '../composables/useBreakpoint'
+import { useRouter } from 'vue-router'
 
 const { isMobile } = useBreakpoint()
+const router = useRouter()
 
 const offsetDays = ref(0)
-const view = ref({ week: null, weekday: 1, courses: [], stats: {} })
+const view = ref({ week: null, weekday: 1, courses: [], todos: [], stats: {} })
 const isCurrentWeek = computed(() => offsetDays.value === 0)
 const weekParity = computed(() => (view.value.parity ? ({ odd: '单周', even: '双周' }[view.value.parity]) : '—'))
 const todayWeekday = computed(() => Number(view.value.weekday) || 1)
@@ -238,7 +315,9 @@ const todayWeekday = computed(() => Number(view.value.weekday) || 1)
 const headerSubtitle = computed(() => {
   const week = view.value.week ?? '-'
   const count = view.value.stats?.weekCount ?? 0
-  return `第 ${week} 周 · ${weekParity.value} · 本周 ${count} 节课`
+  const d = weekDates.value
+  const range = d.length ? `${d[0].month}月${d[0].dateNum}日 - ${d[6].month}月${d[6].dateNum}日 · ` : ''
+  return `${range}第 ${week} 周 · ${weekParity.value} · 本周 ${count} 节课`
 })
 
 function dateParam() {
@@ -261,8 +340,147 @@ function goToday() {
   loadWeek()
 }
 
+const jumpDate = ref('')
+
+function jumpTo(d) {
+  if (!d) return
+  const target = new Date(`${d}T00:00:00`)
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  offsetDays.value = Math.round((target - today) / 86400000)
+  loadWeek()
+}
+
 function byDay(d) {
   return view.value.courses.filter(c => Number(c.weekday) === d)
+}
+
+// ---- 待办叠加（与课程并存，不参与 gridLayout 并排） ----
+const showTodos = ref(true)
+const todoPop = reactive({ open: false, id: null, title: '', due: '' })
+const todoAdd = reactive({ open: false, saving: false, title: '', due: '' })
+
+function toMin(t) { const [H, M] = String(t).split(':').map(Number); return (H || 0) * 60 + (M || 0) }
+
+function dueDate(due) { return new Date(String(due).replace(' ', 'T')) }
+
+function weekdayOfDue(due) {
+  const d = dueDate(due)
+  if (Number.isNaN(d.getTime())) return 0
+  return d.getDay() === 0 ? 7 : d.getDay()
+}
+
+function hhmm(due) { return String(due || '').slice(11, 16) }
+
+function humanDue(due) {
+  const d = dueDate(due)
+  if (Number.isNaN(d.getTime())) return String(due || '')
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${hhmm(due)}`
+}
+
+function todoDueInfo(due) {
+  const d = dueDate(due)
+  if (Number.isNaN(d.getTime())) return ''
+  const diffH = (d - new Date()) / 3600000
+  if (diffH < 0) {
+    const o = Math.abs(diffH)
+    return o >= 48 ? `已逾期 ${Math.floor(o / 24)} 天` : `已逾期 ${Math.floor(o)} 小时`
+  }
+  if (diffH < 1) return `还有 ${Math.floor(diffH * 60)} 分钟`
+  if (diffH < 24) return `还有 ${Math.floor(diffH)} 小时`
+  return `还有 ${Math.floor(diffH / 24)} 天`
+}
+
+function todosOfDay(d) {
+  return (view.value.todos || []).filter(t => weekdayOfDue(t.due_at) === d)
+}
+
+function todoSectionIndex(due) {
+  const m = toMin(hhmm(due))
+  let idx = 0
+  periodsList.value.forEach((p, i) => { if (toMin(p.start) <= m) idx = i })
+  return idx
+}
+
+function todoPins(d) {
+  const groups = new Map()
+  for (const t of todosOfDay(d)) {
+    const idx = todoSectionIndex(t.due_at)
+    if (!groups.has(idx)) groups.set(idx, [])
+    groups.get(idx).push(t)
+  }
+  return [...groups.entries()].map(([idx, items]) => ({ idx, items }))
+}
+
+const hasAnyContent = computed(() => {
+  const c = view.value.courses?.length || 0
+  const t = showTodos.value ? (view.value.todos?.length || 0) : 0
+  return c + t > 0
+})
+
+function openTodoPop(t) {
+  todoPop.open = true
+  todoPop.id = t.id
+  todoPop.title = t.title || '待办'
+  todoPop.due = t.due_at
+}
+
+async function completeTodo(id) {
+  if (!id) return
+  await put(`/api/todo/todos/${id}`, { done: true })
+  todoPop.open = false
+  ElMessage.success('已完成')
+  loadWeek()
+}
+
+function gotoTodoPage() {
+  todoPop.open = false
+  router.push('/todo')
+}
+
+function weekdayDate(d) {
+  const base = new Date(`${dateParam()}T00:00:00`)
+  const day = base.getDay() === 0 ? 7 : base.getDay()
+  const monday = new Date(base)
+  monday.setDate(base.getDate() - (day - 1))
+  const t = new Date(monday)
+  t.setDate(monday.getDate() + (d - 1))
+  const p = n => String(n).padStart(2, '0')
+  return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`
+}
+
+function onEmptyContext(d, e) {
+  const rect = e.currentTarget.getBoundingClientRect()
+  const idx = Math.max(0, Math.min(periodsList.value.length - 1, Math.floor((e.clientY - rect.top) / rowH)))
+  const W = 148, H = 44
+  ctxMenu.show = true
+  ctxMenu.mode = 'add-todo'
+  ctxMenu.course = null
+  ctxMenu.weekday = d
+  ctxMenu.idx = idx
+  ctxMenu.x = Math.min(e.clientX, Math.max(8, window.innerWidth - W - 8))
+  ctxMenu.y = Math.min(e.clientY, Math.max(8, window.innerHeight - H - 8))
+}
+
+function ctxAddTodoHere() {
+  const d = ctxMenu.weekday
+  const idx = ctxMenu.idx
+  closeCtx()
+  if (!d) return
+  todoAdd.title = ''
+  todoAdd.due = `${weekdayDate(d)} ${periodsList.value[idx]?.start || '08:00'}`
+  todoAdd.open = true
+}
+
+async function saveTodoHere() {
+  if (!todoAdd.title.trim()) return ElMessage.warning('请填写待办内容')
+  todoAdd.saving = true
+  try {
+    await post('/api/todo/todos', { title: todoAdd.title.trim(), due_at: todoAdd.due })
+    todoAdd.open = false
+    ElMessage.success('已添加待办')
+    loadWeek()
+  } finally { todoAdd.saving = false }
 }
 
 const coursesRaw = ref([])
@@ -282,15 +500,17 @@ function onDragOverCol(d, e) {
   dropCell.idx = idx
 }
 
-const ctxMenu = reactive({ show: false, x: 0, y: 0, course: null })
+const ctxMenu = reactive({ show: false, x: 0, y: 0, course: null, mode: 'course', weekday: null, idx: 0 })
 
 function onCardContext(c, e) {
+  e.stopPropagation()
   ctxMenu.show = true
   // 菜单宽约 148、高约 84；贴边右键时往回收，避免出屏
   const W = 148, H = 84
   ctxMenu.x = Math.min(e.clientX, Math.max(8, window.innerWidth - W - 8))
   ctxMenu.y = Math.min(e.clientY, Math.max(8, window.innerHeight - H - 8))
   ctxMenu.course = c
+  ctxMenu.mode = 'course'
 }
 
 function closeCtx() { ctxMenu.show = false }
@@ -412,8 +632,13 @@ const DAY_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六', '
 const dayGroups = computed(() => {
   const out = []
   for (let d = 1; d <= 7; d++) {
-    const list = gridLayout(byDay(d), periodsRows.value, rowH)
+    const courses = gridLayout(byDay(d), periodsRows.value, rowH)
       .sort((a, b) => a._a - b._a || a._col - b._col)
+      .map(c => ({ ...c, kind: 'course', sortMin: toMin(c.start_time) }))
+    const todos = showTodos.value
+      ? todosOfDay(d).map(t => ({ ...t, kind: 'todo', sortMin: toMin(hhmm(t.due_at)) }))
+      : []
+    const list = [...courses, ...todos].sort((a, b) => a.sortMin - b.sortMin)
     const today = isCurrentWeek.value && d === todayWeekday.value
     if (!list.length && !today) continue
     const wd = weekDates.value[d - 1]
@@ -422,6 +647,7 @@ const dayGroups = computed(() => {
       label: DAY_NAMES[d - 1],
       today,
       dateText: wd ? `${wd.month}/${wd.dateNum}` : '',
+      courseCount: courses.length,
       list
     })
   }
@@ -605,6 +831,7 @@ onMounted(() => {
 .tt-week__num { font-size: var(--fs-16); font-weight: 650; color: var(--text-1); }
 .tt-week__parity { font-size: var(--fs-11); color: var(--text-3); }
 .spacer { flex: 1; }
+.tt-jump { width: 148px; }
 .tt-stats { display: flex; gap: var(--s-2); flex-wrap: wrap; }
 
 /* ---------- 桌面 / 平板网格 ---------- */
@@ -631,6 +858,8 @@ onMounted(() => {
 .date-cell.today { background: var(--brand-50); }
 .date-dow { font-size: 11px; font-weight: 600; color: var(--text-3); letter-spacing: .04em; }
 .date-num { font-size: var(--fs-14); font-weight: 700; color: var(--text-1); }
+.date-num__sep { font-size: .8em; font-weight: 500; color: var(--text-3); margin: 0 1px; }
+.date-num__day { font-size: var(--fs-16); font-weight: 700; }
 .date-cell.today .date-dow,
 .date-cell.today .date-num { color: var(--brand-600); }
 
@@ -679,6 +908,25 @@ html.dark .course-card {
 .tt-line__name { margin: 2px 0; font-size: var(--fs-14); font-weight: 600; color: var(--text-1); }
 .tt-line__meta { font-size: var(--fs-12); color: var(--text-3); }
 .tt-line__go { color: var(--text-3); flex-shrink: 0; }
+
+/* ---------- 待办叠加 / 混排 ---------- */
+.tt-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-12); color: var(--text-2); cursor: pointer; user-select: none; }
+.todo-pins { position: absolute; left: 3px; right: 3px; z-index: 3; display: flex; flex-direction: column; gap: 2px; pointer-events: none; }
+.todo-pin {
+  pointer-events: auto; height: 22px; box-sizing: border-box; display: flex; align-items: center; gap: 4px;
+  padding: 0 5px; border: 1px dashed var(--warn-500); background: rgba(245, 158, 11, .08);
+  border-radius: var(--r-sm); font-size: 11px; cursor: pointer; overflow: hidden;
+}
+.todo-pin__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-1); }
+.todo-pin__time { flex-shrink: 0; color: var(--warn-500); font-variant-numeric: tabular-nums; }
+.todo-pin__more { pointer-events: auto; align-self: flex-start; font-size: 10px; color: var(--text-3); background: rgba(255,255,255,.72); padding: 0 4px; border-radius: var(--r-sm); cursor: pointer; }
+.tt-line--todo { background: rgba(245, 158, 11, .06); }
+.tt-line__period--todo { color: var(--warn-500); font-weight: 600; }
+.tt-line__todo-time { height: 20px; padding: 0 8px; font-size: var(--fs-11); font-variant-numeric: tabular-nums; }
+.todo-pop__title { font-size: var(--fs-15); font-weight: 650; color: var(--text-1); }
+.todo-pop__meta { color: var(--text-2); font-size: var(--fs-13); }
+.todo-pop__due { margin-top: var(--s-1); color: var(--warn-500); font-size: var(--fs-12); }
+.todo-pop__actions { display: flex; gap: var(--s-2); margin-top: var(--s-3); }
 
 /* ---------- 右键菜单 ---------- */
 .ctx-mask { position: fixed; inset: 0; z-index: var(--z-mask); }

@@ -19,7 +19,15 @@ router.get('/todos', (req, res) => {
   const redHours = Number(s.ddlRedHours ?? 24)
   const now = resolveNow(req)
   const rows = db.prepare('SELECT * FROM todos ORDER BY done, due_at IS NULL, due_at').all()
-  res.json(rows.map(t => ({ ...t, ...dueInfo(t.due_at, redHours, now) })))
+  res.json(rows.map(t => {
+    const info = { ...t, ...dueInfo(t.due_at, redHours, now) }
+    // 已完成记录补算「完成时相对截止的差值」：正数=逾期，负数=提前
+    if (t.done && t.done_at && t.due_at) {
+      const delta = (new Date(t.done_at) - new Date(String(t.due_at).replace(' ', 'T'))) / 3600000
+      if (!Number.isNaN(delta)) info.deltaHours = delta
+    }
+    return info
+  }))
 })
 
 router.post('/todos', (req, res) => {

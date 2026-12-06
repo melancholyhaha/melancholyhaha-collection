@@ -108,6 +108,11 @@ function migrate(db) {
     fixFamilyMembersDoubleEncoding(db)
     db.pragma('user_version = 10')
   }
+  if (v < 11) {
+    // collections 收藏表：SCHEMA_SQL 幂等建表即可（v11 新增）
+    db.exec(SCHEMA_SQL)
+    db.pragma('user_version = 11')
+  }
   seed(db)
 }
 

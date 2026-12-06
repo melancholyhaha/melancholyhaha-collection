@@ -1,0 +1,290 @@
+<template>
+  <div class="collections">
+    <div class="col-head">
+      <div>
+        <h2 class="col-title">我的收藏</h2>
+        <p class="muted">歌、影、书、链接，一个精神生活入口</p>
+      </div>
+      <el-button type="primary" @click="openAdd">＋ 添加</el-button>
+    </div>
+
+    <div class="col-tabs">
+      <button
+        v-for="t in TABS"
+        :key="t.kind"
+        type="button"
+        class="col-tab"
+        :class="{ 'is-active': activeKind === t.kind }"
+        @click="activeKind = t.kind"
+      >
+        <span class="col-tab__emoji">{{ t.emoji }}</span>
+        <span>{{ t.label }}</span>
+        <span class="col-tab__count">{{ grouped[t.kind]?.length || 0 }}</span>
+      </button>
+    </div>
+
+    <div v-loading="loading" class="col-grid">
+      <div
+        v-for="item in current"
+        :key="item.id"
+        class="col-card card card-hover"
+        :class="{ 'is-clickable': !!item.url }"
+        @click="openLink(item)"
+      >
+        <div class="col-cover" :style="item.cover ? { backgroundImage: `url(${item.cover})` } : null">
+          <span v-if="!item.cover" class="col-cover__ph">{{ activeEmoji }}</span>
+          <span v-if="item.play_count" class="col-play">×{{ item.play_count }}</span>
+        </div>
+        <div class="col-info">
+          <div class="col-name truncate">{{ item.title }}</div>
+          <div class="col-sub truncate">{{ item.subtitle || '—' }}</div>
+          <div v-if="item.note" class="col-note truncate">{{ item.note }}</div>
+        </div>
+        <div class="col-actions" @click.stop>
+          <el-button size="small" text @click="play(item)">▶ 记一次</el-button>
+          <el-button size="small" text @click="openEdit(item)">✎ 编辑</el-button>
+          <el-button size="small" text type="danger" @click="remove(item)">删除</el-button>
+        </div>
+      </div>
+      <el-empty
+        v-if="!loading && !current.length"
+        :description="`还没有${activeLabel}，点右上角添加`"
+        class="col-empty"
+      />
+    </div>
+
+    <el-dialog v-model="dialogOpen" :title="editing ? '编辑收藏' : '添加收藏'" width="460px">
+      <el-form label-width="64px">
+        <el-form-item label="类型">
+          <el-select v-model="form.kind" style="width: 100%">
+            <el-option v-for="t in TABS" :key="t.kind" :label="`${t.emoji} ${t.label}`" :value="t.kind" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="标题">
+          <el-input v-model="form.title" placeholder="歌名 / 片名 / 书名 / 链接标题" />
+        </el-form-item>
+        <el-form-item label="副标题">
+          <el-input v-model="form.subtitle" placeholder="歌手 / 导演 / 作者" />
+        </el-form-item>
+        <el-form-item label="链接">
+          <el-input v-model="form.url" placeholder="https://…" />
+        </el-form-item>
+        <el-form-item label="封面">
+          <el-input v-model="form.cover" placeholder="图片地址（可空）" />
+        </el-form-item>
+        <el-form-item label="短评">
+          <el-input v-model="form.note" type="textarea" :rows="2" placeholder="一句话短评" />
+        </el-form-item>
+        <el-form-item label="评分">
+          <el-rate v-model="form.rating" :max="5" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogOpen = false">取消</el-button>
+        <el-button type="primary" @click="save">保存</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, computed, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { get, post, put, del } from '../api'
+
+const TABS = [
+  { kind: 'music', label: '音乐', emoji: '🎵' },
+  { kind: 'movie', label: '影视', emoji: '🎬' },
+  { kind: 'book', label: '书', emoji: '📖' },
+  { kind: 'link', label: '链接', emoji: '🔗' }
+]
+
+const activeKind = ref('music')
+const list = ref([])
+const loading = ref(false)
+
+const grouped = computed(() => {
+  const g = { music: [], movie: [], book: [], link: [] }
+  for (const it of list.value) (g[it.kind] || g.link).push(it)
+  return g
+})
+const current = computed(() => grouped.value[activeKind.value] || [])
+const activeLabel = computed(() => TABS.find(t => t.kind === activeKind.value)?.label || '收藏')
+const activeEmoji = computed(() => TABS.find(t => t.kind === activeKind.value)?.emoji || '⭐')
+
+const dialogOpen = ref(false)
+const editing = ref(null)
+const form = reactive({ kind: 'music', title: '', subtitle: '', url: '', cover: '', note: '', rating: 0 })
+
+async function load() {
+  loading.value = true
+  try {
+    list.value = await get('/api/collections')
+  } finally {
+    loading.value = false
+  }
+}
+
+function openAdd() {
+  editing.value = null
+  Object.assign(form, { kind: activeKind.value, title: '', subtitle: '', url: '', cover: '', note: '', rating: 0 })
+  dialogOpen.value = true
+}
+
+function openEdit(item) {
+  editing.value = item
+  Object.assign(form, {
+    kind: item.kind,
+    title: item.title,
+    subtitle: item.subtitle || '',
+    url: item.url || '',
+    cover: item.cover || '',
+    note: item.note || '',
+    rating: item.rating || 0
+  })
+  dialogOpen.value = true
+}
+
+async function save() {
+  const title = form.title.trim()
+  if (!title) return ElMessage.warning('标题必填')
+  const body = { ...form, title }
+  if (editing.value) await put(`/api/collections/${editing.value.id}`, body)
+  else await post('/api/collections', body)
+  dialogOpen.value = false
+  ElMessage.success('已保存')
+  activeKind.value = form.kind
+  await load()
+}
+
+async function remove(item) {
+  try {
+    await ElMessageBox.confirm(`确定删除「${item.title}」？`, '提示', { type: 'warning' })
+  } catch {
+    return
+  }
+  await del(`/api/collections/${item.id}`)
+  ElMessage.success('已删除')
+  await load()
+}
+
+async function play(item) {
+  const r = await post(`/api/collections/${item.id}/play`, {})
+  ElMessage.success(`已记一次：${item.title}（共 ${r.play_count} 次）`)
+  await load()
+}
+
+function openLink(item) {
+  if (item.url) window.open(item.url, '_blank', 'noopener')
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.collections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.col-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+.col-title {
+  margin: 0 0 2px;
+  font-size: var(--fs-22);
+  font-weight: 650;
+  color: var(--text-1);
+}
+.col-tabs {
+  display: flex;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border-1);
+  padding-bottom: var(--s-2);
+}
+.col-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-14);
+  padding: 6px 14px;
+  border-radius: var(--r-8);
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease, border-color .18s ease;
+}
+.col-tab:hover { background: var(--fill-1); color: var(--text-1); }
+.col-tab.is-active {
+  background: var(--brand-50);
+  border-color: var(--brand-200);
+  color: var(--brand-600);
+  font-weight: 600;
+}
+.col-tab__emoji { font-size: var(--fs-14); }
+.col-tab__count {
+  font-size: var(--fs-11);
+  color: var(--text-3);
+  background: var(--fill-1);
+  border-radius: 999px;
+  padding: 0 6px;
+}
+.col-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--s-4);
+  min-height: 120px;
+}
+.col-card {
+  padding: var(--s-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.col-card.is-clickable { cursor: pointer; }
+.col-cover {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--r-8);
+  background: var(--fill-2) center / cover no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.col-cover__ph { font-size: 40px; opacity: .6; }
+.col-play {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  font-size: var(--fs-11);
+  font-weight: 600;
+  color: #fff;
+  background: rgba(0, 0, 0, .45);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.col-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.col-name { font-weight: 600; color: var(--text-1); }
+.col-sub, .col-note { font-size: var(--fs-12); color: var(--text-3); }
+.col-actions {
+  display: flex;
+  gap: 2px;
+  flex-wrap: wrap;
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+.col-card:hover .col-actions { opacity: 1; }
+.col-empty { grid-column: 1 / -1; }
+
+@media (max-width: 767px) {
+  .col-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s-3); }
+  .col-actions { opacity: 1; }
+  .col-cover { aspect-ratio: 4 / 3; }
+}
+</style>

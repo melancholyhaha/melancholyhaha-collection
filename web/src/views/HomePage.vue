@@ -28,6 +28,56 @@
       <el-button class="overview__settings" :icon="Setting" text @click="cardsOpen = true">板块</el-button>
     </div>
 
+    <!-- 本周心情贴纸 -->
+    <div class="week-mood">
+      <div class="week-mood__head">
+        <span class="week-mood__title">本周心情</span>
+        <span class="week-mood__hint">点今天，选一个心情</span>
+      </div>
+      <div class="week-mood__row">
+        <button
+          v-for="m in weekMood"
+          :key="m.date"
+          type="button"
+          class="mood-cell"
+          :class="{ 'is-today': m.today, 'is-empty': !m.mood }"
+          :style="m.mood ? { background: moodColor(m.mood) } : null"
+          :aria-label="m.mood ? `周${m.label} ${MOOD_LABELS[m.mood - 1]}` : `周${m.label} 未记录`"
+          @click="m.today && (moodPickerOpen = true)"
+        >
+          <span class="mood-cell__emoji">{{ m.mood ? MOOD_EMOJIS[m.mood - 1] : '' }}</span>
+          <span class="mood-cell__day">{{ m.label }}</span>
+        </button>
+      </div>
+    </div>
+
+    <div v-if="reviewWeek" class="review-banner card card-hover" @click="go('/review')">
+      <div class="review-banner__left">
+        <span class="review-banner__title">📊 {{ reviewTitle }}</span>
+        <span class="review-banner__sub">{{ reviewLine }}</span>
+      </div>
+      <span class="review-banner__more">查看完整回顾 →</span>
+    </div>
+
+    <el-dialog v-model="moodPickerOpen" title="今天心情怎么样？" width="440px" align-center class="mood-dialog">
+      <div class="mood-picker">
+        <button
+          v-for="(e, i) in MOOD_EMOJIS"
+          :key="i"
+          type="button"
+          class="mood-pick"
+          :class="{ 'is-on': todayMood === i + 1 }"
+          @click="pickMood(i + 1)"
+        >
+          <span class="mood-pick__emoji">{{ e }}</span>
+          <span class="mood-pick__label">{{ MOOD_LABELS[i] }}</span>
+        </button>
+      </div>
+      <div class="mood-pick__more">
+        <el-button text @click="go('/diary')">顺手写两句 →</el-button>
+      </div>
+    </el-dialog>
+
     <el-row :gutter="16" class="home-grid">
       <!-- 今日课程 -->
       <el-col v-if="cardOn('courses')" :xs="24" :sm="12" :md="8">
@@ -229,6 +279,29 @@
           <div class="home-card__more">查看记录 →</div>
         </div>
       </el-col>
+
+      <!-- 今日单曲（收藏） -->
+      <el-col v-if="cardOn('playlist')" :xs="24" :sm="12" :md="8">
+        <div class="card card-hover home-card">
+          <div class="card-title">
+            <span class="home-card__head"><el-icon><Headset /></el-icon> 今日单曲</span>
+            <span v-if="playlist?.play_count" class="pill">听过 {{ playlist.play_count }} 次</span>
+          </div>
+          <div class="home-card__body" @click="go('/collections')">
+            <template v-if="playlist">
+              <div class="stat-num playlist-title truncate">{{ playlist.title }}</div>
+              <p class="muted">{{ playlist.subtitle || '未填歌手' }}</p>
+            </template>
+            <p v-else class="muted">还没有收藏，去添加一首吧</p>
+          </div>
+          <div class="home-card__more" @click.stop="go('/collections')">
+            <template v-if="playlist && !playedToday">
+              今天还没听 → <el-button size="small" type="primary" @click.stop="playToday">记一次</el-button>
+            </template>
+            <template v-else>查看收藏 →</template>
+          </div>
+        </div>
+      </el-col>
     </el-row>
 
     <!-- 首页板块设置 -->
@@ -251,14 +324,92 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   Calendar, List, Wallet, Basketball, Food, CircleCheck,
-  UserFilled, Timer, VideoPlay, Setting
+  UserFilled, Timer, VideoPlay, Setting, Headset
 } from '@element-plus/icons-vue'
-import { get, post, put } from '../api'
+import { get, post, put, patch } from '../api'
 import { useSettingsStore } from '../stores/settings'
 
 const router = useRouter()
 const d = ref({})
 const moodInput = ref('')
+
+// ---- 本周心情贴纸 ----
+const MOOD_EMOJIS = ['😭', '😢', '😕', '😐', '🙂', '😄', '🤩']
+const MOOD_LABELS = ['很难受', '低落', '有点闷', '平静', '不错', '开心', '超棒']
+const MOOD_COLORS = ['#EEF1F6', '#E9EDF5', '#EFEAF6', '#F1F1F1', '#FEF6E7', '#FFF0DC', '#FFE8E1']
+const moodCurve = ref([])
+const moodPickerOpen = ref(false)
+
+const weekMood = computed(() => {
+  const now = new Date()
+  const p = n => String(n).padStart(2, '0')
+  const wd = now.getDay() === 0 ? 7 : now.getDay()
+  const monday = new Date(now)
+  monday.setHours(0, 0, 0, 0)
+  monday.setDate(now.getDate() - (wd - 1))
+  const map = Object.fromEntries(moodCurve.value.map(x => [x.date, x.mood]))
+  const out = []
+  for (let i = 0; i < 7; i++) {
+    const dt = new Date(monday)
+    dt.setDate(monday.getDate() + i)
+    const key = `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}`
+    out.push({ date: key, label: ['一', '二', '三', '四', '五', '六', '日'][i], mood: map[key] ?? null, today: i + 1 === wd })
+  }
+  return out
+})
+const todayMood = computed(() => weekMood.value.find(x => x.today)?.mood ?? null)
+
+function moodColor(m) { return MOOD_COLORS[m - 1] || '#F1F1F1' }
+
+async function loadMood() {
+  moodCurve.value = await get('/api/diary/mood-curve')
+}
+
+async function pickMood(m) {
+  await patch('/api/diary/mood', { mood: m })
+  moodPickerOpen.value = false
+  await loadMood()
+  ElMessage.success('心情已记录')
+}
+
+// ---- 今日单曲（收藏模块联动） ----
+const playlist = ref(null)
+const playedToday = computed(() => {
+  const la = playlist.value?.last_active
+  if (!la) return false
+  const d = new Date(la)
+  if (Number.isNaN(d.getTime())) return false
+  const p = n => String(n).padStart(2, '0')
+  const key = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  const now = new Date()
+  const today = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
+  return key === today
+})
+
+async function loadPlaylist() {
+  playlist.value = await get('/api/collections/daily')
+}
+
+async function playToday() {
+  if (!playlist.value) return
+  await post(`/api/collections/${playlist.value.id}/play`, {})
+  await loadPlaylist()
+  ElMessage.success('记一次成功')
+}
+
+// ---- 本周复盘入口 ----
+const reviewWeek = ref(null)
+const reviewTitle = computed(() => (reviewWeek.value?.week?.number ? `第 ${reviewWeek.value.week.number} 周复盘` : '本周复盘'))
+const reviewLine = computed(() => {
+  const r = reviewWeek.value
+  if (!r) return ''
+  const parts = [`完成 ${r.todos?.done || 0} 件待办`, `花销 ${r.money?.spent || 0} 元`, `${r.courses?.count || 0} 节课`]
+  return parts.join(' · ')
+})
+
+async function loadReview() {
+  reviewWeek.value = await get('/api/review/week')
+}
 
 const walletPct = computed(() => (d.value.wallet?.limit ? Math.min(100, Math.round(d.value.wallet.spent / d.value.wallet.limit * 100)) : 0))
 const dietPct = computed(() => (d.value.diet?.targetCalories ? Math.min(100, Math.round(d.value.diet.calories / d.value.diet.targetCalories * 100)) : 0))
@@ -301,7 +452,8 @@ const cardList = [
   { key: 'habits', name: '今日习惯' },
   { key: 'mom', name: '家人今天' },
   { key: 'pomo', name: '专注' },
-  { key: 'game', name: '游戏时间' }
+  { key: 'game', name: '游戏时间' },
+  { key: 'playlist', name: '今日单曲' }
 ]
 const cardsOpen = ref(false)
 const cardVisible = reactive({})
@@ -330,6 +482,9 @@ async function load() {
   loadHomeCards()
   d.value = await get('/api/dashboard')
   moodInput.value = ''
+  await loadMood()
+  await loadPlaylist()
+  await loadReview()
 }
 
 async function saveMood() {
@@ -501,6 +656,53 @@ onMounted(load)
   font-size: var(--fs-13);
 }
 
+/* 本周心情贴纸 */
+.week-mood { margin: 0 0 var(--s-5); }
+.week-mood__head { display: flex; align-items: baseline; gap: var(--s-3); margin-bottom: var(--s-2); }
+.week-mood__title { font-size: var(--fs-13); font-weight: 600; color: var(--text-2); }
+.week-mood__hint { font-size: var(--fs-12); color: var(--text-3); }
+.week-mood__row { display: flex; gap: var(--s-2); }
+.mood-cell {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  width: 56px; height: 56px; border: none; border-radius: var(--r-md); background: var(--bg-subtle);
+  cursor: default; transition: transform .18s, box-shadow .18s;
+}
+.mood-cell.is-today { cursor: pointer; box-shadow: 0 0 0 2px var(--brand-500); }
+.mood-cell.is-today:hover { transform: translateY(-1px); box-shadow: 0 0 0 2px var(--brand-500), 0 0 0 6px rgba(91, 124, 250, .08); }
+.mood-cell.is-empty { border: 1px dashed var(--border-strong); background: transparent; }
+.mood-cell__emoji { font-size: 22px; line-height: 1; }
+.mood-cell__day { font-size: var(--fs-11); color: var(--text-3); }
+.mood-cell.is-today .mood-cell__day { color: var(--brand-600); font-weight: 600; }
+
+.mood-picker { display: flex; justify-content: space-between; gap: var(--s-1); }
+.mood-pick {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; flex: 1;
+  border: none; border-radius: var(--r-md); background: transparent; cursor: pointer;
+  transition: transform .25s cubic-bezier(.34, 1.56, .64, 1), background .18s;
+}
+.mood-pick:hover { background: var(--bg-subtle); }
+.mood-pick__emoji { font-size: 40px; line-height: 1; transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
+.mood-pick.is-on { background: var(--brand-50); }
+.mood-pick.is-on .mood-pick__emoji { transform: scale(1.15); }
+.mood-pick__label { font-size: var(--fs-11); color: var(--text-3); }
+.mood-pick.is-on .mood-pick__label { color: var(--brand-600); }
+.mood-pick__more { text-align: center; margin-top: var(--s-2); }
+
+/* 本周复盘入口 */
+.review-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  margin: 0 0 var(--s-5);
+  cursor: pointer;
+}
+.review-banner__left { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.review-banner__title { font-weight: 650; color: var(--text-1); }
+.review-banner__sub { font-size: var(--fs-12); color: var(--text-3); }
+.review-banner__more { font-size: var(--fs-13); color: var(--brand-600); white-space: nowrap; }
+
 /* 手机：概览条纵排，卡片去掉 hover 提示 */
 @media (max-width: 767px) {
   .overview { flex-direction: column; gap: var(--s-3); padding-right: 0; }
@@ -509,5 +711,10 @@ onMounted(load)
   .overview__settings { align-self: flex-end; margin-top: calc(var(--s-2) * -1); }
   .home-card { min-height: 0; }
   .home-card__more { opacity: 1; transform: none; }
+  .week-mood__row { gap: 4px; }
+  .mood-cell { width: 40px; height: 48px; }
+  .mood-cell__emoji { font-size: 18px; }
+  .mood-pick__emoji { font-size: 30px; }
+  .mood-pick__label { font-size: 10px; }
 }
 </style>

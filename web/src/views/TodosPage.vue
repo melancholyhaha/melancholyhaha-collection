@@ -4,7 +4,16 @@
       <el-button type="primary" @click="openAddTodo">添加待办</el-button>
     </PageHeader>
 
-    <div class="card overview">
+    <div class="tabs">
+      <button type="button" class="tab" :class="{ 'is-on': activeTab === 'open' }" @click="activeTab = 'open'">
+        进行中 <span class="tab__n">{{ openCount }}</span>
+      </button>
+      <button type="button" class="tab" :class="{ 'is-on': activeTab === 'done' }" @click="activeTab = 'done'">
+        已完成 <span class="tab__n">{{ doneCount }}</span>
+      </button>
+    </div>
+
+    <div v-if="activeTab === 'open'" class="card overview">
       <div class="overview__stat">
         <div class="stat-num">{{ statToday }}<span class="unit">项</span></div>
         <div class="stat-label">今日待办</div>
@@ -19,7 +28,7 @@
       </div>
     </div>
 
-    <div class="section">
+    <div v-if="activeTab === 'open'" class="section">
       <div class="section__head">
         <span class="section__title">考试倒计时</span>
       </div>
@@ -44,7 +53,7 @@
       </div>
     </div>
 
-    <div class="card todos-panel">
+    <div v-if="activeTab === 'open'" class="card todos-panel">
       <div class="filters">
         <button
           v-for="op in filters"
@@ -117,6 +126,67 @@
       <p v-else-if="!visibleCount" class="muted empty-line">这个筛选下没有待办</p>
     </div>
 
+    <div v-else class="card history-panel">
+      <div class="history-stats">
+        <div class="history-stat">
+          <span class="history-stat__num">{{ doneStats.weekDone }}</span>
+          <span class="history-stat__label">本周完成</span>
+        </div>
+        <div class="history-stat">
+          <span class="history-stat__num is-danger">{{ doneStats.overdueDone }}</span>
+          <span class="history-stat__label">逾期</span>
+        </div>
+        <div class="history-stat">
+          <span class="history-stat__num is-ok">{{ doneStats.avgText }}</span>
+          <span class="history-stat__label">平均提前</span>
+        </div>
+      </div>
+
+      <EmptyState
+        v-if="!doneTodos.length"
+        icon="Check"
+        title="还没有完成的待办"
+        description="完成任务后会在这里留下记录，方便回顾"
+      />
+
+      <div v-else class="card-list">
+        <div v-for="t in doneRecent" :key="t.id" class="card-list__item history-item">
+          <el-icon class="history-item__check"><Check /></el-icon>
+          <div class="history-item__main">
+            <div class="history-item__title">{{ t.title }}</div>
+            <div class="history-item__sub">
+              <span class="history-item__done">完成于 {{ fmtDoneAt(t.done_at) }}</span>
+              <span class="history-item__sep">·</span>
+              <span v-if="t.due_at" :class="deltaTone(t)">{{ deltaText(t) }}</span>
+              <span v-else class="muted">无截止时间</span>
+            </div>
+          </div>
+          <el-button text size="small" @click="undoTodo(t)">撤销</el-button>
+        </div>
+
+        <div v-if="doneOlder.length" class="history-older">
+          <button v-if="!showAllDone" type="button" class="history-older__btn" @click="showAllDone = true">
+            更早的 {{ doneOlder.length }} 条 ▾
+          </button>
+          <template v-else>
+            <div v-for="t in doneOlder" :key="t.id" class="card-list__item history-item">
+              <el-icon class="history-item__check"><Check /></el-icon>
+              <div class="history-item__main">
+                <div class="history-item__title">{{ t.title }}</div>
+                <div class="history-item__sub">
+                  <span class="history-item__done">完成于 {{ fmtDoneAt(t.done_at) }}</span>
+                  <span class="history-item__sep">·</span>
+                  <span v-if="t.due_at" :class="deltaTone(t)">{{ deltaText(t) }}</span>
+                  <span v-else class="muted">无截止时间</span>
+                </div>
+              </div>
+              <el-button text size="small" @click="undoTodo(t)">撤销</el-button>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+
     <el-dialog v-model="todoEditOpen" :title="todoEditForm.id ? '编辑待办' : '添加待办'" width="380px">
       <el-form label-width="80px">
         <el-form-item label="标题"><el-input v-model="todoEditForm.title" /></el-form-item>
@@ -153,12 +223,13 @@ import { get, post, put, del } from '../api'
 
 const todos = ref([])
 const exams = ref([])
+const activeTab = ref('open')
+const showAllDone = ref(false)
 const filter = ref('all')
 const filters = [
   { key: 'all', label: '全部' },
   { key: 'open', label: '未完成' },
-  { key: 'overdue', label: '逾期' },
-  { key: 'done', label: '已完成' }
+  { key: 'overdue', label: '逾期' }
 ]
 
 const examOpen = ref(false)
@@ -209,9 +280,9 @@ function dueTone(t) {
 }
 
 function groupItems(g) {
-  if (filter.value === 'done') return g.key === 'done' ? g.items : []
-  if (filter.value === 'overdue') return g.key === 'done' ? [] : g.items.filter(t => isOverdue(t))
-  if (filter.value === 'open') return g.key === 'done' ? [] : g.items
+  if (g.key === 'done') return []
+  if (filter.value === 'overdue') return g.items.filter(t => isOverdue(t))
+  if (filter.value === 'open') return g.items
   return g.items
 }
 
@@ -219,6 +290,80 @@ const statDone = computed(() => todos.value.filter(t => t.done).length)
 const statToday = computed(() => todos.value.filter(t => !t.done && String(t.due_at || '').slice(0, 10) === todayKey()).length)
 const statOverdue = computed(() => todos.value.filter(t => isOverdue(t)).length)
 const visibleCount = computed(() => groups.value.reduce((n, g) => n + groupItems(g).length, 0))
+
+// ---- 已完成历史 ----
+const doneCount = computed(() => todos.value.filter(t => t.done).length)
+const openCount = computed(() => todos.value.filter(t => !t.done).length)
+
+const doneTodos = computed(() => todos.value
+  .filter(t => t.done)
+  .sort((a, b) => new Date(b.done_at || 0) - new Date(a.done_at || 0)))
+
+const DONE_FOLD_MS = 90 * 86400000
+const doneRecent = computed(() => {
+  const cutoff = Date.now() - DONE_FOLD_MS
+  return doneTodos.value.filter(t => !t.done_at || new Date(t.done_at) >= cutoff)
+})
+const doneOlder = computed(() => {
+  const cutoff = Date.now() - DONE_FOLD_MS
+  return doneTodos.value.filter(t => t.done_at && new Date(t.done_at) < cutoff)
+})
+
+function fmtDur(h) {
+  const abs = Math.abs(h)
+  if (abs < 1 / 60) return '0 分钟'
+  if (abs < 1) return `${Math.round(abs * 60)} 分钟`
+  if (abs < 24) {
+    const hh = Math.floor(abs)
+    const mm = Math.round((abs - hh) * 60)
+    return mm ? `${hh} 小时 ${mm} 分` : `${hh} 小时`
+  }
+  const dd = Math.floor(abs / 24)
+  const hh = Math.round(abs - dd * 24)
+  return hh ? `${dd} 天 ${hh} 小时` : `${dd} 天`
+}
+
+function deltaText(t) {
+  if (t.deltaHours == null) return '—'
+  if (t.deltaHours > 0) return `逾期 ${fmtDur(t.deltaHours)}`
+  if (t.deltaHours < 0) return `提前 ${fmtDur(t.deltaHours)}`
+  return '准时完成'
+}
+
+function deltaTone(t) {
+  if (t.deltaHours == null) return ''
+  return t.deltaHours > 0 ? 'is-danger' : 'is-ok'
+}
+
+function fmtDoneAt(s) {
+  if (!s) return '—'
+  const d = new Date(s)
+  if (Number.isNaN(d.getTime())) return String(s)
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+const doneStats = computed(() => {
+  const done = doneTodos.value
+  const now = new Date()
+  const wd = now.getDay() === 0 ? 7 : now.getDay()
+  const monday = new Date(now)
+  monday.setHours(0, 0, 0, 0)
+  monday.setDate(now.getDate() - (wd - 1))
+  const weekDone = done.filter(t => t.done_at && new Date(t.done_at) >= monday).length
+  const overdueDone = done.filter(t => t.deltaHours != null && t.deltaHours > 0).length
+  const withDue = done.filter(t => t.deltaHours != null)
+  const avgEarly = withDue.length ? withDue.reduce((s, t) => s - t.deltaHours, 0) / withDue.length : 0
+  const avgText = withDue.length
+    ? `${avgEarly >= 0 ? '提前' : '逾期'} ${fmtDur(Math.abs(avgEarly))}`
+    : '—'
+  return { weekDone, overdueDone, avgText }
+})
+
+async function undoTodo(t) {
+  await put(`/api/todo/todos/${t.id}`, { done: false })
+  ElMessage.success('已撤销')
+  loadPage()
+}
 
 async function loadPage() {
   todos.value = await get('/api/todo/todos')
@@ -432,6 +577,46 @@ onMounted(loadPage)
 .todo-flag { color: var(--danger-500); font-size: var(--fs-11); }
 .todo-actions { display: flex; flex-shrink: 0; }
 .empty-line { margin: var(--s-4) 0; text-align: center; }
+
+/* ---------- 进行中 / 已完成 tab ---------- */
+.tabs { display: flex; gap: var(--s-2); margin-bottom: var(--s-4); }
+.tab {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 16px;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--bg-card);
+  font-size: var(--fs-13); color: var(--text-2); cursor: pointer; transition: .18s;
+}
+.tab.is-on { border-color: var(--brand-500); color: var(--brand-600); background: var(--brand-50); }
+.tab__n { font-size: var(--fs-11); color: var(--text-3); }
+.tab.is-on .tab__n { color: var(--brand-600); }
+
+/* ---------- 已完成历史 ---------- */
+.history-panel { padding: var(--s-4); }
+.history-stats {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-4); padding-bottom: var(--s-4); margin-bottom: var(--s-3);
+  border-bottom: 1px solid var(--border);
+}
+.history-stat { display: flex; flex-direction: column; gap: 2px; }
+.history-stat + .history-stat { border-left: 1px solid var(--border); padding-left: var(--s-4); }
+.history-stat__num { font-size: var(--fs-20); font-weight: 700; color: var(--text-1); font-variant-numeric: tabular-nums; }
+.history-stat__num.is-danger { color: var(--danger-500); }
+.history-stat__num.is-ok { color: var(--ok-500); font-size: var(--fs-15); }
+.history-stat__label { font-size: var(--fs-12); color: var(--text-3); }
+.history-item { align-items: flex-start; }
+.history-item__check { color: var(--ok-500); margin-top: 3px; flex-shrink: 0; }
+.history-item__main { flex: 1; min-width: 0; }
+.history-item__title { font-size: var(--fs-14); font-weight: 600; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-item__sub { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 2px; font-size: var(--fs-12); color: var(--text-3); }
+.history-item__done { color: var(--text-3); }
+.history-item__sep { color: var(--border-strong); }
+.is-ok { color: var(--ok-500); }
+.is-danger { color: var(--danger-500); }
+.history-older { margin-top: var(--s-2); }
+.history-older__btn {
+  width: 100%; padding: 10px; border: 1px dashed var(--border); border-radius: var(--r-sm);
+  background: transparent; color: var(--text-3); font-size: var(--fs-12); cursor: pointer;
+}
+.history-older__btn:hover { color: var(--text-1); border-color: var(--border-strong); }
 
 @media (max-width: 767px) {
   .overview { gap: var(--s-3); }

@@ -144,6 +144,44 @@ router.get('/backup', (req, res) => {
   res.send(zip.toBuffer())
 })
 
+// ---------- 数据导出（JSON / CSV，纯文本，可被记事本打开） ----------
+function csvCell(v) {
+  if (v === null || v === undefined) return ''
+  const s = String(v)
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+function sendCsv(res, filename, headers, rows) {
+  const lines = [headers.join(',')]
+  for (const r of rows) lines.push(headers.map(h => csvCell(r[h])).join(','))
+  const body = '\uFEFF' + lines.join('\r\n') + '\r\n'
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
+  res.send(body)
+}
+
+router.get('/export/json', (req, res) => {
+  const db = getDb()
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(r => r.name)
+  const data = {}
+  for (const t of tables) data[t] = db.prepare(`SELECT * FROM "${t}"`).all()
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  res.setHeader('Content-Disposition', `attachment; filename="life-data-${todayStr()}.json"`)
+  res.send(JSON.stringify({ exportedAt: new Date().toISOString(), version: 1, tables: data }, null, 2))
+})
+
+router.get('/export/expenses.csv', (req, res) => {
+  const db = getDb()
+  const rows = db.prepare('SELECT date, category, amount, note FROM expense_records ORDER BY date, id').all()
+  sendCsv(res, `expenses-${todayStr()}.csv`, ['date', 'category', 'amount', 'note'], rows)
+})
+
+router.get('/export/todos.csv', (req, res) => {
+  const db = getDb()
+  const rows = db.prepare('SELECT id, title, due_at, done, done_at, created_at FROM todos ORDER BY id').all()
+  sendCsv(res, `todos-${todayStr()}.csv`, ['id', 'title', 'due_at', 'done', 'done_at', 'created_at'], rows)
+})
+
 router.post('/restore', (req, res) => {
   const b64 = req.body?.zipBase64
   if (!b64) return res.status(400).json({ error: '缺少备份文件内容' })

@@ -292,6 +292,14 @@
             <el-form-item label="一键备份">
               <el-button type="primary" @click="doBackup">导出备份文件（zip）</el-button>
             </el-form-item>
+            <el-form-item label="数据导出">
+              <div class="export-row">
+                <el-button @click="download('/api/settings/export/json')">导出全部数据（JSON）</el-button>
+                <el-button @click="download('/api/settings/export/expenses.csv')">导出记账（CSV）</el-button>
+                <el-button @click="download('/api/settings/export/todos.csv')">导出待办（CSV）</el-button>
+              </div>
+              <div class="muted">导出的是纯文本，随时可用记事本打开</div>
+            </el-form-item>
             <el-form-item label="恢复导入">
               <div class="restore-row">
                 <input type="file" accept=".zip" @change="onRestoreFile" />
@@ -494,6 +502,16 @@ function doBackup() {
   a.click()
 }
 
+function download(url) {
+  const a = document.createElement('a')
+  a.href = url
+  a.download = ''
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  ElMessage.success('已开始导出')
+}
+
 function onRestoreFile(ev) {
   const file = ev.target.files?.[0]
   if (!file) return
@@ -531,6 +549,7 @@ async function doReset() {
 .settings-mobile-nav :deep(.el-select) { width: 100%; }
 
 .set-tabs { max-width: 1000px; }
+.export-row { display: flex; gap: var(--s-2); flex-wrap: wrap; }
 .set-tabs :deep(.el-tabs__header.is-left) {
   width: 160px;
   margin-right: var(--s-6);

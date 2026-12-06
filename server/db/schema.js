@@ -1,5 +1,5 @@
 // 全量建表 SQL（幂等，各业务阶段随实现启用）
-export const SCHEMA_VERSION = 10
+export const SCHEMA_VERSION = 11
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS settings (
@@ -331,6 +331,19 @@ CREATE TABLE IF NOT EXISTS diaries (
   date TEXT NOT NULL UNIQUE,
   content TEXT DEFAULT '',
   mood INTEGER DEFAULT 3,
+  created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS collections (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL DEFAULT 'music',
+  title TEXT NOT NULL,
+  subtitle TEXT DEFAULT '',
+  url TEXT DEFAULT '',
+  cover TEXT DEFAULT '',
+  note TEXT DEFAULT '',
+  rating INTEGER DEFAULT 0,
+  play_count INTEGER DEFAULT 0,
+  last_active TEXT,
   created_at TEXT
 );
 `

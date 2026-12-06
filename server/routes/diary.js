@@ -25,6 +25,20 @@ router.post('/', (req, res) => {
   res.json({ ok: true, date: d })
 })
 
+// 只改当天心情，不碰正文（首页心情贴纸用）
+router.patch('/mood', (req, res) => {
+  const db = getDb()
+  const { mood, date } = req.body || {}
+  const m = Number(mood)
+  if (!Number.isInteger(m) || m < 1 || m > 7) return res.status(400).json({ error: '心情只能是 1-7' })
+  const now = resolveNow(req)
+  const d = date || todayStr(now)
+  const exist = db.prepare('SELECT id FROM diaries WHERE date = ?').get(d)
+  if (exist) db.prepare('UPDATE diaries SET mood = ? WHERE date = ?').run(m, d)
+  else db.prepare('INSERT INTO diaries(date, content, mood, created_at) VALUES(?,?,?,?)').run(d, '', m, new Date().toISOString())
+  res.json({ ok: true, date: d, mood: m })
+})
+
 router.delete('/:id', (req, res) => {
   const db = getDb()
   const id = Number(req.params.id)
