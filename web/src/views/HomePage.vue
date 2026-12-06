@@ -471,7 +471,11 @@ const playedToday = computed(() => {
 })
 
 async function loadPlaylist() {
-  playlist.value = await get('/api/collections/daily')
+  try {
+    playlist.value = await get('/api/collections/daily')
+  } catch {
+    playlist.value = null
+  }
 }
 
 async function playToday() {
@@ -486,7 +490,11 @@ const stickers = ref([])
 const editing = ref(false)
 
 async function loadStickers() {
-  stickers.value = await get('/api/stickers')
+  try {
+    stickers.value = await get('/api/stickers')
+  } catch {
+    stickers.value = []
+  }
 }
 function startEdit() { editing.value = true }
 async function finishEdit() {
@@ -678,7 +686,11 @@ const reviewLine = computed(() => {
 })
 
 async function loadReview() {
-  reviewWeek.value = await get('/api/review/week')
+  try {
+    reviewWeek.value = await get('/api/review/week')
+  } catch {
+    reviewWeek.value = null
+  }
 }
 
 const walletPct = computed(() => (d.value.wallet?.limit ? Math.min(100, Math.round(d.value.wallet.spent / d.value.wallet.limit * 100)) : 0))
@@ -752,10 +764,7 @@ async function load() {
   loadHomeCards()
   d.value = await get('/api/dashboard')
   moodInput.value = ''
-  await loadMood()
-  await loadPlaylist()
-  await loadReview()
-  await loadStickers()
+  await Promise.allSettled([loadMood(), loadPlaylist(), loadReview(), loadStickers()])
 }
 
 async function saveMood() {
@@ -845,6 +854,8 @@ onMounted(load)
 .sticker-tools button.is-del { color: var(--danger-500); font-size: 12px; }
 .home.is-editing .overview { position: relative; z-index: 60; }
 .sticker-tip {
+  position: relative;
+  z-index: 60;
   margin: calc(var(--s-4) * -1) 0 var(--s-4);
   padding: 8px 12px;
   border-radius: var(--r-sm);

@@ -2146,3 +2146,40 @@ test('I18: 贴纸链路验收（默认值 / z 排序 / 边界钳制 / 删除幂�
   list = await j(await fetch(`${base}/api/stickers`))
   assert.ok(!list.some(s => s.id === a.id || s.id === b.id))
 })
+test('I19: 编辑态工具条位于贴纸层之上（按钮可点击）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
+  const tip = src.match(/\.sticker-tip \{([^}]*)\}/)
+  assert.ok(tip, '应有 .sticker-tip 样式')
+  assert.ok(/position: relative/.test(tip[1]), 'sticker-tip 应为定位元素')
+  assert.ok(/z-index: 60/.test(tip[1]), 'sticker-tip 层级应高于贴纸层')
+  const layer = src.match(/\.sticker-layer\.editing \{([^}]*)\}/)
+  assert.ok(layer, '应有编辑态贴纸层样式')
+  assert.ok(/z-index: 50/.test(layer[1]), '贴纸层保持 z-index 50')
+  assert.ok(/pointer-events: auto/.test(layer[1]), '贴纸层仍整屏接管指针')
+  assert.ok(/@click="openAdd"/.test(src), '添加入口仍绑定 openAdd')
+  assert.ok(/@click="emojiOpen = true"/.test(src), '表情入口仍可点击')
+})
+test('I20: 首页初始化互不影响（allSettled + 三个模块兜底）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
+  assert.ok(/await Promise\.allSettled\(\[loadMood\(\), loadPlaylist\(\), loadReview\(\), loadStickers\(\)\]\)/.test(src), '四个加载应并行且互不影响')
+  assert.ok(!/await loadMood\(\)\s*\n\s*await loadPlaylist\(\)/.test(src), '不应再串行 await')
+
+  const block = name => {
+    const m = src.match(new RegExp(`async function ${name}\\(\\) \\{([\\s\\S]*?)\\n\\}`))
+    assert.ok(m, `${name} 应存在`)
+    return m[1]
+  }
+  const playlist = block('loadPlaylist')
+  assert.ok(/try \{/.test(playlist) && /catch \{/.test(playlist), 'loadPlaylist 应捕获失败')
+  assert.ok(/playlist\.value = null/.test(playlist), '失败时应置空')
+
+  const review = block('loadReview')
+  assert.ok(/try \{/.test(review) && /catch \{/.test(review), 'loadReview 应捕获失败')
+  assert.ok(/reviewWeek\.value = null/.test(review), '失败时应置空')
+
+  const stickers = block('loadStickers')
+  assert.ok(/try \{/.test(stickers) && /catch \{/.test(stickers), 'loadStickers 应捕获失败')
+  assert.ok(/stickers\.value = \[\]/.test(stickers), '失败时应置空数组')
+})
