@@ -2183,3 +2183,25 @@ test('I20: 首页初始化互不影响（allSettled + 三个模块兜底）', as
   assert.ok(/try \{/.test(stickers) && /catch \{/.test(stickers), 'loadStickers 应捕获失败')
   assert.ok(/stickers\.value = \[\]/.test(stickers), '失败时应置空数组')
 })
+test('I21: 心情弹窗七键不溢出（网格等分 + 可收缩 + 弹窗自适应）', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('web/src/views/HomePage.vue', 'utf8')
+  const picker = src.match(/\.mood-picker \{([^}]*)\}/)
+  assert.ok(picker, '应有 .mood-picker 样式')
+  assert.ok(/display: grid/.test(picker[1]), '七键应使用网格布局')
+  assert.ok(/repeat\(7, minmax\(0, 1fr\)\)/.test(picker[1]), '七列应等分且允许收缩')
+
+  const pick = src.match(/\.mood-pick \{([^}]*)\}/)
+  assert.ok(pick, '应有 .mood-pick 样式')
+  assert.ok(/min-width: 0/.test(pick[1]), '按钮应允许收缩到列宽以下')
+  assert.ok(!/flex: 1;/.test(pick[1]), '不再以 flex:1 撑宽')
+
+  const emoji = src.match(/\.mood-pick__emoji \{[^}]*font-size: (\d+)px/)
+  assert.ok(emoji, '应有心情 emoji 字号')
+  assert.ok(Number(emoji[1]) <= 34, `emoji 字号应不大于 34px（当前 ${emoji[1]}px）`)
+
+  assert.ok(/@click="pickMood\(i \+ 1\)"/.test(src), '七键点击逻辑不变')
+  const dlg = src.match(/<el-dialog[^>]*v-model="moodPickerOpen"[^>]*>/)
+  assert.ok(dlg, '应存在心情弹窗')
+  assert.ok(/width="min\(440px, 92vw\)"/.test(dlg[0]), '弹窗宽度应随视口收缩')
+})

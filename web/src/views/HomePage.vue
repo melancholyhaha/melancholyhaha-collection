@@ -108,7 +108,7 @@
       <span class="review-banner__more">查看完整回顾 →</span>
     </div>
 
-    <el-dialog v-model="moodPickerOpen" title="今天心情怎么样？" width="440px" align-center class="mood-dialog">
+    <el-dialog v-model="moodPickerOpen" title="今天心情怎么样？" width="min(440px, 92vw)" align-center class="mood-dialog">
       <div class="mood-picker">
         <button
           v-for="(e, i) in MOOD_EMOJIS"
@@ -1066,17 +1066,17 @@ onMounted(load)
 .mood-cell__day { font-size: var(--fs-11); color: var(--text-3); }
 .mood-cell.is-today .mood-cell__day { color: var(--brand-600); font-weight: 600; }
 
-.mood-picker { display: flex; justify-content: space-between; gap: var(--s-1); }
+.mood-picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s-1); }
 .mood-pick {
-  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; flex: 1;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px; min-width: 0;
   border: none; border-radius: var(--r-md); background: transparent; cursor: pointer;
   transition: transform .25s cubic-bezier(.34, 1.56, .64, 1), background .18s;
 }
 .mood-pick:hover { background: var(--bg-subtle); }
-.mood-pick__emoji { font-size: 40px; line-height: 1; transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
+.mood-pick__emoji { font-size: 32px; line-height: 1; transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
 .mood-pick.is-on { background: var(--brand-50); }
-.mood-pick.is-on .mood-pick__emoji { transform: scale(1.15); }
-.mood-pick__label { font-size: var(--fs-11); color: var(--text-3); }
+.mood-pick.is-on .mood-pick__emoji { transform: scale(1.12); }
+.mood-pick__label { font-size: var(--fs-11); color: var(--text-3); white-space: nowrap; }
 .mood-pick.is-on .mood-pick__label { color: var(--brand-600); }
 .mood-pick__more { text-align: center; margin-top: var(--s-2); }
 
