@@ -62,7 +62,7 @@ router.get('/entries', (req, res) => {
 
 router.post('/entries', (req, res) => {
   const db = getDb()
-  const { meal, name, calories = 0, protein = 0, date, source = 'manual' } = req.body || {}
+  const { meal, name, calories = 0, protein = 0, date, source = 'manual', portion = '', note = '' } = req.body || {}
   if (!MEALS.includes(meal) || !name) return res.status(400).json({ error: '餐次与食物名必填' })
   // 热量/蛋白：显式传值必须是范围内的数字（允许小数，拒绝负数与超大值）
   const cal = Number(calories)
@@ -81,8 +81,10 @@ router.post('/entries', (req, res) => {
   } else if (req.body?.photoPath) {
     photo = String(req.body.photoPath).slice(0, 120)
   }
-  const info = db.prepare('INSERT INTO food_entries(meal, name, calories, protein, date, source, photo, created_at) VALUES(?,?,?,?,?,?,?,?)')
-    .run(meal, name, cal, pro, date || todayStr(), source, photo, new Date().toISOString())
+  const por = String(portion || '').trim().slice(0, 40)
+  const nt = String(note || '').trim().slice(0, 200)
+  const info = db.prepare('INSERT INTO food_entries(meal, name, calories, protein, date, source, photo, portion, note, created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+    .run(meal, name, cal, pro, date || todayStr(), source, photo, por, nt, new Date().toISOString())
   res.json({ ok: true, id: info.lastInsertRowid, photo })
 })
 

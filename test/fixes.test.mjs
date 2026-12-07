@@ -613,7 +613,8 @@ test('I4: 课程时间落在节次间隙按上一节结束归整（左轴/卡片
   assert.equal(c2.height, 168, '贴节次边界的两节连排仍跨 2 节')
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/TimetablePage.vue', 'utf8')
-  assert.ok(/\.axis-month \{\s*height: 60px/.test(src), 'axis-month 高度 60px（对齐日期行 56+4）')
+  assert.ok(/\.axis-month \{\s*height: 56px/.test(src), 'axis-month 高度 56px（与日期行对齐）')
+  assert.ok(/<div class="axis-month">节次<\/div>/.test(src), '左轴应显示「节次」而非月份')
   // R5 后：PUT periods 带杂质 → 400 拒绝（不再静默过滤丢弃）；合法 periods 正常生效
   const badPut = await put('/api/settings', { periods: [{ index: 1, start: '08:10', end: '08:55' }, { start: 'bad', end: 'x' }] })
   assert.equal(badPut.status, 400, '杂质 periods 应被拒绝（不再静默过滤）')
@@ -627,8 +628,9 @@ test('J1: 课表左侧栏显示每节起止时间（与作息表一致）', asyn
   const m = src.match(/<div v-for="\(p, i\) in periodsList"[\s\S]*?<\/div>/)
   assert.ok(m, '应找到左侧栏节次循环')
   assert.ok(m[0].includes('{{ p.start }}'), '应显示开始时间')
-  assert.ok(m[0].includes('{{ p.end }}'), '应显示结束时间（起止与保存的作息表一致）')
-  assert.ok(/\.axis-time \{ display: block; font-size: var\(--fs-11\); line-height: 1\.3/.test(src), '两行时间紧凑排版')
+  assert.ok(!m[0].includes('{{ p.end }}'), '不再显示结束时间（下一节开始即上一节结束）')
+  assert.ok(/\.axis-num \{[^}]*font-size: var\(--fs-12\)/.test(src), '节次号 12px 加粗')
+  assert.ok(/\.axis-time \{[^}]*font-size: var\(--fs-11\)[^}]*line-height: 1\.4/.test(src), '起始时间 11px 紧凑排版')
 })
 test('J2: 拖拽课程按节次边界吸附（占节数保持、预览一致）', async () => {
   const { moveSection, periodSpan } = await import('../web/src/utils/grid-layout.js')
@@ -728,7 +730,7 @@ test('L3: 设置页每个 tab 保存键只保存本页字段', async () => {
   assert.ok(/notify: \['leadMinutes', 'ddlRedHours', 'gameBudgetMinutes', 'medReminderOn'\]/.test(src), '提醒 tab 字段集')
   assert.ok(/async function saveTab\(name\) \{[\s\S]*?for \(const k of TAB_FIELDS\[name\] \|\| \[\]\) \{[\s\S]*?payload\[k\] = f\[k\]/.test(src), '保存键只收集本 tab 字段')
   assert.ok(!/@click="save"/.test(src), '不应再有全量保存按钮')
-  for (const t of ['ai', 'term', 'notify', 'me', 'mom', 'periods']) {
+  for (const t of ['ai', 'term', 'notify', 'me', 'periods']) {
     assert.ok(src.includes(`saveTab('${t}')`), `tab ${t} 应挂独立保存`)
   }
 })
@@ -828,8 +830,7 @@ test('M3: 家人自定义添加与数据隔离', async () => {
   assert.ok(sb.includes('familyMembers'), '侧边栏应动态解析家人')
   const set = fs.readFileSync('web/src/views/SettingsPage.vue', 'utf8')
   assert.ok(set.includes('addMember'), '设置页应有添加家人入口')
-  const momTab = set.match(/<el-tab-pane label="妈妈信息"[\s\S]*?<\/el-tab-pane>/)
-  assert.ok(momTab && !momTab[0].includes('大字模式'), '大字模式不应再在妈妈 tab')
+  assert.ok(!set.includes('label="妈妈信息"'), '设置页不应再有妈妈信息 tab（入口已并入家人页）')
   assert.ok(/大字模式/.test(set), '设置里仍有大字模式（外观 tab）')
 })
 test('M4: 日记心情七级与语音移除', async () => {
@@ -1641,7 +1642,7 @@ test('Y3: 手机端三处（设置 tab 横滑/习惯行纵排/三餐卡单列+�
   assert.ok(/\.habit-foot \{ flex-wrap: wrap; \}/.test(habits), '习惯卡底部操作应换行不挤压')
   assert.ok(/\.habit-name \{[^}]*word-break: break-word/.test(habits), '习惯名应允许换行（不竖排单字）')
   const diet = fs.readFileSync('web/src/views/DietPage.vue', 'utf8')
-  assert.ok(/:xs="24" :sm="12" :md="8"/.test(diet), '三餐卡窄屏应单列（不再三列挤压）')
+  assert.ok(/:xs="24" :sm="12" :md="6"/.test(diet), '餐卡四列（含加餐），手机单列')
   assert.ok(/\.meal-actions \{ flex-wrap: wrap; \}/.test(diet), '三餐行应允许换行')
   assert.ok(/\.meal-select \{ flex: 1 1 100%; \}/.test(diet), '食物选择器应独占一行（+ 按钮不超出屏幕）')
 })
@@ -1934,7 +1935,7 @@ test('I11: 首页装饰贴纸（建表 + 增删改查 + 坐标钳制 + 20 上限
   const db = getDb()
   const cols = db.prepare('PRAGMA table_info(stickers)').all().map(c => c.name)
   for (const c of ['kind', 'src', 'x', 'y', 'w', 'rotate', 'z']) assert.ok(cols.includes(c), `缺少列 ${c}`)
-  assert.equal(db.pragma('user_version', { simple: true }), 15, 'schema 版本应为 15')
+  assert.equal(db.pragma('user_version', { simple: true }), 16, 'schema 版本应为 16')
 })
 test('I12: 首页装饰贴纸图层与编辑态开关', async () => {
   const fs = await import('node:fs')
@@ -2419,4 +2420,60 @@ test('T2: AA 进总账（我的份额写入社交支出 + 删除级联）', asyn
   assert.ok(legacy && legacy.amount === 200, '老账单无份额时按全额补写')
   db.prepare('DELETE FROM aa_bills WHERE id = ?').run(oldId)
   db.prepare("DELETE FROM expense_records WHERE source = 'aa' AND ref_id = ?").run(oldId)
+})
+test('T3: 饮食手动录入（份量/备注落库 + 范围校验 + 餐次自洽）', async () => {
+  const fs = await import('node:fs')
+  const { MEALS, MEAL_NAMES } = await import('../server/services/diet.js')
+  assert.equal(MEAL_NAMES[MEALS[0]], '早餐', '餐次键与名称应自洽')
+  assert.ok(MEALS.includes('snack'), '应支持加餐')
+
+  const meal = MEALS[0]
+  const r = await post('/api/diet/entries', {
+    meal, name: 'T3手动菜', calories: 320, protein: 18.5,
+    portion: '1 碗 250g', note: 'T3备注', source: 'manual'
+  })
+  assert.equal(r.status, 200, '手动录入应成功')
+  const body = await r.json()
+  const id = body.id
+  const day = await j(await fetch(`${base}/api/diet/entries`))
+  const row = day.entries.find(e => e.id === id)
+  assert.ok(row, '应能读回')
+  assert.equal(row.portion, '1 碗 250g', '份量应落库')
+  assert.equal(row.note, 'T3备注', '备注应落库')
+  assert.equal(row.source, 'manual', '来源应为手动')
+  assert.equal(row.calories, 320, '热量应落库')
+
+  const r2 = await post('/api/diet/entries', { meal, name: 'T3超量', calories: 6000 })
+  assert.equal(r2.status, 400, '热量 6000 应拒绝')
+  const r3 = await post('/api/diet/entries', { meal, name: 'T3只名字' })
+  assert.equal(r3.status, 200, '只填名字应可存')
+  const b3 = await r3.json()
+  const day2 = await j(await fetch(`${base}/api/diet/entries`))
+  const row3 = day2.entries.find(e => e.id === b3.id)
+  assert.equal(row3.calories, 0, '未填热量应为 0')
+
+  await del(`/api/diet/entries/${id}`)
+  await del(`/api/diet/entries/${b3.id}`)
+
+  const src = fs.readFileSync('web/src/views/DietPage.vue', 'utf8')
+  assert.ok(/手动录入/.test(src) && /saveManual/.test(src), '应有手动录入入口与保存')
+  assert.ok(/portion: manual\.portion/.test(src) && /note: manual\.note/.test(src), '份量备注应提交')
+})
+test('T4: 自定义壁纸色（合法 hex 保存 + 非法拒绝 + 前端色板）', async () => {
+  const fs = await import('node:fs')
+  const body = o => ({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) })
+  assert.equal((await fetch(`${base}/api/settings`, body({ wallpaperId: 'color', wallpaperColor: '#FAF8F3' }))).status, 200, '合法自定义色应保存')
+  const s = await j(await fetch(`${base}/api/settings`))
+  assert.equal(s.wallpaperId, 'color', '壁纸类型应为 color')
+  assert.equal(s.wallpaperColor, '#FAF8F3', '色值应持久化')
+  assert.equal((await fetch(`${base}/api/settings`, body({ wallpaperColor: 'red' }))).status, 400, '非法色应 400')
+  assert.equal((await fetch(`${base}/api/settings`, body({ wallpaperId: 'neon' }))).status, 400, '非法壁纸类型应 400')
+  await fetch(`${base}/api/settings`, body({ wallpaperId: '', wallpaperColor: '' }))
+
+  const set = fs.readFileSync('web/src/views/SettingsPage.vue', 'utf8')
+  assert.ok(/WALLPAPER_COLORS/.test(set) && /wp-color/.test(set), '应渲染 8 色板')
+  assert.ok(/function pickColor|async function pickColor/.test(set), '应有选色保存函数')
+  const wp = fs.readFileSync('web/src/composables/useWallpaper.js', 'utf8')
+  assert.ok(/--wp-solid/.test(wp), '自定义色应落到 --wp-solid')
+  assert.ok(/WALLPAPER_COLORS = \[/.test(wp), '色板常量应在 composable')
 })

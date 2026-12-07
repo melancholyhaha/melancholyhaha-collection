@@ -164,6 +164,12 @@ function migrate(db) {
     backfillAaBills(db)
     db.pragma('user_version = 15')
   }
+  if (v < 16) {
+    // 手动录入需要份量与备注（v16 新增）
+    try { db.exec("ALTER TABLE food_entries ADD COLUMN portion TEXT DEFAULT ''") } catch { /* 新库已含该列 */ }
+    try { db.exec("ALTER TABLE food_entries ADD COLUMN note TEXT DEFAULT ''") } catch { /* 新库已含该列 */ }
+    db.pragma('user_version = 16')
+  }
   // 日程排序记录只保留最近 30 天：服务启动时清理一次
   const keepFrom = new Date()
   keepFrom.setDate(keepFrom.getDate() - 30)

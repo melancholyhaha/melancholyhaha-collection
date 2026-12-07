@@ -197,3 +197,9 @@
   .page-enter { animation: none; }
   .card-hover:hover { transform: none; }
 }
+/* 课表网格线：深色下单独给一组线（scoped 里的 :global 会被构建丢弃，放全局层） */
+html.dark .tt-grid {
+  --grid-line-h: #242833;
+  --grid-line-v: #1E222B;
+}
+html.dark .date-cell.today { background: var(--brand-700); }

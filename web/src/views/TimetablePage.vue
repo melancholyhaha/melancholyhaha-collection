@@ -10,8 +10,11 @@
       <div class="tt-week">
         <el-button :icon="ArrowLeft" text circle aria-label="上一周" @click="shiftWeek(-1)" />
         <div class="tt-week__text">
-          <span class="tt-week__num">第 {{ view.week ?? '-' }} 周</span>
-          <span class="tt-week__parity">{{ weekParity }}<template v-if="isCurrentWeek"> · 本周</template></span>
+          <template v-if="view.week">
+            <span class="tt-week__num">第 {{ view.week }} 周</span>
+            <span class="tt-week__parity">{{ weekParity }}<template v-if="isCurrentWeek"> · 本周</template></span>
+          </template>
+          <router-link v-else class="tt-week__unset" to="/settings">未设置学期 · 去设置</router-link>
         </div>
         <el-button :icon="ArrowRight" text circle aria-label="下一周" @click="shiftWeek(1)" />
         <el-button text @click="goToday">回到本周</el-button>
@@ -38,11 +41,10 @@
     <div v-if="!isMobile" class="card tt-grid">
       <div class="tt-grid-wrap">
         <div class="tt-axis">
-          <div class="axis-month">{{ monthLabel }}</div>
+          <div class="axis-month">节次</div>
           <div v-for="(p, i) in periodsList" :key="i" class="axis-cell" :style="{ height: rowH + 'px' }">
             <span class="axis-num">{{ i + 1 }}</span>
             <span class="axis-time">{{ p.start }}</span>
-            <span class="axis-time">{{ p.end }}</span>
           </div>
         </div>
         <div class="tt-days-grid">
@@ -101,7 +103,8 @@
       </div>
 
       <div class="tt-mweek">
-        <span>第 {{ view.week ?? '-' }} 周 · {{ weekParity }}</span>
+        <template v-if="view.week"><span>第 {{ view.week }} 周 · {{ weekParity }}</span></template>
+        <router-link v-else class="tt-week__unset" to="/settings">未设置学期 · 去设置</router-link>
         <el-button v-if="!isCurrentWeek" text size="small" @click="goToday">回到本周</el-button>
         <span class="spacer" />
 
@@ -462,7 +465,7 @@ const weekDates = computed(() => {
   return out
 })
 
-const monthLabel = computed(() => (weekDates.value.length ? `${weekDates.value[0].month}月` : ''))
+
 
 
 
@@ -650,31 +653,37 @@ onMounted(() => {
 
 <style scoped>
 .tt-toolbar {
-  display: flex; align-items: center; gap: var(--s-2);
+  display: flex; align-items: center; gap: var(--s-5);
   flex-wrap: wrap; margin-bottom: var(--s-4);
 }
 .tt-week { display: flex; align-items: center; gap: var(--s-1); }
 .tt-week__text { display: flex; flex-direction: column; align-items: center; min-width: 104px; }
 .tt-week__num { font-size: var(--fs-16); font-weight: 650; color: var(--text-1); }
 .tt-week__parity { font-size: var(--fs-11); color: var(--text-3); }
+.tt-week__unset { font-size: var(--fs-12); color: var(--brand-600); text-decoration: underline; }
 .spacer { flex: 1; }
 .tt-jump { width: 148px; }
 .tt-stats { display: flex; gap: var(--s-2); flex-wrap: wrap; }
 
 /* ---------- 桌面 / 平板网格 ---------- */
-.tt-grid { padding: var(--s-4); overflow-x: auto; }
+.tt-grid {
+  padding: var(--s-4); overflow-x: auto;
+  --grid-line-h: #EDF0F5;
+  --grid-line-v: #F2F5FA;
+}
+
 .tt-grid-wrap { display: flex; gap: var(--s-2); align-items: flex-start; min-width: 640px; }
 .tt-axis { width: 56px; flex-shrink: 0; }
 .axis-month {
-  height: 60px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center;
-  font-size: var(--fs-11); font-weight: 600; color: var(--text-3); letter-spacing: .04em; padding-bottom: var(--s-1);
+  height: 56px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center;
+  font-size: var(--fs-12); font-weight: 700; color: var(--text-2); padding-bottom: var(--s-2);
 }
 .axis-cell {
-  height: 84px; box-sizing: border-box; border-top: 1px solid var(--border);
+  height: 84px; box-sizing: border-box; border-top: 1px solid var(--grid-line-h);
   text-align: center; padding-top: 6px;
 }
-.axis-num { display: block; font-weight: 600; font-size: var(--fs-11); color: var(--text-2); }
-.axis-time { display: block; font-size: var(--fs-11); line-height: 1.3; color: var(--text-3); }
+.axis-num { display: block; font-weight: 700; font-size: var(--fs-12); line-height: 1.3; color: var(--text-2); }
+.axis-time { display: block; font-size: var(--fs-11); line-height: 1.4; color: var(--text-3); }
 
 .tt-days-grid { flex: 1; min-width: 0; }
 .tt-date-row {
@@ -682,18 +691,19 @@ onMounted(() => {
   margin-bottom: var(--s-1); height: 56px; align-items: end;
 }
 .date-cell { text-align: center; padding: 4px 0 6px; border-radius: var(--r-sm); }
-.date-cell.today { background: var(--brand-50); }
+.date-cell.today { background: var(--brand-500); }
+.date-cell.today .date-dow { color: rgba(255, 255, 255, .82); }
+.date-cell.today .date-num,
+.date-cell.today .date-num__sep { color: #fff; }
+
 .date-dow { font-size: 11px; font-weight: 600; color: var(--text-3); letter-spacing: .04em; }
 .date-num { font-size: var(--fs-14); font-weight: 700; color: var(--text-1); }
 .date-num__sep { font-size: .8em; font-weight: 500; color: var(--text-3); margin: 0 1px; }
 .date-num__day { font-size: var(--fs-16); font-weight: 700; }
-.date-cell.today .date-dow,
-.date-cell.today .date-num { color: var(--brand-600); }
 
 .tt-cols { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--s-1); }
-.tt-col { position: relative; border-left: 1px solid var(--border); }
-.tt-col:last-child { border-right: 1px solid var(--border); }
-.tt-col.today { background: var(--brand-50); }
+.tt-col { position: relative; border-left: 1px solid var(--grid-line-v); }
+.tt-col:last-child { border-right: 1px solid var(--grid-line-v); }
 .tt-col.drop-ok { outline: 2px dashed var(--brand-500); outline-offset: -2px; }
 
 .course-card {

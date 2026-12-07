@@ -64,7 +64,7 @@
 
         <!-- 三餐卡片 -->
         <el-row :gutter="16">
-          <el-col v-for="m in meals" :key="m.key" :xs="24" :sm="12" :md="8" class="meal-col">
+          <el-col v-for="m in meals" :key="m.key" :xs="24" :sm="12" :md="6" class="meal-col">
             <div class="card meal-card">
               <div class="card-title">
                 <span class="meal-name">{{ m.name }}</span>
@@ -104,6 +104,17 @@
             </div>
           </el-col>
         </el-row>
+
+        <!-- 手动录入 -->
+        <div class="card manual-box">
+          <div class="card-title">
+            <span>✍ 手动录入</span>
+            <span class="muted">不在食物库里的，也能先记一笔</span>
+          </div>
+          <div class="manual-flow">
+            <el-button type="primary" @click="openManual">手动录入一笔</el-button>
+          </div>
+        </div>
 
         <!-- AI 识别 -->
         <div class="card ai-box">
@@ -192,6 +203,38 @@
         </div>
       </el-tab-pane>
     </el-tabs>
+
+    <el-dialog v-model="manual.open" title="手动录入" width="min(460px, 92vw)" align-center class="manual-dialog">
+      <el-form label-width="70px">
+        <el-form-item label="食物名" required>
+          <el-input v-model="manual.name" placeholder="如 食堂红烧肉" />
+        </el-form-item>
+        <el-form-item label="餐次">
+          <el-radio-group v-model="manual.meal" size="small">
+            <el-radio-button v-for="m in meals" :key="m.key" :value="m.key">{{ m.name }}</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="热量">
+          <el-input-number v-model="manual.calories" :min="0" :max="5000" />
+          <span class="muted manual-unit">kcal</span>
+        </el-form-item>
+        <el-form-item label="蛋白质">
+          <el-input-number v-model="manual.protein" :min="0" :max="500" :step="0.5" />
+          <span class="muted manual-unit">g</span>
+        </el-form-item>
+        <el-form-item label="份量">
+          <el-input v-model="manual.portion" placeholder="如 1 碗 250g" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="manual.note" placeholder="可选" />
+        </el-form-item>
+      </el-form>
+      <p class="muted manual-tip">不知道热量就先空着，之后再补</p>
+      <template #footer>
+        <el-button @click="manual.open = false">取消</el-button>
+        <el-button type="primary" :loading="manual.saving" @click="saveManual">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -220,7 +263,8 @@ const day = ref({ byMeal: {}, totals: { calories: 0, protein: 0 } })
 const meals = reactive([
   { key: 'breakfast', name: '早餐', pick: '', grams: 200 },
   { key: 'lunch', name: '午餐', pick: '', grams: 300 },
-  { key: 'dinner', name: '晚餐', pick: '', grams: 300 }
+  { key: 'dinner', name: '晚餐', pick: '', grams: 300 },
+  { key: 'snack', name: '加餐', pick: '', grams: 200 }
 ])
 const commonFoods = ref([])
 const shopping = ref([])
@@ -232,6 +276,47 @@ const recognizing = ref(false)
 const recognizeError = ref('')
 const aiFoods = ref([])
 const aiMeal = ref('lunch')
+
+// ---- 手动录入 ----
+const manual = reactive({ open: false, saving: false, name: '', meal: 'lunch', calories: null, protein: null, portion: '', note: '' })
+function timeMeal() {
+  const h = new Date().getHours()
+  if (h < 10) return meals[0].key
+  if (h < 15) return meals[1].key
+  if (h < 21) return meals[2].key
+  return meals[3].key
+}
+function openManual() {
+  manual.meal = timeMeal()
+  manual.open = true
+}
+async function saveManual() {
+  if (!manual.name.trim()) return ElMessage.warning('食物名必填')
+  manual.saving = true
+  try {
+    await post('/api/diet/entries', {
+      meal: manual.meal,
+      name: manual.name.trim(),
+      calories: Number(manual.calories) || 0,
+      protein: Number(manual.protein) || 0,
+      portion: manual.portion.trim(),
+      note: manual.note.trim(),
+      source: 'manual'
+    })
+    // 清空表单但保留餐次，方便连续记几样
+    manual.name = ''
+    manual.calories = null
+    manual.protein = null
+    manual.portion = ''
+    manual.note = ''
+    await loadEntries()
+    ElMessage.success('已记一笔')
+  } catch (e) {
+    ElMessage.error('保存失败，请检查热量/蛋白范围')
+  } finally {
+    manual.saving = false
+  }
+}
 
 const headerSubtitle = computed(() => (isToday.value ? '记录今天的每一餐与营养摄入' : '历史日期的摄入回顾'))
 const pendingShops = computed(() => shopping.value.filter(s => !s.done).length)
@@ -426,6 +511,11 @@ onMounted(loadAll)
 .shop-main { display: flex; align-items: center; gap: var(--s-2); min-width: 0; flex: 1; }
 .shop-name { font-size: var(--fs-13); color: var(--text-1); }
 .shop-row.done .shop-name { text-decoration: line-through; color: var(--text-3); }
+
+/* ---------- 手动录入 ---------- */
+.manual-flow { display: flex; align-items: center; gap: var(--s-2); }
+.manual-unit { margin-left: 6px; font-size: var(--fs-12); }
+.manual-tip { margin: var(--s-2) 0 0; font-size: var(--fs-12); }
 
 @media (max-width: 767px) {
   .date-bar__tip { display: none; }

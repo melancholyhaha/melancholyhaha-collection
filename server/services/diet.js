@@ -10,8 +10,8 @@ export function calcGoals(mode, weightKg) {
   return { target_calories: Math.round(tdee + 200), target_protein: Math.round(w * 1.6 * 10) / 10 }
 }
 
-export const MEALS = ['breakfast', 'lunch', 'dinner']
-export const MEAL_NAMES = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐' }
+export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack']
+export const MEAL_NAMES = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐', snack: '加餐' }
 
 // 常见食物库（每 100g）
 export const COMMON_FOODS = [

@@ -1,5 +1,5 @@
 // 全量建表 SQL（幂等，各业务阶段随实现启用）
-export const SCHEMA_VERSION = 15
+export const SCHEMA_VERSION = 16
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS settings (
@@ -191,6 +191,8 @@ CREATE TABLE IF NOT EXISTS food_entries (
   date TEXT NOT NULL,
   source TEXT DEFAULT 'manual',
   photo TEXT,
+  portion TEXT DEFAULT '',
+  note TEXT DEFAULT '',
   created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS nutrition_goals (
