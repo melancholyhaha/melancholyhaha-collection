@@ -430,9 +430,12 @@ onMounted(loadAll)
 @media (max-width: 767px) {
   .date-bar__tip { display: none; }
   .today-card { gap: var(--s-4); }
+  .today-goals { min-width: 0; }
   .today-protein { border-left: 0; border-top: 1px solid var(--border); padding-left: 0; padding-top: var(--s-4); flex: 1 1 100%; }
   .meal-actions { flex-wrap: wrap; }
   .meal-select { flex: 1 1 100%; }
   .ai-save__btn { width: 100%; }
+  .ai-flow { flex-direction: column; align-items: stretch; }
+  .ai-flow > * { width: 100% !important; min-width: 0 !important; }
 }
 </style>

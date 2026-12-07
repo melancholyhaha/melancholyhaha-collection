@@ -6,7 +6,7 @@
         class="month-pick" @change="loadAll"
       />
       <el-button type="primary" :icon="Plus" @click="addOpen = true">记一笔</el-button>
-      <el-button :icon="Setting" @click="openBudget">设置预算</el-button>
+      <el-button :icon="Setting" circle title="设置预算" aria-label="设置预算" @click="openBudget" />
     </PageHeader>
 
     <!-- 总预算 -->
@@ -31,12 +31,15 @@
         :percentage="percentUsed" :color="totalColor" :stroke-width="12"
         :show-text="false" class="total-bar"
       />
-      <div class="row-between total-foot">
-        <span class="muted">已用 {{ percentUsed }}% · 已花 ¥{{ budget?.total?.spent ?? 0 }}</span>
-        <span class="muted">
-          收入 <b class="pos">¥{{ budget?.total?.totalIncome ?? 0 }}</b> ·
-          结余 <b :class="(budget?.total?.balance ?? 0) >= 0 ? 'pos' : 'neg'">¥{{ budget?.total?.balance ?? 0 }}</b>
-        </span>
+      <div class="total-foot">
+        <div class="total-foot__cell">
+          <span class="muted">已用 {{ percentUsed }}%</span>
+          <b>已花 ¥{{ budget?.total?.spent ?? 0 }}</b>
+        </div>
+        <div class="total-foot__cell">
+          <span class="muted">收入 <b class="pos">¥{{ budget?.total?.totalIncome ?? 0 }}</b></span>
+          <b :class="(budget?.total?.balance ?? 0) >= 0 ? 'pos' : 'neg'">结余 ¥{{ budget?.total?.balance ?? 0 }}</b>
+        </div>
       </div>
     </div>
 
@@ -49,7 +52,7 @@
           <div class="cat-limit">额度 {{ c.limit || '未设' }}</div>
           <el-progress
             :percentage="catPercent(c)" :color="levelColor(c.level)"
-            :stroke-width="4" :show-text="false"
+            :stroke-width="3" :show-text="false"
           />
         </div>
       </el-col>
@@ -93,23 +96,20 @@
 
         <template #card="{ row }">
           <div class="row-between">
-            <span class="flex-1 truncate">{{ row.note || '无备注' }}</span>
-            <b class="amount">{{ '¥' + row.amount }}</b>
+            <span class="flex-1 truncate fin-line">
+              <b class="amount">¥{{ row.amount }}</b>
+              <span class="fin-note">{{ row.note || '无备注' }}</span>
+            </span>
+            <el-dropdown trigger="click" @command="c => onRowCommand(c, row)">
+              <el-button text size="small" :icon="MoreFilled" aria-label="更多操作" />
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="delete" :icon="Delete">删除这笔</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </div>
-          <div class="row-between card-sub">
-            <span class="muted">{{ row.date }}</span>
-            <div class="row">
-              <span class="pill">{{ row.category || '未分类' }}</span>
-              <el-dropdown trigger="click" @command="c => onRowCommand(c, row)">
-                <el-button text size="small" :icon="MoreFilled" aria-label="更多操作" />
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <el-dropdown-item command="delete" :icon="Delete">删除这笔</el-dropdown-item>
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
-            </div>
-          </div>
+          <div class="card-sub muted fin-sub">{{ row.date }} · {{ row.category || '未分类' }}</div>
         </template>
       </DataList>
     </div>
@@ -230,7 +230,9 @@ onMounted(loadAll)
 .total-box.orange { border-color: var(--warn-500); }
 .total-top { align-items: flex-start; }
 .total-bar { margin: var(--s-3) 0 var(--s-2); }
-.total-foot { flex-wrap: wrap; gap: var(--s-2); }
+.total-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--s-3); }
+.total-foot__cell { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-12); }
+.total-foot__cell + .total-foot__cell { border-left: 1px solid var(--border); padding-left: var(--s-4); }
 .pos { color: var(--ok-500); }
 .neg { color: var(--danger-500); }
 
@@ -251,6 +253,9 @@ onMounted(loadAll)
 
 .amount { font-variant-numeric: tabular-nums; color: var(--text-1); }
 .card-sub { margin-top: var(--s-2); }
+.fin-line { display: inline-flex; align-items: baseline; gap: var(--s-2); min-width: 0; }
+.fin-note { font-size: var(--fs-12); color: var(--text-3); }
+.fin-sub { font-size: var(--fs-12); }
 
 .amount-input { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-22); margin-bottom: var(--s-3); }
 .amt-field { width: 200px; }
@@ -264,6 +269,8 @@ onMounted(loadAll)
 .budget-unit { color: var(--text-3); font-size: var(--fs-12); }
 
 @media (max-width: 767px) {
-  .month-pick { width: 100%; }
+  :deep(.month-pick) { flex: 1 1 0 !important; width: 0 !important; min-width: 0 !important; }
+  :deep(.month-pick .el-input__wrapper) { min-width: 0 !important; }
+  .cat-card { height: 132px; }
 }
 </style>

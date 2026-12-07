@@ -1,13 +1,15 @@
 <script setup>
-import { inject } from 'vue'
+import { computed, inject } from 'vue'
 
-defineProps({
+const props = defineProps({
   cardKey: { type: String, required: true },
   order: { type: Number, default: 0 },
-  wide: { type: Boolean, default: false }
+  wide: { type: Boolean, default: false },
+  span: { type: Number, default: 0 }
 })
 
 const drag = inject('homeCardDrag', null)
+const effectiveSpan = computed(() => props.span || (drag?.spanOf ? drag.spanOf(props.cardKey) : 1))
 </script>
 
 <template>
@@ -15,6 +17,7 @@ const drag = inject('homeCardDrag', null)
     class="grid-cell"
     :class="{ 'is-drag-source': drag?.state.key === cardKey, 'is-drop-target': drag?.state.over === cardKey }"
     :data-wide="wide ? 'true' : undefined"
+    :data-span="effectiveSpan === 2 ? '2' : undefined"
     :style="{ order }"
     @dragover.prevent="drag && drag.over(cardKey)"
     @dragleave="drag && drag.leave(cardKey)"
@@ -34,6 +37,9 @@ const drag = inject('homeCardDrag', null)
 <style scoped>
 .grid-cell { position: relative; min-width: 0; }
 .grid-cell[data-wide="true"] { grid-column: 1 / -1; }
+@media (min-width: 1200px) {
+  .grid-cell[data-span="2"] { grid-column: span 2; }
+}
 .drag-handle {
   position: absolute;
   top: -8px;
@@ -61,7 +67,8 @@ const drag = inject('homeCardDrag', null)
   outline-offset: 2px;
   border-radius: var(--r-md);
 }
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .grid-cell[data-wide="true"] { grid-column: auto; }
+  .drag-handle { opacity: 1; }
 }
 </style>

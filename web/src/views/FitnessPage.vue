@@ -33,16 +33,25 @@
 
         <template v-if="today && today.part !== 'rest'">
           <div class="quick-log">
-            <el-select v-model="pick" placeholder="选择动作" style="width: 200px">
-              <el-option v-for="e in today?.exercises || []" :key="e.id" :label="e.name" :value="e.id" />
-            </el-select>
-            <span class="q-label">组</span>
-            <el-input-number v-model="q.sets" :min="1" :max="20" style="width: 110px" />
-            <span class="q-label">次</span>
-            <el-input-number v-model="q.reps" :min="1" :max="100" style="width: 110px" />
-            <span class="q-label">kg</span>
-            <el-input-number v-model="q.weight" :min="0" :max="500" :step="2.5" style="width: 130px" />
-            <el-button type="primary" @click="logSet">记录</el-button>
+            <div class="q-field q-field--pick">
+              <span class="q-label">动作</span>
+              <el-select v-model="pick" placeholder="选择动作">
+                <el-option v-for="e in today?.exercises || []" :key="e.id" :label="e.name" :value="e.id" />
+              </el-select>
+            </div>
+            <div class="q-field">
+              <span class="q-label">组</span>
+              <el-input-number v-model="q.sets" :min="1" :max="20" />
+            </div>
+            <div class="q-field">
+              <span class="q-label">次</span>
+              <el-input-number v-model="q.reps" :min="1" :max="100" />
+            </div>
+            <div class="q-field">
+              <span class="q-label">kg</span>
+              <el-input-number v-model="q.weight" :min="0" :max="500" :step="2.5" />
+            </div>
+            <el-button type="primary" class="q-submit" @click="logSet">记录</el-button>
           </div>
 
           <div class="card-list record-list">
@@ -336,8 +345,13 @@ onUnmounted(() => {
 .today-tip { color: var(--text-3); font-size: var(--fs-13); }
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); margin-bottom: var(--s-4); }
 .stat { display: flex; flex-direction: column; gap: 2px; background: var(--bg-subtle); border-radius: var(--r-md); padding: var(--s-3) var(--s-4); }
-.quick-log { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; }
-.q-label { color: var(--text-3); font-size: var(--fs-13); }
+.quick-log {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 0.7fr)) auto;
+  gap: var(--s-2); align-items: end;
+}
+.q-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.q-label { color: var(--text-3); font-size: var(--fs-11); }
 .record-list { margin-top: var(--s-3); }
 .record-name { font-size: var(--fs-14); font-weight: 600; color: var(--text-1); }
 .record-sub { margin-top: var(--s-2); }
@@ -356,5 +370,8 @@ onUnmounted(() => {
 @media (max-width: 767px) {
   .plan-grid { grid-template-columns: repeat(2, 1fr); }
   .stats { gap: var(--s-2); }
+  .quick-log { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .q-field--pick { grid-column: 1 / -1; }
+  .q-submit { grid-column: 1 / -1; }
 }
 </style>

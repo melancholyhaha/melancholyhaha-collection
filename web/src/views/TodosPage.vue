@@ -54,18 +54,6 @@
     </div>
 
     <div v-if="activeTab === 'open'" class="card todos-panel">
-      <div class="filters">
-        <button
-          v-for="op in filters"
-          :key="op.key"
-          type="button"
-          class="filter-pill"
-          :class="{ 'is-on': filter === op.key }"
-          @click="filter = op.key"
-        >
-          {{ op.label }}
-        </button>
-      </div>
 
       <template v-for="g in groups" :key="g.key">
         <div v-if="groupItems(g).length" class="todo-group">
@@ -107,8 +95,8 @@
               <span v-if="t.level !== 'none'" class="pill" :class="levelPill(t.level)">{{ levelText(t.level) }}</span>
 
               <div class="todo-actions">
-                <el-button text size="small" @click="editTodo(t)">编辑</el-button>
-                <el-button text type="danger" size="small" @click="delTodo(t)">删除</el-button>
+                <el-button text size="small" :icon="Edit" circle aria-label="编辑待办" @click="editTodo(t)" />
+                <el-button text type="danger" size="small" :icon="Delete" circle aria-label="删除待办" @click="delTodo(t)" />
               </div>
             </div>
           </div>
@@ -231,7 +219,7 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Check, Plus } from '@element-plus/icons-vue'
+import { Check, Delete, Edit, Plus } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { get, post, put, del } from '../api'
@@ -240,12 +228,7 @@ const todos = ref([])
 const exams = ref([])
 const activeTab = ref('open')
 const showAllDone = ref(false)
-const filter = ref('all')
-const filters = [
-  { key: 'all', label: '全部' },
-  { key: 'open', label: '未完成' },
-  { key: 'overdue', label: '逾期' }
-]
+
 
 const examOpen = ref(false)
 const examForm = reactive({ name: '', exam_date: '' })
@@ -295,10 +278,7 @@ function dueTone(t) {
 }
 
 function groupItems(g) {
-  if (g.key === 'done') return []
-  if (filter.value === 'overdue') return g.items.filter(t => isOverdue(t))
-  if (filter.value === 'open') return g.items
-  return g.items
+  return g.key === 'done' ? [] : g.items
 }
 
 const statDone = computed(() => todos.value.filter(t => t.done).length)
@@ -543,27 +523,7 @@ onMounted(loadPage)
 .exam-add:hover { border-color: var(--brand-300); color: var(--brand-600); background: var(--brand-50); }
 
 .todos-panel { padding: var(--s-4) var(--s-5) var(--s-5); }
-.filters { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-4); }
-.filter-pill {
-  height: 30px;
-  padding: 0 var(--s-3);
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--border);
-  border-radius: var(--r-full);
-  background: var(--bg-card);
-  color: var(--text-2);
-  font-size: var(--fs-12);
-  cursor: pointer;
-  transition: all var(--t-fast);
-}
-.filter-pill:hover { border-color: var(--brand-300); color: var(--brand-600); }
-.filter-pill.is-on {
-  background: var(--brand-50);
-  border-color: var(--brand-200);
-  color: var(--brand-600);
-  font-weight: 600;
-}
+
 
 .todo-group { margin-bottom: var(--s-5); }
 .todo-group:last-child { margin-bottom: 0; }
@@ -675,9 +635,9 @@ onMounted(loadPage)
 }
 .history-stat { display: flex; flex-direction: column; gap: 2px; }
 .history-stat + .history-stat { border-left: 1px solid var(--border); padding-left: var(--s-4); }
-.history-stat__num { font-size: var(--fs-20); font-weight: 700; color: var(--text-1); font-variant-numeric: tabular-nums; }
+.history-stat__num { font-size: var(--fs-18); font-weight: 650; color: var(--text-1); font-variant-numeric: tabular-nums; }
 .history-stat__num.is-danger { color: var(--danger-500); }
-.history-stat__num.is-ok { color: var(--ok-500); font-size: var(--fs-15); }
+.history-stat__num.is-ok { color: var(--ok-500); font-size: var(--fs-16); }
 .history-stat__label { font-size: var(--fs-12); color: var(--text-3); }
 .history-item { align-items: flex-start; }
 .history-item__check { color: var(--ok-500); margin-top: 3px; flex-shrink: 0; }
@@ -693,11 +653,21 @@ onMounted(loadPage)
 @media (max-width: 767px) {
   .overview { gap: var(--s-3); }
   .overview__stat + .overview__stat { padding-left: var(--s-3); }
-  .overview .stat-num { font-size: var(--fs-22); }
   .todos-panel { padding: var(--s-3); }
+  .tab { min-height: 44px; }
   .todo-item { flex-wrap: wrap; }
   .todo-main { flex-basis: calc(100% - 34px); }
+  .todo-check { position: relative; width: 44px; height: 44px; border: 0; background: transparent; }
+  .todo-check::after {
+    content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 22px; height: 22px; border: 1.5px solid var(--border-strong); border-radius: 50%;
+    background: var(--bg-card);
+  }
+  .todo-check.is-on { background: transparent; border-color: transparent; }
+  .todo-check.is-on::after { background: var(--ok-500); border-color: var(--ok-500); }
+  .todo-check .el-icon { position: relative; z-index: 1; }
   .todo-actions { margin-left: auto; }
+  .todo-actions .el-button { width: 44px; height: 44px; }
   .exam-card, .exam-add { flex: 1 1 40%; min-width: 0; }
   .history-cols { grid-template-columns: 1fr; }
 }

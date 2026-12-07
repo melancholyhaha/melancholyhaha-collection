@@ -25,34 +25,29 @@
         </div>
       </div>
     </div>
-    <!-- 概览条：不是卡片，一行读完今天 -->
+    <!-- 概览条：两行读完今天，低频操作收进 ⋯ -->
     <div class="overview">
       <div class="overview__main">
         <h1 class="overview__date">
-          {{ d.date || '今天' }}
-          <span v-if="d.week" class="overview__week">第 {{ d.week }} 教学周</span>
+          {{ dateText }}
+          <span v-if="d.week" class="overview__week">· 第 {{ d.week }} 周</span>
         </h1>
         <p class="overview__sub">{{ overviewText }}</p>
       </div>
 
-      <div class="overview__mood">
-        <span class="overview__mood-label">今天心情</span>
-        <el-input
-          v-model="moodInput"
-          size="default"
-          placeholder="一句话…"
-          class="overview__mood-input"
-          @keyup.enter="saveMood"
-        />
-        <el-button type="primary" @click="saveMood">记下</el-button>
-        <span v-if="d.mood?.content" class="overview__mood-saved">
-          <el-icon><CircleCheck /></el-icon> 已记录
-        </span>
+      <div class="overview__tools">
+        <button type="button" class="overview__icon" title="记心情" @click="moodPickerOpen = true">😊</button>
+        <el-dropdown trigger="click" @command="onOverviewCmd">
+          <button type="button" class="overview__icon" title="更多">⋯</button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="cards">管理板块</el-dropdown-item>
+              <el-dropdown-item command="decor">{{ editing ? '完成装饰' : '装饰贴纸' }}</el-dropdown-item>
+              <el-dropdown-item command="mood">记心情</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </div>
-
-      <el-button class="overview__settings" :icon="Setting" text @click="cardsOpen = true">板块</el-button>
-      <el-button v-if="!editing" class="overview__decor" text @click="startEdit">✨ 装饰</el-button>
-      <el-button v-else class="overview__decor" type="primary" @click="finishEdit">完成</el-button>
     </div>
 
     <div v-if="editing" class="sticker-tip">
@@ -77,30 +72,6 @@
       </div>
     </div>
 
-    <!-- 本周心情贴纸 -->
-    <div class="week-mood">
-      <div class="week-mood__head">
-        <span class="week-mood__title">本周心情</span>
-        <span class="week-mood__hint">点今天，选一个心情</span>
-      </div>
-      <div class="week-mood__row">
-        <button
-          v-for="m in weekMood"
-          :key="m.date"
-          type="button"
-          class="mood-cell"
-          :class="{ 'is-today': m.today, 'is-empty': !m.mood }"
-          :style="m.mood ? { background: moodColor(m.mood) } : null"
-          :aria-label="m.mood ? `周${m.label} ${MOOD_LABELS[m.mood - 1]}` : `周${m.label} 未记录`"
-          @click="m.today && (moodPickerOpen = true)"
-        >
-          <span class="mood-cell__emoji">{{ m.mood ? MOOD_EMOJIS[m.mood - 1] : '' }}</span>
-          <span class="mood-cell__day">{{ m.label }}</span>
-        </button>
-      </div>
-    </div>
-
-
     <el-dialog v-model="moodPickerOpen" title="今天心情怎么样？" width="min(440px, 92vw)" align-center class="mood-dialog">
       <div class="mood-picker">
         <button
@@ -115,6 +86,10 @@
           <span class="mood-pick__label">{{ MOOD_LABELS[i] }}</span>
         </button>
       </div>
+      <div class="mood-note">
+        <el-input v-model="moodInput" placeholder="补一句话（可不填）" @keyup.enter="saveMoodNote" />
+        <el-button @click="saveMoodNote">只记这句</el-button>
+      </div>
       <div class="mood-pick__more">
         <el-button text @click="go('/diary')">顺手写两句 →</el-button>
       </div>
@@ -128,172 +103,239 @@
 
       <!-- 生活费 -->
       <HomeCardCell v-if="cardOn('wallet')" card-key="wallet" :order="orderOf('wallet')">
-        <div class="card card-hover home-card" @click="go('/finance')">
-          <div class="card-title">
-            <span class="home-card__head"><el-icon><Wallet /></el-icon> 生活费</span>
-            <el-tag v-if="d.wallet?.level === 'red'" type="danger" size="small" effect="light">快花超了</el-tag>
+        <div class="card home-card" @click="go('/finance')">
+          <div class="card__head">
+            <span class="card__title"><el-icon><Wallet /></el-icon> 生活费</span>
+            <span v-if="d.wallet?.level === 'red'" class="card__badge card__badge--danger">快花超了</span>
           </div>
-          <div class="home-card__body">
+          <div class="card__body">
             <template v-if="d.wallet?.limit">
-              <div class="stat-num">
-                {{ d.wallet.remaining }}<span class="unit">元可用</span>
+              <div class="metric">
+                <span class="metric__num">{{ d.wallet.remaining }}</span>
+                <span class="metric__unit">元可用</span>
               </div>
-              <p class="muted">本月已花 {{ d.wallet.spent }} / 预算 {{ d.wallet.limit }}</p>
-              <el-progress :percentage="walletPct" :color="levelColor(d.wallet?.level)" :stroke-width="6" :show-text="false" />
+              <p class="home-card__sub">本月已花 {{ d.wallet.spent }} / 预算 {{ d.wallet.limit }}</p>
+              <el-progress class="home-card__bar" :percentage="walletPct" :color="levelColor(d.wallet?.level)" :stroke-width="6" :show-text="false" />
             </template>
             <template v-else>
-              <div class="stat-num">{{ d.wallet?.spent ?? 0 }}<span class="unit">元已花</span></div>
-              <p class="muted">还没设置本月预算</p>
+              <div class="metric">
+                <span class="metric__num">{{ d.wallet?.spent ?? 0 }}</span>
+                <span class="metric__unit">元已花</span>
+              </div>
+              <p class="home-card__sub">还没设置本月预算</p>
             </template>
-            <p v-if="d.walletTopCategories?.length" class="muted truncate">
-              大头：{{ d.walletTopCategories.map(c => `${c.category} ${c.amount}`).join(' · ') }}
-            </p>
           </div>
-          <div class="home-card__more">查看财务 →</div>
+          <div class="card__foot">
+            <span v-if="d.walletTopCategories?.length" class="home-card__note truncate">
+              大头 {{ d.walletTopCategories.map(c => `${c.category} ${c.amount}`).join(' · ') }}
+            </span>
+            <span v-else />
+            <span class="card__link">查看财务 →</span>
+          </div>
         </div>
       </HomeCardCell>
 
       <!-- 今日训练 -->
       <HomeCardCell v-if="cardOn('fitness')" card-key="fitness" :order="orderOf('fitness')">
-        <div class="card card-hover home-card" @click="go('/fitness')">
-          <div class="card-title">
-            <span class="home-card__head"><el-icon><Basketball /></el-icon> 今日训练</span>
-            <span v-if="d.training?.part === 'rest'" class="pill">休息日</span>
+        <div class="card home-card" @click="go('/fitness')">
+          <div class="card__head">
+            <span class="card__title"><el-icon><Basketball /></el-icon> 今日训练</span>
+            <span v-if="d.training?.part === 'rest'" class="card__badge">休息日</span>
           </div>
-          <div class="home-card__body">
+          <div class="card__body">
             <div class="part-name" :class="{ rest: d.training?.part === 'rest' }">{{ d.training?.partName || '—' }}</div>
-            <p class="muted">{{ d.training?.part === 'rest' ? '好好恢复，明天继续' : '去记录今天的组次重量' }}</p>
+            <p class="home-card__sub">{{ d.training?.part === 'rest' ? '好好恢复，明天继续' : '去记录今天的组次重量' }}</p>
           </div>
-          <div class="home-card__more">查看训练 →</div>
+          <div class="card__foot">
+            <span />
+            <span class="card__link">查看训练 →</span>
+          </div>
         </div>
       </HomeCardCell>
 
       <!-- 今日饮食 -->
       <HomeCardCell v-if="cardOn('diet')" card-key="diet" :order="orderOf('diet')">
-        <div class="card card-hover home-card" @click="go('/diet')">
-          <div class="card-title">
-            <span class="home-card__head"><el-icon><Food /></el-icon> 今日饮食</span>
-            <span class="pill" :class="dietPct >= 100 ? 'pill--danger' : dietPct >= 85 ? 'pill--warn' : 'pill--ok'">{{ dietPct }}%</span>
+        <div class="card home-card" @click="go('/diet')">
+          <div class="card__head">
+            <span class="card__title"><el-icon><Food /></el-icon> 今日饮食</span>
+            <span class="card__badge" :class="dietPct >= 100 ? 'card__badge--danger' : dietPct >= 85 ? 'card__badge--warn' : 'card__badge--ok'">{{ dietPct }}%</span>
           </div>
-          <div class="home-card__body">
+          <div class="card__body">
             <div class="diet-row">
-              <div>
-                <div class="stat-num">{{ d.diet?.calories ?? 0 }}<span class="unit">kcal</span></div>
-                <p class="muted">目标 {{ d.diet?.targetCalories ?? 0 }} kcal</p>
+              <div class="diet-col">
+                <p class="diet-label">热量 kcal</p>
+                <div class="metric">
+                  <span class="metric__num">{{ d.diet?.calories ?? 0 }}</span>
+                  <span class="metric__unit">/ {{ d.diet?.targetCalories ?? 0 }}</span>
+                </div>
+                <el-progress class="home-card__bar" :percentage="dietPct" :stroke-width="4" :show-text="false" :color="'var(--brand-500)'" />
               </div>
-              <div class="diet-protein">
-                <p class="muted">蛋白质</p>
-                <p class="diet-protein__num">{{ d.diet?.protein ?? 0 }} <span class="muted">/ {{ d.diet?.targetProtein ?? 0 }} g</span></p>
-                <el-progress :percentage="proPct" :stroke-width="4" :show-text="false" :color="'var(--brand-500)'" />
+              <div class="diet-col diet-col--protein">
+                <p class="diet-label">蛋白质 g</p>
+                <div class="metric">
+                  <span class="metric__num">{{ d.diet?.protein ?? 0 }}</span>
+                  <span class="metric__unit">/ {{ d.diet?.targetProtein ?? 0 }}</span>
+                </div>
+                <el-progress class="home-card__bar" :percentage="proPct" :stroke-width="4" :show-text="false" :color="'var(--brand-500)'" />
               </div>
             </div>
           </div>
-          <div class="home-card__more">查看饮食 →</div>
+          <div class="card__foot">
+            <span />
+            <span class="card__link">查看饮食 →</span>
+          </div>
         </div>
       </HomeCardCell>
 
       <!-- 今日习惯 -->
       <HomeCardCell v-if="cardOn('habits')" card-key="habits" :order="orderOf('habits')">
-        <div class="card card-hover home-card" @click="go('/habits')">
-          <div class="card-title">
-            <span class="home-card__head"><el-icon><CircleCheck /></el-icon> 今日习惯</span>
-            <span class="pill">{{ habitDoneCount }} / {{ d.habits?.length || 0 }}</span>
+        <div class="card home-card" @click="go('/habits')">
+          <div class="card__head">
+            <span class="card__title"><el-icon><CircleCheck /></el-icon> 今日习惯</span>
+            <span class="card__badge">{{ habitDoneCount }} / {{ d.habits?.length || 0 }}</span>
           </div>
-          <div class="home-card__body">
+          <div class="card__body">
             <div v-for="h in (d.habits || []).slice(0, 3)" :key="h.id" class="habit-line" @click.stop="toggleHabit(h)">
+              <span class="habit-dot" :class="{ on: h.checked }" />
               <span class="flex-1 truncate">{{ h.name }}</span>
               <span class="habit-state" :class="{ on: h.checked }">{{ h.checked ? '已打卡' : '未打卡' }}</span>
             </div>
             <p v-if="!d.habits?.length" class="muted">还没设置习惯</p>
           </div>
-          <div class="home-card__more">查看习惯 →</div>
+          <div class="card__foot">
+            <span />
+            <span class="card__link">查看习惯 →</span>
+          </div>
         </div>
       </HomeCardCell>
 
       <!-- 家人 -->
       <HomeCardCell v-if="cardOn('mom')" card-key="mom" :order="orderOf('mom')">
-        <div class="card card-hover home-card" @click="go('/family/' + encodeURIComponent(d.mom?.family?.length ? d.mom.family[0].member : (d.mom?.member || '妈妈')))">
-          <div class="card-title">
-            <span class="home-card__head"><el-icon><UserFilled /></el-icon> 家人今天</span>
+        <div class="card home-card" @click="go('/family/' + encodeURIComponent(d.mom?.family?.length ? d.mom.family[0].member : (d.mom?.member || '妈妈')))">
+          <div class="card__head">
+            <span class="card__title"><el-icon><UserFilled /></el-icon> 家人今天</span>
           </div>
-          <div class="home-card__body">
+          <div class="card__body">
             <div v-if="(d.mom?.family?.length || 0) > 1" class="stack" style="gap: 6px">
               <div v-for="f in d.mom.family" :key="f.member" class="row-between family-line">
                 <span class="truncate">{{ f.member }}</span>
-                <span class="muted">{{ f.peace ? '已报平安' : '未报平安' }}</span>
+                <span class="habit-state" :class="{ on: f.peace }">{{ f.peace ? '已报平安' : '未报平安' }}</span>
               </div>
             </div>
-            <template v-else>
-              <div class="mom-line">
+            <div v-else class="mom-grid">
+              <div class="mom-cell">
                 <span class="lamp" :class="medDone === 'done' ? 'on' : medDone === 'partial' ? 'warn' : ''">药</span>
-                {{ medDone === 'done' ? '药都吃了' : medDone === 'partial' ? '部分药还没吃' : '还没到吃药时间' }}
+                <span class="mom-cell__label">吃药</span>
+                <span class="mom-cell__state">{{ medDone === 'done' ? '已吃' : medDone === 'partial' ? '部分' : '未到' }}</span>
               </div>
-              <div class="mom-line">
+              <div class="mom-cell">
                 <span class="lamp" :class="d.mom?.metricsRecorded ? 'on' : ''">健</span>
-                {{ d.mom?.metricsRecorded ? '血压已记录' : '血压还没录' }}
+                <span class="mom-cell__label">血压</span>
+                <span class="mom-cell__state">{{ d.mom?.metricsRecorded ? '已录' : '未录' }}</span>
               </div>
-              <div class="mom-line">
+              <div class="mom-cell">
                 <span class="lamp" :class="d.mom?.peace ? 'on' : ''">安</span>
-                {{ d.mom?.peace ? '已报平安' : '还没报平安' }}
+                <span class="mom-cell__label">平安</span>
+                <span class="mom-cell__state">{{ d.mom?.peace ? '已报' : '未报' }}</span>
               </div>
-            </template>
+            </div>
           </div>
-          <div class="home-card__more">查看家人 →</div>
+          <div class="card__foot">
+            <span />
+            <span class="card__link">查看家人 →</span>
+          </div>
         </div>
       </HomeCardCell>
 
       <!-- 番茄钟 -->
       <HomeCardCell v-if="cardOn('pomo')" card-key="pomo" :order="orderOf('pomo')">
-        <div class="card card-hover home-card" @click="go('/focus')">
-          <div class="card-title">
-            <span class="home-card__head"><el-icon><Timer /></el-icon> 专注</span>
+        <div class="card home-card" @click="go('/focus')">
+          <div class="card__head">
+            <span class="card__title"><el-icon><Timer /></el-icon> 专注</span>
           </div>
-          <div class="home-card__body">
-            <div class="stat-num">{{ d.pomodoro?.count ?? 0 }}<span class="unit">段</span></div>
-            <p class="muted">今天累计 {{ d.pomodoro?.minutes ?? 0 }} 分钟</p>
+          <div class="card__body">
+            <div class="metric">
+              <span class="metric__num">{{ d.pomodoro?.count ?? 0 }}</span>
+              <span class="metric__unit">段</span>
+            </div>
+            <p class="home-card__sub">今天累计 {{ d.pomodoro?.minutes ?? 0 }} 分钟</p>
           </div>
-          <div class="home-card__more">开始专注 →</div>
+          <div class="card__foot">
+            <span />
+            <span class="card__link">开始专注 →</span>
+          </div>
         </div>
       </HomeCardCell>
 
       <!-- 游戏时间 -->
       <HomeCardCell v-if="cardOn('game')" card-key="game" :order="orderOf('game')">
-        <div class="card card-hover home-card" @click="go('/game')">
-          <div class="card-title">
-            <span class="home-card__head"><el-icon><VideoPlay /></el-icon> 游戏时间</span>
-            <el-tag v-if="d.game?.over" type="danger" size="small" effect="light">已超时</el-tag>
+        <div class="card home-card" @click="go('/game')">
+          <div class="card__head">
+            <span class="card__title"><el-icon><VideoPlay /></el-icon> 游戏时间</span>
+            <span v-if="d.game?.over" class="card__badge card__badge--danger">已超时</span>
           </div>
-          <div class="home-card__body">
-            <div class="stat-num">{{ d.game?.played ?? 0 }}<span class="unit">分钟</span></div>
-            <p class="muted">今日预算 {{ d.game?.budget ?? 0 }} 分钟</p>
-            <el-progress :percentage="gamePct" :color="d.game?.over ? 'var(--danger-500)' : 'var(--brand-500)'" :stroke-width="6" :show-text="false" />
+          <div class="card__body">
+            <div class="metric">
+              <span class="metric__num">{{ d.game?.played ?? 0 }}</span>
+              <span class="metric__unit">分钟</span>
+            </div>
+            <p class="home-card__sub">今日预算 {{ d.game?.budget ?? 0 }} 分钟</p>
+            <el-progress class="home-card__bar" :percentage="gamePct" :color="d.game?.over ? 'var(--danger-500)' : 'var(--brand-500)'" :stroke-width="6" :show-text="false" />
           </div>
-          <div class="home-card__more">查看记录 →</div>
+          <div class="card__foot">
+            <span />
+            <span class="card__link">查看记录 →</span>
+          </div>
         </div>
       </HomeCardCell>
 
       <!-- 今日单曲（收藏） -->
       <HomeCardCell v-if="cardOn('playlist')" card-key="playlist" :order="orderOf('playlist')">
-        <div class="card card-hover home-card">
-          <div class="card-title">
-            <span class="home-card__head"><el-icon><Headset /></el-icon> 今日单曲</span>
-            <span v-if="playlist?.play_count" class="pill">听过 {{ playlist.play_count }} 次</span>
+        <div class="card home-card">
+          <div class="card__head">
+            <span class="card__title"><el-icon><Headset /></el-icon> 今日单曲</span>
+            <span v-if="playlist?.play_count" class="card__badge">听过 {{ playlist.play_count }} 次</span>
           </div>
-          <div class="home-card__body" @click="go('/collections')">
+          <div class="card__body" @click="go('/collections')">
             <template v-if="playlist">
-              <div class="stat-num playlist-title truncate">{{ playlist.title }}</div>
-              <p class="muted">{{ playlist.subtitle || '未填歌手' }}</p>
+              <div class="playlist-title truncate">{{ playlist.title }}</div>
+              <p class="home-card__sub">{{ playlist.subtitle || '未填歌手' }}</p>
             </template>
-            <p v-else class="muted">还没有收藏，去添加一首吧</p>
+            <div v-else class="playlist-empty">
+              <p class="muted">还没有收藏</p>
+            </div>
           </div>
-          <div class="home-card__more" @click.stop="go('/collections')">
-            <template v-if="playlist && !playedToday">
-              今天还没听 → <el-button size="small" type="primary" @click.stop="playToday">记一次</el-button>
-            </template>
-            <template v-else>查看收藏 →</template>
+          <div class="card__foot">
+            <span />
+            <span v-if="playlist && !playedToday" class="card__link" @click.stop="playToday">今天还没听 · 记一次</span>
+            <span v-else class="card__link" @click.stop="go('/collections')">查看收藏 →</span>
           </div>
         </div>
       </HomeCardCell>
+    </div>
+
+    <!-- 本周心情：标准卡片，低频信息排在卡片流之后 -->
+    <div class="card week-mood">
+      <div class="card__head">
+        <span class="card__title">本周心情</span>
+        <span class="card__badge">{{ todayMood ? '今天已记录' : '点今天选一个' }}</span>
+      </div>
+      <div class="card__body">
+        <div class="week-mood__row">
+          <button
+            v-for="m in weekMood"
+            :key="m.date"
+            type="button"
+            class="mood-cell"
+            :class="{ 'is-today': m.today, 'is-empty': !m.mood }"
+            :aria-label="m.mood ? `周${m.label} ${MOOD_LABELS[m.mood - 1]}` : `周${m.label} 未记录`"
+            @click="m.today && (moodPickerOpen = true)"
+          >
+            <span class="mood-cell__emoji">{{ m.mood ? MOOD_EMOJIS[m.mood - 1] : (m.today ? '＋' : '·') }}</span>
+            <span class="mood-cell__day">周{{ m.label }}</span>
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- 添加装饰贴纸（前端压缩 + 白底去除 + 预览） -->
@@ -365,7 +407,7 @@ const moodInput = ref('')
 // ---- 本周心情贴纸 ----
 const MOOD_EMOJIS = ['😭', '😢', '😕', '😐', '🙂', '😄', '🤩']
 const MOOD_LABELS = ['很难受', '低落', '有点闷', '平静', '不错', '开心', '超棒']
-const MOOD_COLORS = ['#EEF1F6', '#E9EDF5', '#EFEAF6', '#F1F1F1', '#FEF6E7', '#FFF0DC', '#FFE8E1']
+
 const moodCurve = ref([])
 const moodPickerOpen = ref(false)
 
@@ -388,14 +430,15 @@ const weekMood = computed(() => {
 })
 const todayMood = computed(() => weekMood.value.find(x => x.today)?.mood ?? null)
 
-function moodColor(m) { return MOOD_COLORS[m - 1] || '#F1F1F1' }
-
 async function loadMood() {
   moodCurve.value = await get('/api/diary/mood-curve')
 }
 
 async function pickMood(m) {
   await patch('/api/diary/mood', { mood: m })
+  const note = moodInput.value.trim()
+  if (note) await post('/api/dashboard/mood', { content: note, mood: m })
+  moodInput.value = ''
   moodPickerOpen.value = false
   await loadMood()
   ElMessage.success('心情已记录')
@@ -628,6 +671,8 @@ const gamePct = computed(() => (d.value.game?.budget ? Math.min(100, Math.round(
 const medDone = computed(() => d.value.mom?.medStatus || 'none')
 const habitDoneCount = computed(() => (d.value.habits || []).filter(h => h.checked).length)
 
+const dateText = computed(() => String(d.value.date || '今天').replace('星期', '周'))
+
 const overviewText = computed(() => {
   const parts = []
   const n = d.value.courses?.list?.length || 0
@@ -635,10 +680,18 @@ const overviewText = computed(() => {
   else if (d.value.courses) parts.push('今天没课')
   const t = d.value.todos?.length || 0
   if (t) parts.push(`${t} 个待办`)
+  const over = (d.value.todos || []).filter(x => x.deltaHours != null && x.deltaHours > 0).length
+  if (d.value.courses) parts.push(`${over} 条逾期`)
   const h = (d.value.habits || []).filter(x => x.checked).length
   if (h) parts.push(`${h} 个习惯已打卡`)
-  return parts.length ? parts.join(' · ') : '今天还没有安排，慢慢来'
+  return parts.length ? parts.join('，') : '今天还没有安排，慢慢来'
 })
+
+function onOverviewCmd(cmd) {
+  if (cmd === 'cards') cardsOpen.value = true
+  else if (cmd === 'decor') editing.value ? finishEdit() : startEdit()
+  else if (cmd === 'mood') moodPickerOpen.value = true
+}
 
 function levelColor(level) {
   return {
@@ -694,6 +747,11 @@ function orderOf(key) {
   const i = cardOrder.value.indexOf(key)
   return i < 0 ? cardList.length : i
 }
+const visibleNormal = computed(() => cardOrder.value.filter(k => k !== 'agenda' && cardOn(k)))
+function spanOf(key) {
+  const arr = visibleNormal.value
+  return arr.length % 3 === 2 && arr[arr.length - 1] === key ? 2 : 1
+}
 
 const dragState = reactive({ key: '', over: '' })
 
@@ -741,7 +799,8 @@ provide('homeCardDrag', {
   over: onDragOver,
   leave: onDragLeave,
   drop: onDrop,
-  end: onDragEnd
+  end: onDragEnd,
+  spanOf
 })
 
 
@@ -759,11 +818,12 @@ async function load() {
   await Promise.allSettled([loadMood(), loadPlaylist(), loadStickers()])
 }
 
-async function saveMood() {
+async function saveMoodNote() {
   if (!moodInput.value.trim()) return ElMessage.warning('写一句再记')
-  await post('/api/dashboard/mood', { content: moodInput.value })
+  await post('/api/dashboard/mood', { content: moodInput.value, mood: todayMood.value ?? 4 })
+  moodPickerOpen.value = false
   ElMessage.success('已记下今天的心情')
-  load()
+  await load()
 }
 
 
@@ -888,86 +948,67 @@ onMounted(load)
 .sticker-add__preview img { max-width: 120px; max-height: 120px; display: block; }
 .sticker-add__opts { display: flex; flex-direction: column; gap: var(--s-2); }
 
-/* 概览条 */
+/* 概览条：两行 */
 .overview {
   display: flex;
   align-items: flex-start;
-  gap: var(--s-4);
-  flex-wrap: wrap;
+  gap: var(--s-3);
   margin-bottom: var(--s-5);
   padding-right: 52px;
 }
-.overview__main { min-width: 200px; }
+.overview__main { flex: 1; min-width: 0; }
 .overview__date {
   margin: 0;
-  font-size: var(--fs-22);
+  font-size: var(--fs-18);
   font-weight: 650;
   letter-spacing: -.01em;
   color: var(--text-1);
   display: flex;
-  align-items: center;
-  gap: var(--s-2);
+  align-items: baseline;
+  gap: 6px;
   flex-wrap: wrap;
 }
-.overview__week {
-  font-size: var(--fs-11);
-  font-weight: 600;
-  color: var(--brand-600);
-  background: var(--brand-50);
-  border-radius: var(--r-full);
-  padding: 2px 8px;
+.overview__week { font-size: var(--fs-12); font-weight: 500; color: var(--text-3); }
+.overview__sub { margin: 4px 0 0; font-size: var(--fs-12); color: var(--text-3); }
+.overview__tools { display: flex; align-items: center; gap: var(--s-1); flex-shrink: 0; }
+.overview__icon {
+  width: 32px; height: 32px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid transparent; border-radius: var(--r-sm);
+  background: transparent; color: var(--text-2);
+  font-size: 16px; line-height: 1;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast);
 }
-.overview__sub {
-  margin: 4px 0 0;
-  font-size: var(--fs-13);
-  color: var(--text-3);
-}
-.overview__mood {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  margin-left: auto;
-  flex-wrap: wrap;
-}
-.overview__mood-label { font-size: var(--fs-12); color: var(--text-3); }
-.overview__mood-input { width: 200px; }
-.overview__mood-saved {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--fs-12);
-  color: var(--ok-500);
-}
-.overview__settings { color: var(--text-3); }
+.overview__icon:hover { background: var(--bg-subtle); border-color: var(--border); }
 
-/* 卡片 */
+/* 卡片网格：3 列 → 平板 2 列 → 手机 1 列 */
 .home-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: var(--s-4);
 }
-@media (max-width: 768px) {
-  .home-grid { grid-template-columns: 1fr; }
+@media (min-width: 768px) and (max-width: 1199px) {
+  .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .home-grid { grid-template-columns: 1fr; gap: var(--s-3); }
 }
 .home-card {
   height: 100%;
-  min-height: 168px;
   display: flex;
   flex-direction: column;
   cursor: pointer;
-  padding: var(--s-4) var(--s-5);
+  transition: border-color var(--t-fast);
 }
-.home-card__head { display: inline-flex; align-items: center; gap: 6px; }
-.home-card__body { flex: 1; min-width: 0; }
-.home-card__more {
-  margin-top: var(--s-3);
+.home-card:hover { border-color: var(--brand-200); }
+.home-card__sub {
+  margin: 4px 0 0;
   font-size: var(--fs-12);
-  color: var(--brand-600);
-  opacity: 0;
-  transform: translateX(-4px);
-  transition: opacity var(--t-fast), transform var(--t-fast);
+  color: var(--text-3);
 }
-.home-card:hover .home-card__more { opacity: 1; transform: none; }
+.home-card__bar { margin-top: var(--s-3); }
+.home-card__note { min-width: 0; }
 
 .highlight-line {
   display: flex;
@@ -1003,15 +1044,17 @@ onMounted(load)
 
 .part-name { font-size: var(--fs-18); font-weight: 650; color: var(--text-1); }
 .part-name.rest { color: var(--text-2); }
+.playlist-title { font-size: var(--fs-18); font-weight: 650; color: var(--text-1); }
+.playlist-empty { display: flex; align-items: center; justify-content: center; min-height: 44px; }
 
-.diet-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-4); }
-.diet-protein { flex: 1; max-width: 140px; }
-.diet-protein__num { margin: 2px 0 6px; font-size: var(--fs-14); font-weight: 600; }
+.diet-row { display: flex; align-items: flex-start; gap: var(--s-4); }
+.diet-col { flex: 1; min-width: 0; }
+.diet-col--protein { max-width: 150px; }
+.diet-label { margin: 0 0 4px; font-size: var(--fs-12); color: var(--text-3); }
 
 .habit-line {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--s-2);
   padding: 6px 0;
   font-size: var(--fs-13);
@@ -1019,10 +1062,19 @@ onMounted(load)
   cursor: pointer;
 }
 .habit-line:last-child { border-bottom: none; }
+.habit-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--border-strong); flex-shrink: 0;
+  transition: background var(--t-fast);
+}
+.habit-dot.on { background: var(--ok-500); }
 .habit-state { font-size: var(--fs-12); color: var(--text-3); }
 .habit-state.on { color: var(--ok-500); font-weight: 600; }
 
-.mom-line { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: var(--fs-13); }
+.mom-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+.mom-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--s-2) 0; }
+.mom-cell__label { font-size: var(--fs-12); color: var(--text-3); }
+.mom-cell__state { font-size: var(--fs-12); font-weight: 600; color: var(--text-2); }
 .family-line { font-size: var(--fs-13); padding: 3px 0; }
 .lamp {
   width: 24px; height: 24px; border-radius: 50%;
@@ -1042,22 +1094,30 @@ onMounted(load)
   font-size: var(--fs-13);
 }
 
-/* 本周心情贴纸 */
-.week-mood { margin: 0 0 var(--s-5); }
-.week-mood__head { display: flex; align-items: baseline; gap: var(--s-3); margin-bottom: var(--s-2); }
-.week-mood__title { font-size: var(--fs-13); font-weight: 600; color: var(--text-2); }
-.week-mood__hint { font-size: var(--fs-12); color: var(--text-3); }
-.week-mood__row { display: flex; gap: var(--s-2); }
-.mood-cell {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  width: 56px; height: 56px; border: none; border-radius: var(--r-md); background: var(--bg-subtle);
-  cursor: default; transition: transform .18s, box-shadow .18s;
+/* 本周心情卡 */
+.week-mood { margin-top: var(--s-4); }
+.week-mood__row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--s-2);
+  max-width: 560px;
 }
+.mood-cell {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-width: 0; height: 44px;
+  border: 1px solid transparent; border-radius: var(--r-sm);
+  background: var(--bg-subtle); color: var(--text-3);
+  cursor: default;
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+.mood-cell:not(.is-empty) { background: var(--brand-50); color: var(--brand-600); }
 .mood-cell.is-today { cursor: pointer; box-shadow: 0 0 0 2px var(--brand-500); }
-.mood-cell.is-today:hover { transform: translateY(-1px); box-shadow: 0 0 0 2px var(--brand-500), 0 0 0 6px rgba(91, 124, 250, .08); }
-.mood-cell.is-empty { border: 1px dashed var(--border-strong); background: transparent; }
-.mood-cell__emoji { font-size: 22px; line-height: 1; }
-.mood-cell__day { font-size: var(--fs-11); color: var(--text-3); }
+.mood-cell.is-empty.is-today {
+  background: transparent;
+  border: 1.5px dashed var(--brand-300);
+}
+.mood-cell__emoji { font-size: 18px; line-height: 1; }
+.mood-cell__day { font-size: var(--fs-11); }
 .mood-cell.is-today .mood-cell__day { color: var(--brand-600); font-weight: 600; }
 
 .mood-picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s-1); }
@@ -1072,20 +1132,20 @@ onMounted(load)
 .mood-pick.is-on .mood-pick__emoji { transform: scale(1.12); }
 .mood-pick__label { font-size: var(--fs-11); color: var(--text-3); white-space: nowrap; }
 .mood-pick.is-on .mood-pick__label { color: var(--brand-600); }
+.mood-note { display: flex; align-items: center; gap: var(--s-2); margin-top: var(--s-3); }
+.mood-note .el-input { flex: 1; }
 .mood-pick__more { text-align: center; margin-top: var(--s-2); }
 
 
 /* 手机：概览条纵排，卡片去掉 hover 提示 */
 @media (max-width: 767px) {
-  .overview { flex-direction: column; gap: var(--s-3); padding-right: 0; }
-  .overview__mood { margin-left: 0; width: 100%; }
-  .overview__mood-input { flex: 1; width: auto; }
-  .overview__settings { align-self: flex-end; margin-top: calc(var(--s-2) * -1); }
+  .overview { padding-right: 52px; }
+  .overview__date { font-size: var(--fs-16); }
+  .overview__icon { width: 44px; height: 44px; }
   .home-card { min-height: 0; }
-  .home-card__more { opacity: 1; transform: none; }
-  .week-mood__row { gap: 4px; }
-  .mood-cell { width: 40px; height: 48px; }
-  .mood-cell__emoji { font-size: 18px; }
+
+  .week-mood__row { gap: var(--s-1); max-width: none; }
+  .mood-cell { height: 44px; }
   .mood-pick__emoji { font-size: 30px; }
   .mood-pick__label { font-size: 10px; }
 

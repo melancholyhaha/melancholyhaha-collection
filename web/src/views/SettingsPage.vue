@@ -668,7 +668,7 @@ async function doReset() {
 .dialog-text { margin-top: 0; font-size: var(--fs-14); color: var(--text-2); }
 
 @media (max-width: 767px) {
-  .settings-form { padding: var(--s-4); border-radius: var(--r-md); }
+  .settings-form { max-width: none; padding: var(--s-4); border-radius: var(--r-md); }
   .setting-row { align-items: flex-start; }
   .danger-zone__row { flex-direction: column; align-items: flex-start; }
   .period-label { width: 56px; }

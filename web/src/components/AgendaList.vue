@@ -383,7 +383,8 @@ onBeforeUnmount(() => {
 
 .agenda-row {
   display: flex; align-items: center; gap: var(--s-3);
-  padding: 8px var(--s-2); border-radius: var(--r-sm);
+  min-height: 52px;
+  padding: 6px var(--s-2); border-radius: var(--r-sm);
   cursor: default; transition: background .18s;
   border-left: 3px solid transparent;
 }
@@ -407,7 +408,7 @@ onBeforeUnmount(() => {
 .agenda-dot.todo.done { border-color: var(--ok-500); background: var(--ok-500); color: #fff; }
 
 .agenda-time {
-  flex: 0 0 56px; font-size: var(--fs-12); color: var(--text-2);
+  flex: 0 0 40px; font-size: var(--fs-12); color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
 .agenda-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -431,10 +432,10 @@ onBeforeUnmount(() => {
 .ctx-item:hover { background: var(--bg-hover); }
 .ctx-item.danger { color: var(--danger-500); }
 
-.detail__name { font-size: var(--fs-15); font-weight: 650; color: var(--text-1); margin-bottom: var(--s-2); }
+.detail__name { font-size: var(--fs-16); font-weight: 650; color: var(--text-1); margin-bottom: var(--s-2); }
 .detail__row { font-size: var(--fs-13); color: var(--text-2); line-height: 1.9; }
 
-@media (max-width: 768px) {
-  .agenda-time { flex-basis: 48px; }
+@media (max-width: 767px) {
+  .agenda-time { flex-basis: 40px; }
 }
 </style>

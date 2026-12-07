@@ -6,7 +6,7 @@
       <el-button @click="openImport('image')">截图导入</el-button>
     </PageHeader>
 
-    <div class="tt-toolbar">
+    <div v-if="!isMobile" class="tt-toolbar">
       <div class="tt-week">
         <el-button :icon="ArrowLeft" text circle aria-label="上一周" @click="shiftWeek(-1)" />
         <div class="tt-week__text">
@@ -102,8 +102,36 @@
       </div>
     </div>
 
-    <!-- 手机：按天分组的纵向列表，不做 7 列压缩表 -->
-    <div v-else class="stack">
+    <!-- 手机：当天时间轴 + 可横滑日期条 -->
+    <div v-else class="tt-mobile">
+      <div class="tt-mbar">
+        <el-button :icon="ArrowLeft" text circle aria-label="上一周" @click="shiftWeek(-1)" />
+        <div class="tt-mbar__days">
+          <button
+            v-for="(wd, i) in weekDates"
+            :key="i"
+            type="button"
+            class="tt-mday"
+            :class="{ 'is-on': mobileDay === i + 1, 'is-today': isCurrentWeek && todayWeekday === i + 1 }"
+            @click="mobileDay = i + 1"
+          >
+            <span class="tt-mday__dow">周{{ ['一', '二', '三', '四', '五', '六', '日'][i] }}</span>
+            <span class="tt-mday__num">{{ wd.dateNum }}</span>
+          </button>
+        </div>
+        <el-button :icon="ArrowRight" text circle aria-label="下一周" @click="shiftWeek(1)" />
+      </div>
+
+      <div class="tt-mweek">
+        <span>第 {{ view.week ?? '-' }} 周 · {{ weekParity }}</span>
+        <el-button v-if="!isCurrentWeek" text size="small" @click="goToday">回到本周</el-button>
+        <span class="spacer" />
+        <label class="tt-toggle">
+          <el-switch v-model="showTodos" size="small" />
+          <span>显示待办</span>
+        </label>
+      </div>
+
       <EmptyState
         v-if="!hasAnyContent"
         icon="Calendar"
@@ -112,40 +140,28 @@
       >
         <el-button type="primary" :icon="Plus" @click="openAdd">添加课程</el-button>
       </EmptyState>
-      <template v-else>
-        <div v-for="g in dayGroups" :key="g.day" class="card tt-day">
-          <div class="card-title">
-            <span class="tt-day__label">{{ g.label }}<span class="muted"> · {{ g.dateText }}</span></span>
-            <span v-if="g.today" class="pill pill--brand">今天</span>
-            <span v-else class="pill">{{ g.courseCount }} 节</span>
+      <div v-else class="card tt-tl">
+        <div v-if="!mobileItems.length" class="tt-tl__empty">
+          <p class="muted">今天没有课，点上方添加</p>
+          <el-button type="primary" :icon="Plus" @click="openAdd">添加课程</el-button>
+        </div>
+        <div
+          v-for="item in mobileItems"
+          :key="item.kind + '-' + item.id + '-' + (item.sectionIndex ?? '')"
+          class="tt-tl__row"
+          @click="item.kind === 'todo' ? openTodoPop(item) : openEdit(item)"
+        >
+          <div class="tt-tl__time">
+            <span>{{ item.timeText }}</span>
+            <span>{{ item.timeLabel }}</span>
           </div>
-          <p v-if="!g.list.length" class="muted tt-day__empty">今天没有安排</p>
-          <div
-            v-for="item in g.list"
-            :key="item.kind + '-' + item.id + '-' + (item.sectionIndex ?? '')"
-            class="line-item tt-line"
-            :class="{ 'tt-line--todo': item.kind === 'todo' }"
-            @click="item.kind === 'todo' ? openTodoPop(item) : openEdit(item)"
-          >
-            <div class="tt-line__main">
-              <div class="tt-line__head">
-                <template v-if="item.kind === 'todo'">
-                  <span class="tt-line__period tt-line__period--todo">待办</span>
-                  <span class="pill tt-line__todo-time">{{ hhmm(item.due_at) }}</span>
-                </template>
-                <template v-else>
-                  <span class="tt-line__period">第{{ periodLabel(item) }}节</span>
-                  <span v-if="weekTag(item)" class="pill tt-line__wk">{{ weekTag(item) }}</span>
-                </template>
-              </div>
-              <div class="tt-line__name clamp-2">{{ item.kind === 'todo' ? item.title : item.name }}</div>
-              <div v-if="item.kind === 'todo'" class="tt-line__meta">截止 {{ humanDue(item.due_at) }}</div>
-              <div v-else class="tt-line__meta">{{ item.classroom ? '@' + item.classroom : '教室待定' }}<template v-if="item.teacher"> · {{ item.teacher }}</template></div>
-            </div>
-            <el-icon class="tt-line__go"><ArrowRight /></el-icon>
+          <span class="tt-tl__line" :style="{ background: item.kind === 'todo' ? 'var(--text-3)' : (item.color || 'var(--brand-500)') }" />
+          <div class="tt-tl__main">
+            <div class="tt-tl__name">{{ item.kind === 'todo' ? item.title : item.name }}</div>
+            <div class="tt-tl__meta">{{ item.kind === 'todo' ? '待办' : (item.classroom ? '@' + item.classroom : '教室待定') }}</div>
           </div>
         </div>
-      </template>
+      </div>
     </div>
 
     <!-- 课程右键菜单（teleport 到 body：页面级的 transform 会让 fixed 失效，菜单会飘到别处） -->
@@ -291,7 +307,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, ArrowRight, Plus } from '@element-plus/icons-vue'
 import { get, post, put } from '../api'
@@ -654,6 +670,33 @@ const dayGroups = computed(() => {
   return out
 })
 
+// ---- 手机端当天时间轴 ----
+const mobileDay = ref(1)
+watch([isCurrentWeek, todayWeekday], () => {
+  if (isCurrentWeek.value) mobileDay.value = todayWeekday.value
+}, { immediate: true })
+
+const mobileItems = computed(() => {
+  const d = mobileDay.value
+  const courses = byDay(d).map(c => ({
+    ...c, kind: 'course', sortMin: toMin(c.start_time),
+    timeText: c.start_time, timeLabel: c.end_time
+  }))
+  const todos = showTodos.value
+    ? todosOfDay(d).map(t => {
+        const hm = hhmm(t.due_at)
+        const hasTime = !!hm && hm !== '00:00'
+        return {
+          ...t, kind: 'todo',
+          sortMin: hasTime ? toMin(hm) : 24 * 60,
+          timeText: hasTime ? hm : '待办',
+          timeLabel: hasTime ? '截止' : ''
+        }
+      })
+    : []
+  return [...courses, ...todos].sort((a, b) => a.sortMin - b.sortMin)
+})
+
 function periodLabel(c) {
   const a = Number(c._a ?? 0) + 1
   const b = Number(c._b ?? a)
@@ -896,18 +939,50 @@ html.dark .course-card {
   background: var(--brand-50); pointer-events: none;
 }
 
-/* ---------- 手机端按天列表 ---------- */
-.tt-day { padding: var(--s-4); }
-.tt-day__label { font-size: var(--fs-13); font-weight: 600; color: var(--text-1); }
-.tt-day__empty { margin: 0; }
-.tt-line { cursor: pointer; }
-.tt-line__main { flex: 1; min-width: 0; }
-.tt-line__head { display: flex; align-items: center; gap: var(--s-2); }
-.tt-line__period { font-size: var(--fs-11); color: var(--text-3); letter-spacing: .04em; }
-.tt-line__wk { height: 20px; padding: 0 8px; font-size: var(--fs-11); }
-.tt-line__name { margin: 2px 0; font-size: var(--fs-14); font-weight: 600; color: var(--text-1); }
-.tt-line__meta { font-size: var(--fs-12); color: var(--text-3); }
-.tt-line__go { color: var(--text-3); flex-shrink: 0; }
+/* ---------- 手机端当天时间轴 ---------- */
+.tt-mbar { display: flex; align-items: center; gap: var(--s-1); margin-bottom: var(--s-3); }
+.tt-mbar__days {
+  flex: 1; min-width: 0;
+  display: flex; gap: var(--s-1);
+  overflow-x: auto; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.tt-mbar__days::-webkit-scrollbar { display: none; }
+.tt-mday {
+  flex: 1 0 44px; min-width: 44px; height: 52px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 1px solid transparent; border-radius: var(--r-sm);
+  background: var(--bg-card); color: var(--text-2);
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+.tt-mday.is-on { background: var(--brand-50); border-color: var(--brand-200); color: var(--brand-600); }
+.tt-mday__dow { font-size: var(--fs-11); }
+.tt-mday__num { font-size: var(--fs-14); font-weight: 650; font-variant-numeric: tabular-nums; }
+.tt-mday.is-today .tt-mday__num { color: var(--brand-600); }
+.tt-mweek {
+  display: flex; align-items: center; gap: var(--s-2);
+  margin-bottom: var(--s-3); min-height: 24px;
+  font-size: var(--fs-12); color: var(--text-3);
+}
+.tt-tl { padding: var(--s-4); }
+.tt-tl__empty { display: flex; flex-direction: column; align-items: center; gap: var(--s-3); padding: var(--s-5) 0; text-align: center; }
+.tt-tl__row {
+  display: flex; align-items: stretch; gap: var(--s-3);
+  padding: var(--s-3) 0; border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.tt-tl__row:last-child { border-bottom: none; }
+.tt-tl__time {
+  flex: 0 0 64px;
+  display: flex; flex-direction: column; gap: 2px;
+  font-size: var(--fs-12); color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.tt-tl__line { flex: 0 0 3px; border-radius: var(--r-full); }
+.tt-tl__main { flex: 1; min-width: 0; }
+.tt-tl__name { font-size: var(--fs-16); font-weight: 600; color: var(--text-1); line-height: 1.3; }
+.tt-tl__meta { margin-top: 2px; font-size: var(--fs-12); color: var(--text-3); }
 
 /* ---------- 待办叠加 / 混排 ---------- */
 .tt-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-12); color: var(--text-2); cursor: pointer; user-select: none; }
@@ -923,7 +998,7 @@ html.dark .course-card {
 .tt-line--todo { background: rgba(245, 158, 11, .06); }
 .tt-line__period--todo { color: var(--warn-500); font-weight: 600; }
 .tt-line__todo-time { height: 20px; padding: 0 8px; font-size: var(--fs-11); font-variant-numeric: tabular-nums; }
-.todo-pop__title { font-size: var(--fs-15); font-weight: 650; color: var(--text-1); }
+.todo-pop__title { font-size: var(--fs-16); font-weight: 650; color: var(--text-1); }
 .todo-pop__meta { color: var(--text-2); font-size: var(--fs-13); }
 .todo-pop__due { margin-top: var(--s-1); color: var(--warn-500); font-size: var(--fs-12); }
 .todo-pop__actions { display: flex; gap: var(--s-2); margin-top: var(--s-3); }

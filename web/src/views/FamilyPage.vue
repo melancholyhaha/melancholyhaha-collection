@@ -85,7 +85,9 @@
         icon="FirstAidKit"
         title="还没有设置药物"
         description="先添加一种药和每天的用药时间点"
-      />
+      >
+        <el-button type="primary" @click="focusMedForm">添加药物</el-button>
+      </EmptyState>
       <div v-for="m in medWeek.todayMeds" :key="m.id" class="med-row">
         <div class="med-name">{{ m.name }}<span class="med-dose">{{ m.dose }}</span></div>
         <div v-for="s in m.slots" :key="s.time" class="med-slot" :class="s.status">
@@ -96,7 +98,7 @@
         <el-button text type="danger" size="small" @click="delMed(m)">删除药</el-button>
       </div>
       <div class="med-add">
-        <el-input v-model="medForm.name" placeholder="药名" style="width: 160px" />
+        <el-input ref="medNameRef" v-model="medForm.name" placeholder="药名" style="width: 160px" />
         <el-input v-model="medForm.dose" placeholder="剂量（如 5mg）" style="width: 130px" />
         <el-select v-model="medForm.times" multiple placeholder="时间点" style="width: 220px">
           <el-option v-for="t in ['06:00','07:00','08:00','11:00','12:00','17:00','18:00','20:00','21:00']" :key="t" :label="t" :value="t" />
@@ -153,7 +155,10 @@
         <section class="card chart-card">
           <div class="card-title">
             <span>血糖 / 心率趋势</span>
-            <span class="muted">mmol/L · bpm</span>
+            <el-radio-group v-model="shMode" size="small" @change="renderSugarHeartChart(lastMetricRows)">
+              <el-radio-button value="sugar">血糖</el-radio-button>
+              <el-radio-button value="heart">心率</el-radio-button>
+            </el-radio-group>
           </div>
           <div ref="shChartRef" class="chart" />
         </section>
@@ -301,6 +306,11 @@ const peace = ref({ peace: false, note: '', date: null })
 const peaceForm = reactive({ note: '', sleep: null, exercise: null, mood: null })
 const medWeek = ref({ todayMeds: [], compliance: {} })
 const medForm = reactive({ name: '', dose: '', times: [] })
+const medNameRef = ref(null)
+function focusMedForm() {
+  medNameRef.value?.focus?.()
+  document.querySelector('.med-add')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
 const vital = reactive({ bp: '', sugar: '', heart: '', date: todayLocal() })
 const focusField = ref('bp')
 const photos = ref([])
@@ -317,6 +327,7 @@ let bpChart = null
 let shChart = null
 const bpChartRef = ref(null)
 const shChartRef = ref(null)
+const shMode = ref('sugar')
 let lastMetricRows = []
 
 // 语音识别文本 → 填入对应字段
@@ -400,37 +411,40 @@ function renderSugarHeartChart(rows) {
   if (!shChart) shChart = echarts.init(shChartRef.value)
   const c = chartColors()
   const base = chartBase()
-  const pick = kind => rows.filter(r => r.kind === kind).map(r => ({
+  const isSugar = shMode.value === 'sugar'
+  const kind = isSugar ? 'sugar' : 'heart'
+  const data = rows.filter(r => r.kind === kind).map(r => ({
     value: r.value,
     itemStyle: r.abnormal ? { color: c.series[3] } : undefined,
     symbolSize: r.abnormal ? 10 : 6
   }))
-  const hasData = rows.some(r => r.kind === 'sugar' || r.kind === 'heart')
+  const hasData = rows.some(r => r.kind === kind)
   shChart.setOption({
     ...base,
-    color: [c.series[0], c.series[2]],
+    color: [c.series[isSugar ? 0 : 2]],
     tooltip: { ...base.tooltip, trigger: 'axis' },
-    legend: { data: ['血糖', '心率'], top: 0, itemWidth: 14, itemHeight: 8, textStyle: { color: c.text, fontSize: 12 } },
+    legend: { show: false },
     grid: { left: 8, right: 8, top: 34, bottom: 4, containLabel: true },
     xAxis: { type: 'category', data: [...new Set(rows.map(r => r.date))].sort(), ...chartAxis() },
-    yAxis: [
-      {
-        type: 'value', name: 'mmol/L', min: 0, max: 15, interval: 3, position: 'left',
-        nameTextStyle: { color: c.text, fontSize: 11 }, ...chartAxis()
-      },
-      {
-        type: 'value', name: 'bpm', min: 40, max: 140, interval: 20, position: 'right',
-        nameTextStyle: { color: c.text, fontSize: 11 }, ...chartAxis(),
-        splitLine: { show: false }
-      }
-    ],
-    series: [
-      { name: '血糖', type: 'line', data: pick('sugar'), yAxisIndex: 0, smooth: true, areaStyle: { color: c.seriesSoft[0] } },
-      { name: '心率', type: 'line', data: pick('heart'), yAxisIndex: 1, smooth: true }
-    ],
+    yAxis: {
+      type: 'value',
+      min: isSugar ? 0 : 40,
+      max: isSugar ? 15 : 140,
+      interval: isSugar ? 3 : 20,
+      name: isSugar ? 'mmol/L' : 'bpm',
+      nameTextStyle: { color: c.text, fontSize: 11 },
+      ...chartAxis()
+    },
+    series: [{
+      name: isSugar ? '血糖' : '心率',
+      type: 'line',
+      data,
+      smooth: true,
+      areaStyle: isSugar ? { color: c.seriesSoft[0] } : undefined
+    }],
     graphic: hasData ? [] : [{
       type: 'text', left: 'center', top: 'middle', silent: true,
-      style: { text: '本周还没有血糖/心率记录', fill: c.text, fontSize: 13 }
+      style: { text: `本周还没有${isSugar ? '血糖' : '心率'}记录`, fill: c.text, fontSize: 13 }
     }]
   }, true)
   shChart.resize()
@@ -621,5 +635,7 @@ watch(() => route.params.member, () => { loadAll() })
   .peace-btn { padding: 0 var(--s-4); }
   .peace-input :deep(.el-input__wrapper) { min-height: 44px; }
   .peace-field :deep(.el-input__wrapper) { min-height: 44px; }
+  .med-add, .photo-add { flex-direction: column; align-items: stretch; }
+  .med-add > *, .photo-add > * { width: 100% !important; min-width: 0 !important; }
 }
 </style>

@@ -9,6 +9,84 @@
   box-shadow: var(--sh-card);
   padding: var(--s-5);
 }
+@media (max-width: 767px) {
+  .card { padding: var(--s-4); }
+}
+
+/* 四段式卡片：head / body / foot（foot 可省）；标题行固定 20px 高，保证跨卡对齐 */
+.card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  min-height: 20px;
+  margin-bottom: var(--s-3);
+}
+.card__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-13);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.card__title .el-icon { flex-shrink: 0; font-size: 14px; color: var(--brand-500); }
+.card__badge {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--r-full);
+  background: var(--bg-subtle);
+  color: var(--text-2);
+  font-size: var(--fs-11);
+  white-space: nowrap;
+}
+.card__badge--brand { background: var(--brand-50); color: var(--brand-600); }
+.card__badge--ok { background: var(--ok-50); color: var(--ok-500); }
+.card__badge--warn { background: var(--warn-50); color: var(--warn-500); }
+.card__badge--danger { background: var(--danger-50); color: var(--danger-500); }
+.card__body { flex: 1; min-width: 0; min-height: 0; }
+.card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}
+.card__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--fs-12);
+  color: var(--text-3);
+  transition: color var(--t-fast);
+}
+.card__link:hover { color: var(--brand-600); }
+
+/* 数字组：大数字与单位成组、基线对齐 */
+.metric {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-1);
+  min-width: 0;
+}
+.metric__num {
+  font-size: var(--fs-30);
+  font-weight: 650;
+  line-height: 1.05;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+}
+.metric__unit { font-size: var(--fs-12); color: var(--text-3); }
+.metric--sm .metric__num { font-size: var(--fs-18); }
 
 .card-hover {
   transition: box-shadow var(--t-fast), transform var(--t-fast), border-color var(--t-fast);
@@ -34,9 +112,10 @@
 
 /* 数字：大而克制 */
 .stat-num {
-  font-size: var(--fs-28);
-  font-weight: 700;
-  line-height: 1.1;
+  font-size: var(--fs-30);
+  font-weight: 650;
+  line-height: 1.05;
+  letter-spacing: -.02em;
   color: var(--text-1);
   font-variant-numeric: tabular-nums;
 }

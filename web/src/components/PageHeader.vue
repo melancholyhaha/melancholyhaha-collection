@@ -4,6 +4,12 @@
       <h1 class="page-header__title">
         {{ title }}
         <slot name="badge" />
+        <span class="page-header__utils">
+          <button type="button" class="page-header__icon" title="全局搜索（Ctrl+K）" @click="ui.openSearch()">
+            <el-icon><Search /></el-icon>
+          </button>
+          <NoticeBell />
+        </span>
       </h1>
       <p v-if="subtitle" class="page-header__sub">{{ subtitle }}</p>
       <slot name="meta" />
@@ -15,10 +21,16 @@
 </template>
 
 <script setup>
+import { Search } from '@element-plus/icons-vue'
+import NoticeBell from './NoticeBell.vue'
+import { useUiStore } from '../stores/ui'
+
 defineProps({
   title: { type: String, required: true },
   subtitle: { type: String, default: '' }
 })
+
+const ui = useUiStore()
 </script>
 
 <style scoped>
@@ -28,8 +40,6 @@ defineProps({
   justify-content: space-between;
   gap: var(--s-3);
   margin-bottom: var(--s-5);
-  /* 右上角固定着通知铃，标题行让出位置 */
-  padding-right: 52px;
 }
 .page-header__main { min-width: 0; }
 .page-header__title {
@@ -43,6 +53,21 @@ defineProps({
   color: var(--text-1);
   letter-spacing: -.01em;
 }
+.page-header__utils {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  margin-left: var(--s-2);
+}
+.page-header__icon {
+  width: 32px; height: 32px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid transparent; border-radius: var(--r-sm);
+  background: transparent; color: var(--text-2);
+  font-size: 16px; cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+.page-header__icon:hover { background: var(--bg-subtle); border-color: var(--border); }
 .page-header__sub {
   margin: 4px 0 0;
   font-size: var(--fs-13);
@@ -52,12 +77,19 @@ defineProps({
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  flex-wrap: wrap;
   flex-shrink: 0;
 }
 @media (max-width: 767px) {
-  .page-header { padding-right: 0; }
   .page-header__title { font-size: var(--fs-18); }
-  .page-header__actions { width: 100%; }
+  .page-header__utils { display: none; }
+  .page-header__actions {
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+  .page-header__actions::-webkit-scrollbar { display: none; }
+  .page-header__actions > * { flex: 0 0 auto; }
 }
 </style>

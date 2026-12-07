@@ -159,7 +159,7 @@ function renderChart(data) {
       type: 'value',
       min: 1, max: 7, interval: 1,
       ...chartAxis(),
-      axisLabel: { fontSize: 16, width: 42, overflow: 'truncate', margin: 8, formatter: v => moods[v - 1] || '' }
+      axisLabel: { fontSize: 16, width: 42, overflow: 'truncate', margin: 8, formatter: v => moods[Math.round(v) - 1] || '' }
     },
     series: [{
       type: 'line',

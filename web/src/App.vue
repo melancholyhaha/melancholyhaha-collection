@@ -13,11 +13,11 @@
   </el-container>
 
   <el-button class="hamburger" :icon="Menu" circle aria-label="打开菜单" @click="drawerOpen = true" />
-  <div class="notice-wrap">
-    <el-button class="search-trigger" :icon="Search" circle aria-label="全局搜索（Ctrl+K）" @click="searchOpen = true" />
+  <div v-if="isMobile" class="notice-wrap">
+    <el-button class="search-trigger" :icon="Search" circle aria-label="全局搜索（Ctrl+K）" @click="ui.openSearch()" />
     <NoticeBell />
   </div>
-  <SearchPalette v-model="searchOpen" />
+  <SearchPalette v-model="ui.searchOpen" />
 </template>
 
 <script setup>
@@ -27,19 +27,21 @@ import SearchPalette from './components/SearchPalette.vue'
 import { useBreakpoint } from './composables/useBreakpoint'
 import { useSettingsStore } from './stores/settings'
 import { useNoticeStore } from './stores/notice'
+import { useUiStore } from './stores/ui'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { Menu, Search } from '@element-plus/icons-vue'
 
 const settings = useSettingsStore()
 const notice = useNoticeStore()
+const ui = useUiStore()
 const { isMobile, isTablet } = useBreakpoint()
 
 // 移动端抽屉侧栏：路由跳转后自动收起
 const route = useRoute()
 const mainRef = ref(null)
 const drawerOpen = ref(false)
-const searchOpen = ref(false)
+
 watch(() => route.fullPath, () => {
   drawerOpen.value = false
   if (mainRef.value?.$el) mainRef.value.$el.scrollTop = 0
