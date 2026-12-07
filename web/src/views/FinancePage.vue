@@ -64,6 +64,7 @@
         <span>收支流水</span>
         <span class="muted">{{ month }} · {{ expenses.length }} 笔</span>
       </div>
+      <SearchInput class="page-search" placeholder="搜索备注或分类" @search="v => (kw = v)" />
 
       <EmptyState
         v-if="!expenses.length" icon="Wallet" title="本月还没有支出"
@@ -72,7 +73,7 @@
         <el-button type="primary" :icon="Plus" @click="addOpen = true">记一笔</el-button>
       </EmptyState>
 
-      <DataList v-else :rows="expenses" row-key="id" size="small" max-height="460" empty-text="本月还没有支出">
+      <DataList v-else :rows="filteredExpenses" row-key="id" size="small" max-height="460" empty-text="本月还没有支出">
         <el-table-column prop="date" label="日期" width="110" />
         <el-table-column label="分类" width="90">
           <template #default="{ row }">{{ row.category || '未分类' }}</template>
@@ -166,12 +167,19 @@ import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
 import { todayLocal, monthLocal } from '../utils/date'
+import SearchInput from '../components/SearchInput.vue'
 
 const categories = ['吃饭', '交通', '日用', '社交', '学习', '游戏']
 
 const month = ref(monthLocal())
 const budget = ref(null)
 const expenses = ref([])
+const kw = ref('')
+const filteredExpenses = computed(() => {
+  const k = kw.value
+  if (!k) return expenses.value
+  return expenses.value.filter(e => String(e.note || '').includes(k) || String(e.category || '').includes(k))
+})
 
 const addOpen = ref(false)
 const newExp = reactive({ amount: null, category: '', note: '', date: todayLocal() })

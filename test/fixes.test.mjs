@@ -2477,3 +2477,34 @@ test('T4: 自定义壁纸色（合法 hex 保存 + 非法拒绝 + 前端色板�
   assert.ok(/--wp-solid/.test(wp), '自定义色应落到 --wp-solid')
   assert.ok(/WALLPAPER_COLORS = \[/.test(wp), '色板常量应在 composable')
 })
+test('T5: 搜索定位（query 参数 + 页面接收 + 板块内搜索框）', async () => {
+  const fs = await import('node:fs')
+  await post('/api/timetable/courses', { name: 'T5搜索课', sections: [{ weekday: 1, startTime: '08:00', endTime: '08:45', weekType: 'all', weekStart: 1, weekEnd: 20 }] })
+  await post('/api/todo/todos', { title: 'T5搜索待办', due_at: '2027-03-10 14:00' })
+  await post('/api/diary', { content: 'T5搜索日记', mood: 4, date: '2027-03-11' })
+  const res = await j(await fetch(`${base}/api/search?q=${encodeURIComponent('T5')}`))
+  const course = res.find(r => r.type === 'course')
+  const todo = res.find(r => r.type === 'todo')
+  const diary = res.find(r => r.type === 'diary')
+  assert.ok(course && course.query?.courseId, '课程结果应带 courseId')
+  assert.ok(course.query.week >= 1, '课程结果应带周次')
+  assert.ok(todo && todo.query?.id, '待办结果应带 id')
+  assert.equal(todo.query.done, 0, '未完成待办应为 0')
+  assert.ok(todo.query.date, '待办应带日期')
+  assert.ok(diary && diary.query?.date === '2027-03-11', '日记结果应带日期')
+
+  const pal = fs.readFileSync('web/src/components/SearchPalette.vue', 'utf8')
+  assert.ok(/path: r\.route, query: r\.query/.test(pal), '跳转应携带 query')
+  for (const p of ['TodosPage', 'DiaryPage', 'TimetablePage', 'FinancePage', 'DietPage']) {
+    const s = fs.readFileSync(`web/src/views/${p}.vue`, 'utf8')
+    assert.ok(s.includes('SearchInput'), `${p} 应接入板块内搜索框`)
+  }
+  const input = fs.readFileSync('web/src/components/SearchInput.vue', 'utf8')
+  assert.ok(/setTimeout\([\s\S]{0,160}?250\)/.test(input), '搜索框应 250ms 防抖')
+
+  for (const r of res) {
+    if (r.type === 'course') await del(`/api/timetable/courses/${r.id}`)
+    if (r.type === 'todo') await del(`/api/todo/todos/${r.id}`)
+    if (r.type === 'diary') await del(`/api/diary/${r.id}`)
+  }
+})

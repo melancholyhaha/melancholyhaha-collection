@@ -69,8 +69,9 @@
         <span class="pill">{{ list.length }} 篇</span>
       </div>
 
+      <SearchInput v-if="list.length" class="page-search" placeholder="搜索日记内容或日期" @search="v => (kw = v)" />
       <div v-if="list.length" class="card-list">
-        <div v-for="d in list" :key="d.id" class="card-list__item diary-item">
+        <div v-for="d in filteredList" :key="d.id" class="card-list__item diary-item" :data-diary-id="d.id" :class="{ 'is-target': highlightId === d.id }">
           <div class="diary-head">
             <span class="diary-date">{{ d.date }}</span>
             <span class="pill" :class="moodPill(d.mood)">{{ moods[d.mood - 1] }} {{ moodLabels[d.mood - 1] }}</span>
@@ -92,11 +93,13 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useRoute } from 'vue-router'
 import * as echarts from 'echarts'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
+import SearchInput from '../components/SearchInput.vue'
 import { chartColors, chartBase, chartAxis, onThemeChange, THEME_EVENT } from '../utils/chart-theme'
 import { get, post, del } from '../api'
 import { todayLocal } from '../utils/date'
@@ -109,6 +112,26 @@ const form = reactive({ content: '', mood: 4 })
 const todayDiary = ref(null)
 const lastYear = ref(null)
 const list = ref([])
+const kw = ref('')
+const filteredList = computed(() => {
+  const k = kw.value
+  if (!k) return list.value
+  return list.value.filter(d => String(d.content || '').includes(k) || String(d.date).includes(k))
+})
+
+// 搜索跳转：按日期高亮并滚动到该条日记
+const route = useRoute()
+const highlightId = ref(null)
+watch([() => route.query, list], ([q]) => {
+  if (!q || !q.date) return
+  const item = list.value.find(d => d.date === q.date)
+  if (!item) return
+  highlightId.value = item.id
+  nextTick(() => {
+    document.querySelector(`[data-diary-id="${item.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  })
+  setTimeout(() => { highlightId.value = null }, 2000)
+}, { immediate: true })
 const curve = ref([])
 let chart = null
 let curveCache = []
@@ -252,6 +275,7 @@ onUnmounted(() => {
 
 .list-card { padding: var(--s-4) var(--s-5) var(--s-5); }
 .diary-item { display: flex; flex-direction: column; gap: var(--s-2); }
+.diary-item.is-target { outline: 2px solid var(--brand-500); outline-offset: 1px; }
 .diary-head { display: flex; align-items: center; gap: var(--s-2); }
 .diary-date {
   font-size: var(--fs-14);

@@ -12,7 +12,7 @@
       ref="inputRef"
       v-model="q"
       size="large"
-      placeholder="搜索课程、待办、日记、收藏…"
+      placeholder="搜索全部（课程、待办、日记、收藏…）"
       class="search-input"
       @keydown.down.prevent="onDown"
       @keydown.up.prevent="onUp"
@@ -119,7 +119,7 @@ function onEnter() {
 }
 function choose(r) {
   if (!r) return
-  router.push(r.route)
+  router.push({ path: r.route, query: r.query || {} })
   open.value = false
 }
 

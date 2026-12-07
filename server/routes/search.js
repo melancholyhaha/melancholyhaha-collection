@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { getDb } from '../db/index.js'
+import { computeWeekNumber } from '../services/timetable.js'
 
 const router = Router()
 const LIMIT = 10
@@ -15,6 +16,10 @@ router.get('/', (req, res) => {
   const db = getDb()
   const w = like(q)
   const out = []
+  const ssRow = db.prepare("SELECT value FROM settings WHERE key = 'semesterStart'").get()
+  let semesterStart = ''
+  try { semesterStart = ssRow ? JSON.parse(ssRow.value) : '' } catch { semesterStart = '' }
+  const curWeek = computeWeekNumber(semesterStart, new Date()) || 1
 
   const courses = db.prepare(
     `SELECT id, name, classroom, teacher FROM courses
@@ -27,7 +32,8 @@ router.get('/', (req, res) => {
       id: c.id,
       title: c.name,
       subtitle: [c.classroom, c.teacher].filter(Boolean).join(' · ') || '课程',
-      route: '/timetable'
+      route: '/timetable',
+      query: { courseId: c.id, week: curWeek }
     })
   }
 
@@ -41,7 +47,8 @@ router.get('/', (req, res) => {
       id: t.id,
       title: t.title,
       subtitle: t.done ? '已完成' : (t.due_at ? `截止 ${t.due_at}` : '待办'),
-      route: '/todo'
+      route: '/todo',
+      query: { id: t.id, done: t.done ? 1 : 0, date: String(t.due_at || '').slice(0, 10) }
     })
   }
 
@@ -55,7 +62,8 @@ router.get('/', (req, res) => {
       id: d.id,
       title: d.date,
       subtitle: String(d.content || '').slice(0, 60),
-      route: '/diary'
+      route: '/diary',
+      query: { date: d.date }
     })
   }
 
@@ -70,7 +78,8 @@ router.get('/', (req, res) => {
       id: c.id,
       title: c.title,
       subtitle: c.subtitle || c.note || '收藏',
-      route: '/collections'
+      route: '/collections',
+      query: { id: c.id }
     })
   }
 

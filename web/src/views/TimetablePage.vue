@@ -29,6 +29,7 @@
         class="tt-jump"
         @change="jumpTo"
       />
+      <SearchInput placeholder="搜索课程名" @search="v => (kw = v)" />
 
       <div class="tt-stats">
         <span class="pill">今日还剩 {{ view.stats?.remainingToday ?? 0 }} 节</span>
@@ -63,7 +64,8 @@
                 v-for="c in positionedByDay(d)"
                 :key="c.id + '-' + c.sectionIndex"
                 class="course-card"
-                :class="{ dragging: dragging.courseId === c.id }"
+                :data-course-id="c.id"
+                :class="{ dragging: dragging.courseId === c.id, 'is-target': highlightCourse === c.id }"
                 draggable="true"
                 :style="cardStyle(c)"
                 @dragstart="onDragStart(c, $event)"
@@ -107,8 +109,9 @@
         <router-link v-else class="tt-week__unset" to="/settings">未设置学期 · 去设置</router-link>
         <el-button v-if="!isCurrentWeek" text size="small" @click="goToday">回到本周</el-button>
         <span class="spacer" />
-
       </div>
+
+      <SearchInput class="tt-search" placeholder="搜索课程名" @search="v => (kw = v)" />
 
       <EmptyState
         v-if="!hasAnyContent"
@@ -255,20 +258,23 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useRoute } from 'vue-router'
 import { ArrowLeft, ArrowRight, Plus } from '@element-plus/icons-vue'
 import { get, post, put } from '../api'
 import { gridLayout, moveSection } from '../utils/grid-layout'
 import DropUpload from '../components/DropUpload.vue'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
+import SearchInput from '../components/SearchInput.vue'
 import DataList from '../components/DataList.vue'
 import { useBreakpoint } from '../composables/useBreakpoint'
 
 const { isMobile } = useBreakpoint()
 
 const offsetDays = ref(0)
+const kw = ref('')
 const view = ref({ week: null, weekday: 1, courses: [], stats: {} })
 const isCurrentWeek = computed(() => offsetDays.value === 0)
 const weekParity = computed(() => (view.value.parity ? ({ odd: '单周', even: '双周' }[view.value.parity]) : '—'))
@@ -314,7 +320,9 @@ function jumpTo(d) {
 }
 
 function byDay(d) {
-  return view.value.courses.filter(c => Number(c.weekday) === d)
+  const arr = view.value.courses.filter(c => Number(c.weekday) === d)
+  const k = kw.value
+  return k ? arr.filter(c => String(c.name).includes(k)) : arr
 }
 
 
@@ -644,8 +652,27 @@ function onPeriodPick(s, idx) {
   s.endTime = next ? next.end : p.end
 }
 
+const route = useRoute()
+const highlightCourse = ref(null)
+
+async function applyCourseQuery() {
+  const q = route.query
+  if (!q || !q.courseId) return
+  const cid = Number(q.courseId)
+  const w = Number(q.week) || 0
+  if (w && view.value.week && w !== view.value.week) {
+    offsetDays.value = (w - view.value.week) * 7
+    await loadWeek()
+  }
+  highlightCourse.value = cid
+  await nextTick()
+  document.querySelector(`[data-course-id="${cid}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  setTimeout(() => { highlightCourse.value = null }, 2000)
+}
+watch(() => route.query.courseId, (v) => { if (v) applyCourseQuery() })
+
 onMounted(() => {
-  loadWeek()
+  loadWeek().then(applyCourseQuery)
   loadCoursesRaw()
   get('/api/timetable/periods').then(r => { periodsList.value = r.periods }).catch(() => {})
 })
@@ -719,6 +746,7 @@ onMounted(() => {
 }
 .course-card:hover { transform: translateY(-1px); box-shadow: var(--sh-card); z-index: 5; }
 .course-card.dragging { opacity: .4; }
+.course-card.is-target { outline: 2px solid var(--brand-500); outline-offset: -2px; }
 /* 深色模式：柔和底色用同色系主色压到卡片底色上，避免浅底浅字 */
 html.dark .course-card {
   background: var(--tone-bg, var(--brand-50));
@@ -760,6 +788,7 @@ html.dark .course-card {
   font-size: var(--fs-12); color: var(--text-3);
 }
 .tt-tl { padding: var(--s-4); }
+.tt-search { margin-bottom: var(--s-3); }
 .tt-tl__empty { display: flex; flex-direction: column; align-items: center; gap: var(--s-3); padding: var(--s-5) 0; text-align: center; }
 .tt-tl__row {
   display: flex; align-items: stretch; gap: var(--s-3);

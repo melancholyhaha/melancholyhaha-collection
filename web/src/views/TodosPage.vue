@@ -28,6 +28,8 @@
       </div>
     </div>
 
+    <SearchInput class="page-search" placeholder="搜索待办标题" @search="v => (kw = v)" />
+
     <div v-if="activeTab === 'open'" class="section">
       <div class="section__head">
         <span class="section__title">考试倒计时</span>
@@ -68,7 +70,8 @@
               v-for="t in groupItems(g)"
               :key="t.id"
               class="card-list__item todo-item"
-              :class="{ 'is-done': t.done }"
+              :data-todo-id="t.id"
+              :class="{ 'is-done': t.done, 'is-target': highlightId === t.id }"
             >
               <button
                 type="button"
@@ -171,7 +174,7 @@
           />
 
           <div v-else class="card-list">
-            <div v-for="t in historyItems" :key="t.id" class="card-list__item history-item">
+            <div v-for="t in historyItems" :key="t.id" class="card-list__item history-item" :data-todo-id="t.id" :class="{ 'is-target': highlightId === t.id }">
               <el-icon class="history-item__check"><Check /></el-icon>
               <div class="history-item__main">
                 <div class="history-item__title">{{ t.title }}</div>
@@ -217,17 +220,20 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useRoute } from 'vue-router'
 import { Check, Delete, Edit, Plus } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
+import SearchInput from '../components/SearchInput.vue'
 import { get, post, put, del } from '../api'
 
 const todos = ref([])
 const exams = ref([])
 const activeTab = ref('open')
 const showAllDone = ref(false)
+const kw = ref('')
 
 
 const examOpen = ref(false)
@@ -278,7 +284,9 @@ function dueTone(t) {
 }
 
 function groupItems(g) {
-  return g.key === 'done' ? [] : g.items
+  if (g.key === 'done') return []
+  const k = kw.value
+  return k ? g.items.filter(t => String(t.title).includes(k)) : g.items
 }
 
 const statDone = computed(() => todos.value.filter(t => t.done).length)
@@ -294,6 +302,30 @@ const historyDate = ref(new Date())
 const historyMonth = ref(todayKey().slice(0, 7))
 const historyCounts = ref({})
 const historyItems = ref([])
+
+// 搜索跳转：已完成项自动切历史并按日期定位；未完成项高亮目标行
+const route = useRoute()
+const highlightId = ref(null)
+let highlightTimer = null
+watch(() => route.query, (q) => {
+  if (!q || !q.id) return
+  const id = Number(q.id)
+  if (String(q.done) === '1') {
+    activeTab.value = 'done'
+    if (q.date) {
+      historyDate.value = new Date(`${q.date}T00:00:00`)
+      historyMonth.value = String(q.date).slice(0, 7)
+    }
+  } else {
+    activeTab.value = 'open'
+  }
+  highlightId.value = id
+  nextTick(() => {
+    document.querySelector(`[data-todo-id="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  })
+  if (highlightTimer) clearTimeout(highlightTimer)
+  highlightTimer = setTimeout(() => { highlightId.value = null }, 2000)
+}, { immediate: true })
 
 const historyDayKey = computed(() => dateKey(historyDate.value))
 const historyDateLabel = computed(() => {
@@ -544,6 +576,8 @@ onMounted(loadPage)
 .group-head__dot.done { background: var(--ok-500); }
 
 .todo-item { display: flex; align-items: center; gap: var(--s-3); }
+.todo-item.is-target,
+.history-item.is-target { outline: 2px solid var(--brand-500); outline-offset: 1px; }
 .todo-check {
   flex-shrink: 0;
   width: 22px;
@@ -584,6 +618,7 @@ onMounted(loadPage)
 
 /* ---------- 进行中 / 已完成 tab ---------- */
 .tabs { display: flex; gap: var(--s-2); margin-bottom: var(--s-4); }
+.page-search { margin-bottom: var(--s-3); }
 .tab {
   display: inline-flex; align-items: center; gap: 6px; padding: 7px 16px;
   border: 1px solid var(--border); border-radius: 999px; background: var(--bg-card);

@@ -203,3 +203,5 @@ html.dark .tt-grid {
   --grid-line-v: #1E222B;
 }
 html.dark .date-cell.today { background: var(--brand-700); }
+/* 板块内搜索框统一间距 */
+.page-search { margin-bottom: var(--s-3); }

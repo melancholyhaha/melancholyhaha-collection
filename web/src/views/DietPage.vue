@@ -62,6 +62,8 @@
           </div>
         </div>
 
+        <SearchInput class="page-search" placeholder="搜索食物名" @search="v => (kw = v)" />
+
         <!-- 三餐卡片 -->
         <el-row :gutter="16">
           <el-col v-for="m in meals" :key="m.key" :xs="24" :sm="12" :md="6" class="meal-col">
@@ -73,7 +75,7 @@
                 </span>
               </div>
 
-              <div v-for="e in day.byMeal?.[m.key] || []" :key="e.id" class="line-item food-row">
+              <div v-for="e in mealEntries(m.key)" :key="e.id" class="line-item food-row">
                 <div class="food-main">
                   <el-image
                     v-if="e.photo"
@@ -92,7 +94,7 @@
                 </div>
               </div>
 
-              <div v-if="!(day.byMeal?.[m.key] || []).length" class="meal-empty muted">还没记录</div>
+              <div v-if="!mealEntries(m.key).length" class="meal-empty muted">还没记录</div>
 
               <div class="meal-actions">
                 <el-select v-model="m.pick" filterable placeholder="从食物库选" size="small" class="meal-select" @change="onPick(m.key, $event)">
@@ -244,6 +246,7 @@ import { ElMessage } from 'element-plus'
 import { get, post, put, del } from '../api'
 import { todayLocal } from '../utils/date'
 import { useSettingsStore } from '../stores/settings'
+import SearchInput from '../components/SearchInput.vue'
 import DropUpload from '../components/DropUpload.vue'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -260,6 +263,12 @@ function saveUiMode(v) {
 const goals = ref(null)
 const goalForm = reactive({ mode: 'gain', weight: 60 })
 const day = ref({ byMeal: {}, totals: { calories: 0, protein: 0 } })
+const kw = ref('')
+function mealEntries(key) {
+  const arr = day.value.byMeal?.[key] || []
+  const k = kw.value
+  return k ? arr.filter(e => String(e.name).includes(k)) : arr
+}
 const meals = reactive([
   { key: 'breakfast', name: '早餐', pick: '', grams: 200 },
   { key: 'lunch', name: '午餐', pick: '', grams: 300 },
