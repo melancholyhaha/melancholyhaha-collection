@@ -58,7 +58,7 @@
           <div class="tt-cols" :style="{ height: periodsList.length * rowH + 'px' }">
             <div v-for="d in 7" :key="d" class="tt-col" :class="{ today: d === view.weekday && isCurrentWeek, 'drop-ok': dropWeekday === d }"
               @dragover.prevent="onDragOverCol(d, $event)" @dragleave="dropWeekday === d && (dropWeekday = null)" @drop.prevent="onDropCol(d, $event)"
-              @contextmenu.prevent="onEmptyContext(d, $event)">
+              @contextmenu.prevent>
               <div v-if="dropCell.weekday === d" class="drop-hint" :style="{ top: dropCell.idx * rowH + 'px', height: (dragging.span || 1) * rowH + 'px' }"></div>
               <div
                 v-for="c in positionedByDay(d)"
@@ -168,13 +168,8 @@
     <Teleport to="body">
       <div v-if="ctxMenu.show" class="ctx-mask" @click="closeCtx" @contextmenu.prevent="closeCtx"></div>
       <div v-if="ctxMenu.show" class="ctx-menu" :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }" @click.stop>
-        <template v-if="ctxMenu.mode === 'course'">
-          <div class="ctx-item" @click="ctxEdit">修改课程</div>
-          <div class="ctx-item danger" @click="ctxDelete">删除课程</div>
-        </template>
-        <template v-else>
-          <div class="ctx-item" @click="ctxAddTodoHere">在这里加待办</div>
-        </template>
+        <div class="ctx-item" @click="ctxEdit">修改课程</div>
+        <div class="ctx-item danger" @click="ctxDelete">删除课程</div>
       </div>
     </Teleport>
 
@@ -194,17 +189,6 @@
       </div>
     </el-dialog>
 
-    <!-- 在课表空格添加待办 -->
-    <el-dialog v-model="todoAdd.open" title="在这里加待办" width="380px">
-      <el-form label-width="64px">
-        <el-form-item label="内容"><el-input v-model="todoAdd.title" placeholder="待办内容" @keyup.enter="saveTodoHere" /></el-form-item>
-        <el-form-item label="截止"><el-input v-model="todoAdd.due" placeholder="YYYY-MM-DD HH:mm" /></el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button size="small" @click="todoAdd.open = false">取消</el-button>
-        <el-button type="primary" size="small" :loading="todoAdd.saving" @click="saveTodoHere">添加</el-button>
-      </template>
-    </el-dialog>
 
     <!-- 课程编辑 -->
     <el-dialog v-model="editOpen" :title="form.id ? '编辑课程' : '添加课程'" width="640px">
@@ -374,7 +358,7 @@ function byDay(d) {
 // ---- 待办叠加（与课程并存，不参与 gridLayout 并排） ----
 const showTodos = ref(true)
 const todoPop = reactive({ open: false, id: null, title: '', due: '' })
-const todoAdd = reactive({ open: false, saving: false, title: '', due: '' })
+
 
 function toMin(t) { const [H, M] = String(t).split(':').map(Number); return (H || 0) * 60 + (M || 0) }
 
@@ -454,50 +438,6 @@ function gotoTodoPage() {
   router.push('/todo')
 }
 
-function weekdayDate(d) {
-  const base = new Date(`${dateParam()}T00:00:00`)
-  const day = base.getDay() === 0 ? 7 : base.getDay()
-  const monday = new Date(base)
-  monday.setDate(base.getDate() - (day - 1))
-  const t = new Date(monday)
-  t.setDate(monday.getDate() + (d - 1))
-  const p = n => String(n).padStart(2, '0')
-  return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`
-}
-
-function onEmptyContext(d, e) {
-  const rect = e.currentTarget.getBoundingClientRect()
-  const idx = Math.max(0, Math.min(periodsList.value.length - 1, Math.floor((e.clientY - rect.top) / rowH)))
-  const W = 148, H = 44
-  ctxMenu.show = true
-  ctxMenu.mode = 'add-todo'
-  ctxMenu.course = null
-  ctxMenu.weekday = d
-  ctxMenu.idx = idx
-  ctxMenu.x = Math.min(e.clientX, Math.max(8, window.innerWidth - W - 8))
-  ctxMenu.y = Math.min(e.clientY, Math.max(8, window.innerHeight - H - 8))
-}
-
-function ctxAddTodoHere() {
-  const d = ctxMenu.weekday
-  const idx = ctxMenu.idx
-  closeCtx()
-  if (!d) return
-  todoAdd.title = ''
-  todoAdd.due = `${weekdayDate(d)} ${periodsList.value[idx]?.start || '08:00'}`
-  todoAdd.open = true
-}
-
-async function saveTodoHere() {
-  if (!todoAdd.title.trim()) return ElMessage.warning('请填写待办内容')
-  todoAdd.saving = true
-  try {
-    await post('/api/todo/todos', { title: todoAdd.title.trim(), due_at: todoAdd.due })
-    todoAdd.open = false
-    ElMessage.success('已添加待办')
-    loadWeek()
-  } finally { todoAdd.saving = false }
-}
 
 const coursesRaw = ref([])
 async function loadCoursesRaw() {
@@ -516,7 +456,7 @@ function onDragOverCol(d, e) {
   dropCell.idx = idx
 }
 
-const ctxMenu = reactive({ show: false, x: 0, y: 0, course: null, mode: 'course', weekday: null, idx: 0 })
+const ctxMenu = reactive({ show: false, x: 0, y: 0, course: null })
 
 function onCardContext(c, e) {
   e.stopPropagation()
@@ -526,7 +466,7 @@ function onCardContext(c, e) {
   ctxMenu.x = Math.min(e.clientX, Math.max(8, window.innerWidth - W - 8))
   ctxMenu.y = Math.min(e.clientY, Math.max(8, window.innerHeight - H - 8))
   ctxMenu.course = c
-  ctxMenu.mode = 'course'
+
 }
 
 function closeCtx() { ctxMenu.show = false }
