@@ -54,9 +54,9 @@
       <span>拖动贴纸摆放到喜欢的位置，点右上角「完成」退出</span>
       <div class="sticker-tip__actions">
         <el-button size="small" type="primary" @click="openAdd">＋ 添加贴纸</el-button>
-        <el-popover v-model:visible="emojiOpen" placement="bottom" :width="300" trigger="click">
+        <el-popover :visible="emojiOpen" placement="bottom" :width="300" :teleported="false" trigger="click">
           <template #reference>
-            <el-button size="small" @click="emojiOpen = true">😀 表情</el-button>
+            <el-button size="small" @click.stop="emojiOpen = !emojiOpen">😀 表情</el-button>
           </template>
           <div class="emoji-grid">
             <button
@@ -69,6 +69,7 @@
             >{{ e }}</button>
           </div>
         </el-popover>
+        <el-button size="small" type="primary" @click="finishEdit">✓ 完成</el-button>
       </div>
     </div>
 
@@ -902,7 +903,7 @@ onMounted(load)
 .home.is-editing .overview { position: relative; z-index: 60; }
 .sticker-tip {
   position: relative;
-  z-index: 60;
+  z-index: 70;
   margin: calc(var(--s-4) * -1) 0 var(--s-4);
   padding: 8px 12px;
   border-radius: var(--r-sm);

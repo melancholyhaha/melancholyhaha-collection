@@ -111,28 +111,28 @@
     <section class="card">
       <div class="card-title">
         <span>记录健康指标</span>
-        <span class="muted" v-if="asrConfigured">支持语音：点麦克风说“135 85”</span>
+
       </div>
       <div class="vital-form">
         <div class="vital-item">
           <label>血压（收缩/舒张）</label>
           <div class="vital-input">
             <el-input v-model="vital.bp" placeholder="如 135/85" size="large" @focus="focusField = 'bp'" />
-            <VoiceInput v-if="asrConfigured" circle @result="t => onVoice(t, 'bp')" />
+            <VoiceInput  circle @result="t => onVoice(t, 'bp')" />
           </div>
         </div>
         <div class="vital-item">
           <label>血糖（mmol/L）</label>
           <div class="vital-input">
             <el-input v-model="vital.sugar" placeholder="如 6.5" size="large" />
-            <VoiceInput v-if="asrConfigured" circle @result="t => onVoice(t, 'sugar')" />
+            <VoiceInput  circle @result="t => onVoice(t, 'sugar')" />
           </div>
         </div>
         <div class="vital-item">
           <label>心率（次/分）</label>
           <div class="vital-input">
             <el-input v-model="vital.heart" placeholder="如 76" size="large" />
-            <VoiceInput v-if="asrConfigured" circle @result="t => onVoice(t, 'heart')" />
+            <VoiceInput  circle @result="t => onVoice(t, 'heart')" />
           </div>
         </div>
         <el-date-picker v-model="vital.date" type="date" value-format="YYYY-MM-DD" size="large" style="width: 170px" />
@@ -318,7 +318,7 @@ const photoDataUrl = ref('')
 const photoNote = ref('')
 const apptForm = reactive({ title: '', at: '' })
 const appointments = ref([])
-const asrConfigured = ref(false)
+
 const contacts = ref([])
 const contactForm = reactive({ name: '', phone: '' })
 const stepsForm = reactive({ date: todayLocal(), steps: null, sleep_hours: null })
@@ -583,10 +583,7 @@ onMounted(async () => {
   offTheme = onThemeChange(redrawCharts)
   loadAll()
   window.addEventListener('resize', onResize)
-  try {
-    const s = await get('/api/settings')
-    asrConfigured.value = !!String(s.asrKey || '').trim()
-  } catch { asrConfigured.value = false }
+
 })
 onUnmounted(() => {
   if (typeof offTheme === 'function') offTheme()

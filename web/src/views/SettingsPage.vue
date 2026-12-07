@@ -28,9 +28,7 @@
             <el-form-item label="模型名">
               <el-input v-model="f.aiModel" placeholder="glm-4v-flash" />
             </el-form-item>
-            <el-form-item label="语音转写 Key">
-              <el-input v-model="f.asrKey" type="password" show-password placeholder="可选，用于家人页语音转写" />
-            </el-form-item>
+
             <el-form-item>
               <div class="form-actions">
                 <el-button type="primary" :loading="testing" @click="onTest">测试连接</el-button>
@@ -460,7 +458,7 @@ function applyPeriods() {
 }
 
 const TAB_FIELDS = {
-  ai: ['aiBaseUrl', 'aiKey', 'aiModel', 'asrKey'],
+  ai: ['aiBaseUrl', 'aiKey', 'aiModel'],
   term: ['semesterStart'],
   notify: ['leadMinutes', 'ddlRedHours', 'gameBudgetMinutes', 'medReminderOn'],
   me: ['userName', 'heightCm', 'weightKg', 'gpaScale', 'gpaTarget', 'dietMode'],
@@ -473,7 +471,7 @@ async function saveTab(name) {
   const payload = {}
   for (const k of TAB_FIELDS[name] || []) {
     // 掩码防护：未修改的密钥（含 ****）不提交，避免覆盖真值
-    if ((k === 'aiKey' || k === 'asrKey') && String(f[k] || '').includes('****')) continue
+    if (k === 'aiKey' && String(f[k] || '').includes('****')) continue
     payload[k] = f[k]
   }
   await store.save(payload)

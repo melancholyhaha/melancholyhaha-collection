@@ -724,7 +724,7 @@ test('L3: 设置页每个 tab 保存键只保存本页字段', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/SettingsPage.vue', 'utf8')
   assert.ok(/const TAB_FIELDS = \{/.test(src), '应有按 tab 的字段映射')
-  assert.ok(/ai: \['aiBaseUrl', 'aiKey', 'aiModel', 'asrKey'\]/.test(src), 'AI tab 字段集')
+  assert.ok(/ai: \['aiBaseUrl', 'aiKey', 'aiModel'\]/.test(src), 'AI tab 字段集（语音密钥已下线）')
   assert.ok(/notify: \['leadMinutes', 'ddlRedHours', 'gameBudgetMinutes', 'medReminderOn'\]/.test(src), '提醒 tab 字段集')
   assert.ok(/async function saveTab\(name\) \{[\s\S]*?for \(const k of TAB_FIELDS\[name\] \|\| \[\]\) \{[\s\S]*?payload\[k\] = f\[k\]/.test(src), '保存键只收集本 tab 字段')
   assert.ok(!/@click="save"/.test(src), '不应再有全量保存按钮')
@@ -1237,14 +1237,12 @@ test('R6: 待办防重复提交（client_id 幂等）', async () => {
   assert.equal(r3.duplicated, undefined)
   await del(`/api/todo/todos/${r1.id}`)
   await del(`/api/todo/todos/${r3.id}`)
-  // 前端结构断言
+  // 前端结构断言：语音仅原生，不再有服务端录音回落
   const fs2 = await import('node:fs')
   const src = fs2.readFileSync('web/src/components/VoiceInput.vue', 'utf8')
-  assert.ok(src.includes('MediaRecorder'), '应有服务端录音降级')
-  assert.ok(src.includes('未配置语音识别密钥'), '空密钥应有明确提示')
-  assert.ok(src.includes('startServerRecording'), '应有服务端转写降级')
-  assert.ok(src.includes("e.error === 'network'"), '原生 network 失败应自动降级')
-  await put('/api/settings', { asrKey: '' })
+  assert.ok(!src.includes('MediaRecorder'), '不应再有服务端录音')
+  assert.ok(!src.includes('/api/ai/asr'), '不应再调用 ASR 接口')
+  assert.ok(src.includes('SpeechRecognition'), '应只保留浏览器原生识别')
 })
 
 test('S4: 校园卡余额链式计算与手动修正', async () => {
@@ -1302,27 +1300,16 @@ test('V3: familyMembers 双重编码迁移修正', async () => {
   assert.deepEqual(JSON.parse(after.value), ['爸爸'], '双重编码应修正为单层数组')
   mem.close()
 })
-test('S1: asr 降级通道与空密钥提示', async () => {
-  await put('/api/settings', { aiKey: 'x', asrKey: '' })
-  const r1 = await post('/api/ai/asr', { audio: 'data:audio/webm;base64,AAAA' })
-  assert.equal(r1.status, 400)
-  const e1 = await r1.json()
-  assert.ok(e1.error.includes('语音识别密钥'), e1.error)
-  await put('/api/settings', { asrKey: 'test-key' })
-  const r2 = await post('/api/ai/asr', { mime: 'audio/webm' })
-  assert.equal(r2.status, 400)
-  const e2 = await r2.json()
-  assert.ok(e2.error.includes('缺少音频数据'), e2.error)
-  const r3 = await post('/api/ai/asr', { audio: '不是base64', mime: 'audio/webm' })
-  assert.equal(r3.status, 400)
-  // 前端降级链结构断言
+test('S1: 语音转写密钥与 ASR 接口已下线', async () => {
   const fs2 = await import('node:fs')
-  const src = fs2.readFileSync('web/src/components/VoiceInput.vue', 'utf8')
-  assert.ok(src.includes('MediaRecorder'), '应有服务端录音降级')
-  assert.ok(src.includes('未配置语音识别密钥'), '空密钥应有明确提示')
-  assert.ok(src.includes('startServerRecording'), '应有服务端转写降级')
-  assert.ok(src.includes("e.error === 'network'"), '原生 network 失败应自动降级')
-  await put('/api/settings', { asrKey: '' })
+  const ai = fs2.readFileSync('server/routes/ai.js', 'utf8')
+  assert.ok(!/router\.post\('\/asr'/.test(ai), '后端不应再有 /api/ai/asr 路由')
+  assert.ok(!/asrKey/.test(ai), '后端不应再引用 asrKey')
+  const set = fs2.readFileSync('server/routes/settings.js', 'utf8')
+  assert.ok(!/asrKey/.test(set), '设置白名单不应再有 asrKey')
+  const vi = fs2.readFileSync('web/src/components/VoiceInput.vue', 'utf8')
+  assert.ok(vi.includes('SpeechRecognition'), '前端只保留原生识别')
+  assert.ok(!vi.includes('asrKey'), '前端不应再读 asrKey')
 })
 test('S2: 情绪曲线 y 轴标签渲染配置', async () => {
   const fs2 = await import('node:fs')
@@ -1467,17 +1454,16 @@ test('X2: 开发备注不外漏（二期提供已删）', async () => {
   assert.equal(offenders.length, 0, 'web/src 模板不应残留二期备注：' + JSON.stringify(offenders.slice(0, 3)))
 })
 
-test('X3: 语音 A 方案（asrKey 空时隐藏麦克风与设置项）', async () => {
+test('X3: 语音只走浏览器原生（不支持则隐藏按钮）', async () => {
   const fs2 = await import('node:fs')
   const fam = fs2.readFileSync('web/src/views/FamilyPage.vue', 'utf8')
-  assert.ok(fam.includes('asrConfigured'), '家人页应有语音配置状态')
-  assert.ok((fam.match(/v-if="asrConfigured"/g) || []).length >= 3, '三个麦克风应按配置条件渲染')
-  assert.ok(fam.includes("s.asrKey"), '挂载时应读取 asrKey 判断')
+  assert.ok(!fam.includes('asrConfigured'), '家人页不应再按密钥配置条件渲染')
+  assert.ok((fam.match(/<VoiceInput/g) || []).length >= 3, '三个麦克风仍挂载')
   const set = fs2.readFileSync('web/src/views/SettingsPage.vue', 'utf8')
-  assert.ok(!set.includes('语音识别 Key'), '设置页不应再有语音识别 Key 输入项')
-  assert.ok(set.includes('audio/transcriptions'), '语音说明应与实际实现一致')
+  assert.ok(!set.includes('语音转写 Key'), '设置页不应再有语音转写 Key 输入项')
   const vi = fs2.readFileSync('web/src/components/VoiceInput.vue', 'utf8')
-  assert.ok(vi.includes('未配置语音识别密钥'), 'VoiceInput 保留空密钥防御提示')
+  assert.ok(/v-if="supported"/.test(vi), '不支持的浏览器应隐藏按钮')
+  assert.ok(!vi.includes('MediaRecorder'), '不应再有录音回落')
 })
 test('W3: dashboard list 排除正在上的课', async () => {
   const p = n => String(n).padStart(2, '0')
@@ -1503,12 +1489,10 @@ test('W3: dashboard list 排除正在上的课', async () => {
 test('Y1: settings 密钥脱敏与掩码防护', async () => {
   const realKey = 'sk-ws-H.XDDXRLH.fAu7.MEYCIQDkzGq-lj7ydYfkVSTKpt-UQsAE5nKbWIxmSbIquiCjSwIhAI2nR9ZcLkj6sWhJuGUc7RJEYa9qfeO-yxy36-La7Or5'
   const expectAi = realKey.slice(0, 6) + '****' + realKey.slice(-4)
-  await put('/api/settings', { aiKey: realKey, asrKey: 'asr-test-12345678' })
-  const expectAsr = 'asr-test-12345678'.slice(0, 6) + '****' + 'asr-test-12345678'.slice(-4)
+  await put('/api/settings', { aiKey: realKey })
   // GET 脱敏
   const s = await j(await fetch(`${base}/api/settings`))
   assert.equal(s.aiKey, expectAi, 'aiKey 应显示前6后4掩码')
-  assert.equal(s.asrKey, expectAsr, 'asrKey 应显示前6后4掩码')
   assert.ok(!JSON.stringify(s).includes(realKey), 'GET 不应含完整 key')
   // PUT 掩码 → 库不变
   await put('/api/settings', { aiKey: expectAi })
@@ -1661,12 +1645,11 @@ test('Y3: 手机端三处（设置 tab 横滑/习惯行纵排/三餐卡单列+�
   assert.ok(/\.meal-actions \{ flex-wrap: wrap; \}/.test(diet), '三餐行应允许换行')
   assert.ok(/\.meal-select \{ flex: 1 1 100%; \}/.test(diet), '食物选择器应独占一行（+ 按钮不超出屏幕）')
 })
-test('X4: 「支持语音」文案条件渲染（asrKey 空时整句不渲染）', async () => {
+test('X4: 「支持语音」文案已下线（麦克风自带说明）', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/FamilyPage.vue', 'utf8')
-  assert.ok(/<span class="muted" v-if="asrConfigured">支持语音：点麦克风说“135 85”<\/span>/.test(src), '支持语音说明应随 asrConfigured 条件渲染')
-  assert.ok(!/<span class="muted">支持语音/.test(src), '不应再有无条件的支持语音说明')
-  assert.ok(/asrConfigured\.value = \!\!String\(s\.asrKey \|\| ''\)\.trim\(\)/.test(src), 'asrKey 判空应按非空字符串（兼容 Y1 掩码）')
+  assert.ok(!/支持语音/.test(src), '不应再按密钥条件显示支持语音文案')
+  assert.ok(!/asrConfigured/.test(src), '不应再有 asrKey 配置判断')
 })
 test('Z6: 番茄钟未开始时不显示「放弃」按钮', async () => {
   const fs = await import('node:fs')
@@ -2044,7 +2027,7 @@ test('I16: emoji 预设面板（20 个预设 + 点击添加 + 上限拦截）', 
   const items = m[1].split(',').map(x => x.trim()).filter(Boolean)
   assert.ok(items.length >= 12, `预设表情应足够多：${items.length}`)
   assert.ok(/const emojiOpen = ref\(false\)/.test(src), '应有面板开关')
-  assert.ok(/<el-popover v-model:visible="emojiOpen"/.test(src), '表情面板用 popover')
+  assert.ok(/<el-popover :visible="emojiOpen"/.test(src), '表情面板用 popover（受控开关）')
   assert.ok(/v-for="e in EMOJI_PRESET"/.test(src), '应遍历预设表情')
   assert.ok(/async function addEmoji\(emoji\)/.test(src), '应有添加表情函数')
   assert.ok(/kind: 'emoji', emoji, x, y, w: 72/.test(src), '应以 emoji 类型提交')
@@ -2110,13 +2093,13 @@ test('I19: 编辑态工具条位于贴纸层之上（按钮可点击）', async 
   const tip = src.match(/\.sticker-tip \{([^}]*)\}/)
   assert.ok(tip, '应有 .sticker-tip 样式')
   assert.ok(/position: relative/.test(tip[1]), 'sticker-tip 应为定位元素')
-  assert.ok(/z-index: 60/.test(tip[1]), 'sticker-tip 层级应高于贴纸层')
+  assert.ok(/z-index: 70/.test(tip[1]), 'sticker-tip 层级应高于贴纸层与 emoji 面板')
   const layer = src.match(/\.sticker-layer\.editing \{([^}]*)\}/)
   assert.ok(layer, '应有编辑态贴纸层样式')
   assert.ok(/z-index: 50/.test(layer[1]), '贴纸层保持 z-index 50')
   assert.ok(/pointer-events: auto/.test(layer[1]), '贴纸层仍整屏接管指针')
   assert.ok(/@click="openAdd"/.test(src), '添加入口仍绑定 openAdd')
-  assert.ok(/@click="emojiOpen = true"/.test(src), '表情入口仍可点击')
+  assert.ok(/:visible="emojiOpen"/.test(src) && /@click\.stop="emojiOpen = !emojiOpen"/.test(src), '表情面板由 reference 手动开关')
 })
 test('I20: 首页初始化互不影响（allSettled + 三个模块兜底）', async () => {
   const fs = await import('node:fs')

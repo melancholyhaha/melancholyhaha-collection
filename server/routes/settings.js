@@ -37,7 +37,7 @@ export const SETTINGS_DEFAULTS = {
   aiBaseUrl: 'https://open.bigmodel.cn/api/paas/v4',
   aiKey: '',
   aiModel: 'glm-4v-flash',
-  asrKey: '',
+
   momHospitals: '',
   momMeds: '',
   homeCards: '',
@@ -96,7 +96,7 @@ const SETTING_RULES = {
   }
 }
 
-const MASK_KEYS = ['aiKey', 'asrKey']
+const MASK_KEYS = ['aiKey']
 function maskKey(v) {
   const s = String(v || '')
   if (s.length < 12) return s ? '****' : ''
@@ -125,7 +125,7 @@ router.put('/', (req, res) => {
   for (const [k, v] of Object.entries(body)) {
     if (!(k in SETTINGS_DEFAULTS)) continue
     // 掩码防护：前端未修改密钥时提交的是掩码（含 ****），跳过该字段避免覆盖真值
-    if ((k === 'aiKey' || k === 'asrKey') && String(v || '').includes('****')) continue
+    if (k === 'aiKey' && String(v || '').includes('****')) continue
     let val = v
     const rule = SETTING_RULES[k]
     if (rule) {
