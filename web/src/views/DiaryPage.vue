@@ -232,7 +232,7 @@ onUnmounted(() => {
   line-height: 1;
   cursor: pointer;
   opacity: .45;
-  transition: all var(--t-fast);
+  transition: opacity var(--t-fast), background-color var(--t-fast), border-color var(--t-fast);
 }
 .mood:hover { opacity: .8; background: var(--bg-hover); }
 .mood.is-on {

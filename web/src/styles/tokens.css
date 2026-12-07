@@ -76,6 +76,15 @@
   /* --- 布局 --- */
   --aside-w: 210px;
   --aside-w-rail: 64px;
+
+  /* --- 玻璃皮肤（仅 [data-skin="glass"] 覆盖层使用，classic 不读）--- */
+  --glass-card: rgba(255, 255, 255, .46);
+  --glass-edge: rgba(255, 255, 255, .62);
+  --glass-sidebar: rgba(255, 255, 255, .34);
+  --glass-blur: 30px;
+  --glass-blur-float: 34px;
+  --glass-dim: .55;
+  --glass-radius: 20px;
 }
 
 html.dark {
@@ -101,8 +110,13 @@ html.dark {
   --warn-50:   #2A2313;
   --danger-50: #2A1618;
 
-  --sh-card: 0 1px 2px rgba(0, 0, 0, .30);
-  --sh-pop:  0 8px 24px rgba(0, 0, 0, .45);
+--sh-card: 0 1px 2px rgba(0, 0, 0, .30);
+  --sh-pop: 0 8px 24px rgba(0, 0, 0, .45);
+
+  --glass-card: rgba(255, 255, 255, .075);
+  --glass-edge: rgba(255, 255, 255, .13);
+  --glass-sidebar: rgba(255, 255, 255, .06);
+  --glass-dim: .62;
 }
 
 /* 大字模式沿用（1.5 倍可读性适配） */

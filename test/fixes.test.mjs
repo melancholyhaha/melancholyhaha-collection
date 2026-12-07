@@ -2333,3 +2333,74 @@ test('I25: 待办完成历史（日历打点 + 当天明细 + 旧数据补写 + 
   assert.ok(/逾期完成/.test(src), '逾期记录应显示逾期完成')
   assert.ok(/这天没有完成待办/.test(src), '无记录应有空状态')
 })
+test('T1: 主题系统（skin 双轴 / 玻璃覆盖 / 壁纸接口与面板）', async () => {
+  const fs = await import('node:fs')
+  const body = o => ({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) })
+
+  const s = await j(await fetch(`${base}/api/settings`))
+  assert.equal(s.skin, 'classic', '默认风格应为 classic（不动现有外观）')
+  assert.equal(s.wallpaperId, '', '默认背景为纯色')
+  assert.equal(s.wallpaperBlur, 30, '默认模糊 30')
+  assert.equal(s.wallpaperDim, 55, '默认淡化 55')
+
+  assert.equal((await fetch(`${base}/api/settings`, body({ skin: 'glass' }))).status, 200, 'glass 应可保存')
+  const sg = await j(await fetch(`${base}/api/settings`))
+  assert.equal(sg.skin, 'glass', '风格应持久化')
+  assert.equal((await fetch(`${base}/api/settings`, body({ skin: 'neon' }))).status, 400, '非法风格应 400')
+  assert.equal((await fetch(`${base}/api/settings`, body({ wallpaperBlur: 61 }))).status, 400, '模糊超范围应 400')
+  assert.equal((await fetch(`${base}/api/settings`, body({ wallpaperDim: 81 }))).status, 400, '淡化超范围应 400')
+  assert.equal((await fetch(`${base}/api/settings`, body({ wallpaperId: '../x' }))).status, 400, '非法背景标识应 400')
+  assert.equal((await fetch(`${base}/api/settings`, body({ wallpaperDark: 'yes' }))).status, 400, '非布尔应 400')
+  await fetch(`${base}/api/settings`, body({ skin: 'classic' }))
+
+  const path = await import('node:path')
+  const info = await j(await fetch(`${base}/api/settings/info`))
+  const wpFile = path.join(info.uploadsDir, 'wallpaper', 'custom.webp')
+
+  const fd = new FormData()
+  fd.append('file', new Blob([fs.readFileSync('web/public/wallpapers/preset-3-green.webp')], { type: 'image/webp' }), 'w.webp')
+  const up = await fetch(`${base}/api/wallpaper`, { method: 'POST', body: fd })
+  assert.equal(up.status, 200, 'webp 应上传成功')
+  assert.equal((await up.json()).url, '/uploads/wallpaper/custom.webp', '应返回固定路径')
+  assert.ok(fs.existsSync(wpFile), '文件应落盘')
+  assert.equal((await fetch(`${base}/uploads/wallpaper/custom.webp`)).status, 200, '背景应可静态访问')
+
+  const bad = new FormData()
+  bad.append('file', new Blob(['x'], { type: 'text/plain' }), 'a.txt')
+  assert.equal((await fetch(`${base}/api/wallpaper`, { method: 'POST', body: bad })).status, 400, '非图片应 400')
+
+  assert.equal((await fetch(`${base}/api/wallpaper`, { method: 'DELETE' })).status, 200, '删除应成功')
+  assert.ok(!fs.existsSync(wpFile), '删除后文件应不存在')
+
+  const html = fs.readFileSync('web/index.html', 'utf8')
+  assert.ok(/data-skin="classic" data-mode="dark"/.test(html), 'html 应有默认双轴属性')
+  assert.ok(/localStorage\.getItem\('lm-skin'\)/.test(html), '首帧应预置 skin（防闪）')
+  assert.ok(/backdrop-filter: blur\(var\(--glass-blur/.test(html), '必须有内联标准属性兜底（构建压缩会丢无前缀版本）')
+
+  const glass = fs.readFileSync('web/src/styles/glass.css', 'utf8')
+  assert.ok(/html\[data-skin="glass"\] \.sidebar::before/.test(glass), '侧栏玻璃选择器要压过组件 scoped')
+  assert.ok(glass.includes('[data-skin="glass"]'), '玻璃规则必须带 skin 前缀')
+  assert.ok(/@media print/.test(glass), '应有打印降级')
+  assert.ok(/max-width: 767px/.test(glass), '应有手机降级')
+
+  const app = fs.readFileSync('web/src/App.vue', 'utf8')
+  assert.ok(/class="wallpaper-layer"/.test(app), '背景层应常驻 DOM（不用 v-if）')
+  assert.ok(/id="lg-refract"/.test(app), '应有折射滤镜定义')
+
+  const store = fs.readFileSync('web/src/stores/settings.js', 'utf8')
+  assert.ok(/root\.dataset\.skin = this\.skin/.test(store), '切风格只改 html 属性')
+  assert.ok(/applyWallpaper\(this\.s\)/.test(store), '设置应用时同步背景变量')
+
+  const setPage = fs.readFileSync('web/src/views/SettingsPage.vue', 'utf8')
+  assert.ok(/value="glass">玻璃/.test(setPage), '设置页应有玻璃选项')
+  assert.ok(/WALLPAPER_PRESETS/.test(setPage) && /wp-thumb/.test(setPage), '应有背景图面板')
+  assert.ok(/@change="onSkin"/.test(setPage), '切风格应即时保存')
+
+  const { readdirSync, statSync } = fs
+  const walk = d => readdirSync(d).flatMap(n => {
+    const p = `${d}/${n}`
+    return statSync(p).isDirectory() ? walk(p) : (/\.(vue|css)$/.test(n) ? [p] : [])
+  })
+  const offenders = walk('web/src').filter(p => /transition:\s*all/.test(fs.readFileSync(p, 'utf8')))
+  assert.deepEqual(offenders, [], '全站禁止 transition: all（玻璃切换会卡成幻灯片）')
+})

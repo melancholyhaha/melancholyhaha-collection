@@ -23,6 +23,7 @@ import collectionsRoutes from './routes/collections.js'
 import searchRoutes from './routes/search.js'
 import stickersRoutes from './routes/stickers.js'
 import agendaRoutes from './routes/agenda.js'
+import wallpaperRoutes from './routes/wallpaper.js'
 
 export function createApp() {
   const app = express()
@@ -50,6 +51,7 @@ export function createApp() {
   app.use('/api/search', searchRoutes)
   app.use('/api/stickers', stickersRoutes)
   app.use('/api/agenda', agendaRoutes)
+  app.use('/api/wallpaper', wallpaperRoutes)
   app.use('/uploads', express.static(UPLOADS_DIR))
 
   const dist = path.join(ROOT, 'web', 'dist')

@@ -214,6 +214,60 @@
 
           <div class="card-list__item setting-row">
             <div class="setting-row__text">
+              <div class="setting-row__label">风格</div>
+              <div class="setting-row__desc">经典保持原样；玻璃为液态透明质感，可选背景图</div>
+            </div>
+            <el-radio-group v-model="f.skin" @change="onSkin">
+              <el-radio-button value="classic">经典</el-radio-button>
+              <el-radio-button value="glass">玻璃</el-radio-button>
+            </el-radio-group>
+          </div>
+
+          <div class="wp-block">
+            <div class="wp-head">
+              <span class="wp-head__title">背景图</span>
+              <el-button text size="small" @click="resetWallpaper">恢复默认</el-button>
+            </div>
+            <p class="wp-desc">用于承载玻璃效果，建议选低对比的图；经典风格下不显示</p>
+            <div class="wp-grid">
+              <button
+                v-for="p in WALLPAPER_PRESETS"
+                :key="p.id"
+                type="button"
+                class="wp-thumb"
+                :class="{ 'is-on': f.wallpaperId === p.id }"
+                @click="pickWallpaper(p.id)"
+              >
+                <img :src="p.src" :alt="p.name" />
+                <span class="wp-thumb__name">{{ p.name }}</span>
+              </button>
+              <button
+                type="button"
+                class="wp-thumb wp-thumb--plain"
+                :class="{ 'is-on': !f.wallpaperId }"
+                @click="pickWallpaper('')"
+              >纯色</button>
+              <DropUpload accept="image/*" class="wp-thumb wp-thumb--add" @file="onWallpaperFile" @bad="onWallpaperBad">
+                <div class="wp-add">{{ uploading ? '处理中…' : '＋ 上传' }}</div>
+              </DropUpload>
+            </div>
+            <div class="wp-sliders">
+              <div class="wp-slider">
+                <span class="wp-slide-label">模糊</span>
+                <el-slider v-model="f.wallpaperBlur" :min="0" :max="60" :show-tooltip="false" @input="previewWallpaper" @change="saveWallpaperNum" />
+                <span class="wp-val">{{ f.wallpaperBlur }}px</span>
+              </div>
+              <div class="wp-slider">
+                <span class="wp-slide-label">淡化</span>
+                <el-slider v-model="f.wallpaperDim" :min="0" :max="80" :show-tooltip="false" @input="previewWallpaper" @change="saveWallpaperNum" />
+                <span class="wp-val">{{ f.wallpaperDim }}%</span>
+              </div>
+            </div>
+            <p class="wp-note">图片只存在本机 data 目录，不上传任何服务器</p>
+          </div>
+
+          <div class="card-list__item setting-row">
+            <div class="setting-row__text">
               <div class="setting-row__label">大字模式</div>
               <div class="setting-row__desc">字号 ×1.5、按钮加大，切换后立即保存</div>
             </div>
@@ -333,6 +387,8 @@ import DataList from '../components/DataList.vue'
 import { useBreakpoint } from '../composables/useBreakpoint'
 import { useSettingsStore } from '../stores/settings'
 import { get, post, put, del } from '../api'
+import { WALLPAPER_PRESETS, applyWallpaper } from '../composables/useWallpaper'
+import { compressWallpaper } from '../utils/wallpaper-image'
 import { toMemberArray } from '../utils/member.js'
 import DropUpload from '../components/DropUpload.vue'
 
@@ -409,7 +465,7 @@ const TAB_FIELDS = {
   notify: ['leadMinutes', 'ddlRedHours', 'gameBudgetMinutes', 'medReminderOn'],
   me: ['userName', 'heightCm', 'weightKg', 'gpaScale', 'gpaTarget', 'dietMode'],
   mom: ['momHospitals', 'momMeds'],
-  ui: ['theme'],
+  ui: ['theme', 'skin'],
   periods: ['periods']
 }
 
@@ -426,6 +482,46 @@ async function saveTab(name) {
 
 function onTheme(v) {
   store.save({ theme: v })
+}
+
+function onSkin(v) {
+  store.save({ skin: v })
+}
+
+// ---- 背景图（只改 CSS 变量，不碰 DOM）----
+const uploading = ref(false)
+function previewWallpaper() { applyWallpaper(f) }
+function saveWallpaperNum() {
+  store.save({ wallpaperBlur: Number(f.wallpaperBlur), wallpaperDim: Number(f.wallpaperDim) })
+    .catch(() => ElMessage.error('背景参数没保存成功'))
+}
+async function pickWallpaper(id) {
+  f.wallpaperId = id
+  applyWallpaper(f)
+  try { await store.save({ wallpaperId: id }) } catch { ElMessage.error('背景没保存成功') }
+}
+function onWallpaperBad() { ElMessage.error('只支持 jpg / png / webp 图片') }
+async function onWallpaperFile(file) {
+  if (!file) return
+  uploading.value = true
+  try {
+    const blob = await compressWallpaper(file)
+    const fd = new FormData()
+    fd.append('file', blob, 'wallpaper.webp')
+    await post('/api/wallpaper', fd)
+    f.wallpaperId = 'custom'
+    applyWallpaper(f)
+    await store.save({ wallpaperId: 'custom' })
+    ElMessage.success('背景已更新')
+  } catch {
+    ElMessage.error('图片处理失败，换一张试试')
+  } finally {
+    uploading.value = false
+  }
+}
+async function resetWallpaper() {
+  try { await del('/api/wallpaper') } catch { /* 文件可能不存在 */ }
+  await pickWallpaper('preset-1')
 }
 
 async function saveSwitch(key) {
@@ -666,6 +762,39 @@ async function doReset() {
 
 .mono { font-family: Consolas, monospace; font-size: var(--fs-12); color: var(--text-2); word-break: break-all; }
 .dialog-text { margin-top: 0; font-size: var(--fs-14); color: var(--text-2); }
+
+/* ---------- 背景图面板 ---------- */
+.wp-block { margin-top: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--border); }
+.wp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s-1); }
+.wp-head__title { font-size: var(--fs-13); font-weight: 600; color: var(--text-2); }
+.wp-desc { margin: 0 0 var(--s-3); font-size: var(--fs-12); color: var(--text-3); }
+.wp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+.wp-thumb {
+  position: relative; display: block; width: 100%; padding: 0;
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  overflow: hidden; background: var(--bg-subtle); cursor: pointer;
+  font: inherit; color: inherit;
+}
+.wp-thumb img { display: block; width: 100%; height: 68px; object-fit: cover; }
+.wp-thumb__name { display: block; padding: 4px 0; font-size: var(--fs-11); color: var(--text-2); text-align: center; }
+.wp-thumb.is-on { border: 2px solid var(--brand-500); }
+.wp-thumb.is-on::after {
+  content: '✓'; position: absolute; right: 4px; top: 4px;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--brand-500); color: #fff;
+  font-size: 11px; line-height: 16px; text-align: center;
+}
+.wp-thumb--plain, .wp-thumb--add {
+  height: 92px; display: flex; align-items: center; justify-content: center;
+  border-style: dashed; font-size: var(--fs-12); color: var(--text-2);
+}
+.wp-add { font-size: var(--fs-12); color: var(--text-3); }
+.wp-sliders { display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-4); }
+.wp-slider { display: flex; align-items: center; gap: var(--s-3); font-size: var(--fs-12); color: var(--text-2); }
+.wp-slide-label { flex: 0 0 28px; }
+.wp-slider .el-slider { flex: 1; }
+.wp-val { flex: 0 0 44px; text-align: right; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.wp-note { margin: var(--s-3) 0 0; font-size: var(--fs-11); color: var(--text-3); }
 
 @media (max-width: 767px) {
   .settings-form { max-width: none; padding: var(--s-4); border-radius: var(--r-md); }

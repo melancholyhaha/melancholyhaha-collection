@@ -1,0 +1,220 @@
+/* ============================================================
+   玻璃皮肤（glass）覆盖层
+   只在 <html data-skin="glass"> 下生效；classic 一个像素都不碰。
+   一切差异通过属性选择器表达，不重建任何 DOM。
+   ============================================================ */
+
+/* ---------- 背景层：永远在 DOM 里，classic 下不可见且不参与绘制 ---------- */
+.wallpaper-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background-image: var(--wp-image, none);
+  background-size: cover;
+  background-position: center;
+  filter: blur(var(--wp-blur, 30px));
+  transform: scale(1.06); /* 模糊会让四边半透明，放大避免露白边 */
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .3s;
+}
+[data-skin="glass"] .wallpaper-layer {
+  opacity: 1;
+  visibility: visible;
+  background-color: var(--wp-solid, #EDF0F5);
+}
+html[data-mode="dark"][data-skin="glass"] .wallpaper-layer { background-color: #0E1014; }
+
+.wallpaper-layer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, var(--wp-dim, .55));
+}
+html[data-mode="dark"] .wallpaper-layer::after {
+  background: rgba(0, 0, 0, calc(var(--wp-dim, .55) * .92));
+}
+
+/* ---------- 页面底透明，让背景透上来 ---------- */
+[data-skin="glass"],
+[data-skin="glass"] body,
+[data-skin="glass"] #app,
+[data-skin="glass"] .shell,
+[data-skin="glass"] .el-main {
+  background: transparent;
+}
+
+/* ---------- 卡片：伪元素两层（本体 + 边缘） ---------- */
+html[data-skin="glass"] .card,
+html[data-skin="glass"] .card-list__item,
+html[data-skin="glass"] .settings-form {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: var(--glass-radius);
+}
+html[data-skin="glass"] .card::before,
+html[data-skin="glass"] .card-list__item::before,
+html[data-skin="glass"] .settings-form::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass-card);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+}
+html[data-skin="glass"] .card::after,
+html[data-skin="glass"] .card-list__item::after,
+html[data-skin="glass"] .settings-form::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .70);
+}
+
+/* 卡片底部的页脚分隔线在玻璃上放宽一点透明度 */
+[data-skin="glass"] .card__foot,
+[data-skin="glass"] .card-title { border-color: rgba(255, 255, 255, .28); }
+
+/* ---------- 侧栏：整条玻璃（html 前缀压过组件 scoped 的同级选择器） ---------- */
+html[data-skin="glass"] .side,
+html[data-skin="glass"] .sidebar {
+  background-color: transparent !important;
+  border-right: 0 !important;
+}
+html[data-skin="glass"] .sidebar {
+  position: relative;
+  isolation: isolate;
+  border-radius: 0 22px 22px 0;
+}
+html[data-skin="glass"] .sidebar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass-sidebar);
+  backdrop-filter: blur(var(--glass-blur-float)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-float)) saturate(150%);
+}
+html[data-skin="glass"] .sidebar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  border: 1px solid rgba(255, 255, 255, .5);
+  box-shadow: 0 18px 44px -20px rgba(20, 30, 60, .35), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+html[data-skin="glass"] .sidebar .brand__name { color: var(--text-1); }
+
+/* ---------- 浮层：弹窗 / 下拉 / 菜单 ---------- */
+[data-skin="glass"] .el-dialog {
+  border-radius: 24px;
+  background: rgba(255, 255, 255, .72);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, .8);
+  box-shadow: 0 30px 70px -30px rgba(20, 30, 60, .5);
+}
+html[data-mode="dark"][data-skin="glass"] .el-dialog {
+  background: rgba(22, 26, 36, .80);
+  border-color: rgba(255, 255, 255, .10);
+}
+[data-skin="glass"] .el-overlay { background-color: rgba(16, 22, 40, .28); }
+
+[data-skin="glass"] .el-popper.is-light,
+[data-skin="glass"] .el-menu--popup,
+[data-skin="glass"] .el-dropdown__popper {
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, .85);
+  background: rgba(255, 255, 255, .90);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+}
+html[data-mode="dark"][data-skin="glass"] .el-popper.is-light,
+html[data-mode="dark"][data-skin="glass"] .el-menu--popup,
+html[data-mode="dark"][data-skin="glass"] .el-dropdown__popper {
+  background: rgba(24, 28, 38, .88);
+  border-color: rgba(255, 255, 255, .10);
+}
+
+/* 输入框 / 按钮在玻璃上给一点通透 */
+[data-skin="glass"] .el-input__wrapper,
+[data-skin="glass"] .el-select__wrapper,
+[data-skin="glass"] .el-textarea__inner {
+  background: rgba(255, 255, 255, .55);
+}
+html[data-mode="dark"][data-skin="glass"] .el-input__wrapper,
+html[data-mode="dark"][data-skin="glass"] .el-select__wrapper,
+html[data-mode="dark"][data-skin="glass"] .el-textarea__inner {
+  background: rgba(255, 255, 255, .06);
+}
+
+/* ---------- 表格透明 ---------- */
+[data-skin="glass"] .el-table { background: transparent; --el-table-border-color: rgba(120, 135, 170, .16); }
+[data-skin="glass"] .el-table th.el-table__cell { background: rgba(255, 255, 255, .5); }
+[data-skin="glass"] .el-table tr,
+[data-skin="glass"] .el-table td.el-table__cell { background: transparent; }
+
+/* ---------- 文字色：玻璃上更深/更浅，保证对比度 ---------- */
+[data-skin="glass"] {
+  --text-1: #141A2B;
+  --text-2: #414B63;
+  --text-3: #5E6A85;
+}
+html[data-mode="dark"][data-skin="glass"] {
+  --text-1: #EDF0F7;
+  --text-2: #AEB6C8;
+  --text-3: #78819A;
+}
+
+/* ---------- 过渡：只写具体属性，永不用 all ---------- */
+[data-skin="glass"] .card,
+[data-skin="glass"] .card-list__item,
+[data-skin="glass"] .sidebar {
+  transition: border-color var(--t-fast), box-shadow var(--t-fast), background-color var(--t-fast);
+}
+
+/* ---------- 手机端降级：模糊降档、侧栏关折射 ---------- */
+@media (max-width: 767px) {
+  [data-skin="glass"] {
+    --glass-blur: 10px;
+    --glass-blur-float: 12px;
+  }
+  [data-skin="glass"] .sidebar::before {
+    backdrop-filter: blur(12px) saturate(120%);
+    -webkit-backdrop-filter: blur(12px) saturate(120%);
+  }
+  [data-skin="glass"] .el-dialog {
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+  }
+}
+
+/* ---------- 打印：不出现黑块 ---------- */
+@media print {
+  .wallpaper-layer { display: none !important; }
+  [data-skin="glass"] .card,
+  [data-skin="glass"] .card-list__item {
+    background: #fff !important;
+    border: 1px solid #ddd !important;
+    box-shadow: none !important;
+  }
+  [data-skin="glass"] .card::before,
+  [data-skin="glass"] .card::after,
+  [data-skin="glass"] .card-list__item::before,
+  [data-skin="glass"] .card-list__item::after {
+    display: none !important;
+  }
+}
