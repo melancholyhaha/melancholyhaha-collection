@@ -81,6 +81,11 @@
           <template #default="{ row }">¥{{ row.amount }}</template>
         </el-table-column>
         <el-table-column prop="note" label="备注" />
+        <el-table-column label="来源" width="70">
+          <template #default="{ row }">
+            <span v-if="row.source === 'aa'" class="card__badge card__badge--brand">AA</span>
+          </template>
+        </el-table-column>
         <el-table-column label="" width="56" align="right">
           <template #default="{ row }">
             <el-dropdown trigger="click" @command="c => onRowCommand(c, row)">
@@ -109,7 +114,10 @@
               </template>
             </el-dropdown>
           </div>
-          <div class="card-sub muted fin-sub">{{ row.date }} · {{ row.category || '未分类' }}</div>
+          <div class="card-sub muted fin-sub">
+            {{ row.date }} · {{ row.category || '未分类' }}
+            <span v-if="row.source === 'aa'" class="card__badge card__badge--brand">AA</span>
+          </div>
         </template>
       </DataList>
     </div>

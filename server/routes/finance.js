@@ -132,13 +132,28 @@ router.post('/aa', (req, res) => {
   const { title, total, paid_by, members } = req.body || {}
   if (!title || !(total > 0) || !Array.isArray(members) || !members.length) return res.status(400).json({ error: '标题/总金额/参与人必填' })
   const settle = aaSettle(total, members)
-  const info = db.prepare('INSERT INTO aa_bills(title, total, paid_by, members, created_at) VALUES(?,?,?,?,?)')
-    .run(title, total, paid_by || members[0]?.name || '', JSON.stringify(members), new Date().toISOString())
-  res.json({ ok: true, id: info.lastInsertRowid, settle })
+  // AA 只把「我承担的那份」计入总账：均摊 = 总额 / 人数
+  const myShare = Math.round((Number(total) / members.length) * 100) / 100
+  const now = new Date().toISOString()
+  let id = null
+  const tx = db.transaction(() => {
+    const info = db.prepare('INSERT INTO aa_bills(title, total, paid_by, members, my_share, created_at) VALUES(?,?,?,?,?,?)')
+      .run(title, total, paid_by || members[0]?.name || '', JSON.stringify(members), myShare, now)
+    id = info.lastInsertRowid
+    db.prepare('INSERT INTO expense_records(amount, category, note, date, created_at, source, ref_id) VALUES(?,?,?,?,?,?,?)')
+      .run(myShare, '社交', `AA · ${title}`, todayStr(), now, 'aa', id)
+  })
+  tx()
+  res.json({ ok: true, id, settle, my_share: myShare })
 })
 
 router.delete('/aa/:id', (req, res) => {
-  getDb().prepare('DELETE FROM aa_bills WHERE id = ?').run(req.params.id)
+  const db = getDb()
+  const tx = db.transaction(() => {
+    db.prepare('DELETE FROM aa_bills WHERE id = ?').run(req.params.id)
+    db.prepare("DELETE FROM expense_records WHERE source = 'aa' AND ref_id = ?").run(req.params.id)
+  })
+  tx()
   res.json({ ok: true })
 })
 

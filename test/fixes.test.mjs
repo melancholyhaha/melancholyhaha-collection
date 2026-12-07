@@ -1934,7 +1934,7 @@ test('I11: 首页装饰贴纸（建表 + 增删改查 + 坐标钳制 + 20 上限
   const db = getDb()
   const cols = db.prepare('PRAGMA table_info(stickers)').all().map(c => c.name)
   for (const c of ['kind', 'src', 'x', 'y', 'w', 'rotate', 'z']) assert.ok(cols.includes(c), `缺少列 ${c}`)
-  assert.equal(db.pragma('user_version', { simple: true }), 14, 'schema 版本应为 14')
+  assert.equal(db.pragma('user_version', { simple: true }), 15, 'schema 版本应为 15')
 })
 test('I12: 首页装饰贴纸图层与编辑态开关', async () => {
   const fs = await import('node:fs')
@@ -2377,4 +2377,46 @@ test('T1: 主题系统（skin 双轴 / 玻璃覆盖 / 壁纸接口与面板）',
   })
   const offenders = walk('web/src').filter(p => /transition:\s*all/.test(fs.readFileSync(p, 'utf8')))
   assert.deepEqual(offenders, [], '全站禁止 transition: all（玻璃切换会卡成幻灯片）')
+})
+test('T2: AA 进总账（我的份额写入社交支出 + 删除级联）', async () => {
+  const before = await j(await fetch(`${base}/api/finance/budgets`))
+  const beforeSpent = before.total.spent
+  const beforeSocial = before.categories.find(c => c.category === '社交').spent
+
+  const bill = await j(await post('/api/finance/aa', {
+    title: 'T2聚餐', total: 300, paid_by: '我',
+    members: [{ name: '我' }, { name: 'A' }, { name: 'B' }]
+  }))
+  assert.equal(bill.my_share, 100, '我的份额应为总额/人数')
+
+  const after = await j(await fetch(`${base}/api/finance/budgets`))
+  assert.equal(Math.round((after.total.spent - beforeSpent) * 100) / 100, 100, '总账只增加我的份额 100')
+  const social = after.categories.find(c => c.category === '社交').spent
+  assert.equal(Math.round((social - beforeSocial) * 100) / 100, 100, '社交分类同步增加 100')
+
+  const rows = await j(await fetch(`${base}/api/finance/expenses`))
+  const row = rows.find(r => r.source === 'aa' && r.ref_id === bill.id)
+  assert.ok(row, '流水应有 AA 来源记录')
+  assert.equal(row.note, 'AA · T2聚餐', '流水备注应标 AA')
+
+  await del(`/api/finance/aa/${bill.id}`)
+  const after2 = await j(await fetch(`${base}/api/finance/budgets`))
+  assert.equal(Math.round((after2.total.spent - beforeSpent) * 100) / 100, 0, '删除后总账应回落')
+  const rows2 = await j(await fetch(`${base}/api/finance/expenses`))
+  assert.ok(!rows2.some(r => r.source === 'aa' && r.ref_id === bill.id), '删除后流水应一起消失')
+
+  // 老账单迁移：my_share=0 时按全额补写，且重复调用幂等
+  const { getDb, backfillAaBills } = await import('../server/db/index.js')
+  const db = getDb()
+  const info = db.prepare('INSERT INTO aa_bills(title, total, paid_by, members, my_share, created_at) VALUES(?,?,?,?,?,?)')
+    .run('T2老账单', 200, '我', JSON.stringify([{ name: '我' }, { name: 'A' }]), 0, new Date().toISOString())
+  const oldId = info.lastInsertRowid
+  const n1 = backfillAaBills(db)
+  const n2 = backfillAaBills(db)
+  assert.ok(n1 >= 1, '老账单应补写支出')
+  assert.equal(n2, 0, '重复迁移应幂等')
+  const legacy = db.prepare("SELECT * FROM expense_records WHERE source = 'aa' AND ref_id = ?").get(oldId)
+  assert.ok(legacy && legacy.amount === 200, '老账单无份额时按全额补写')
+  db.prepare('DELETE FROM aa_bills WHERE id = ?').run(oldId)
+  db.prepare("DELETE FROM expense_records WHERE source = 'aa' AND ref_id = ?").run(oldId)
 })

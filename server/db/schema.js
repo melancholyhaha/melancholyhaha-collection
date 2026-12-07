@@ -1,5 +1,5 @@
 // 全量建表 SQL（幂等，各业务阶段随实现启用）
-export const SCHEMA_VERSION = 14
+export const SCHEMA_VERSION = 15
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS settings (
@@ -112,7 +112,9 @@ CREATE TABLE IF NOT EXISTS expense_records (
   category TEXT NOT NULL,
   note TEXT DEFAULT '',
   date TEXT NOT NULL,
-  created_at TEXT
+  created_at TEXT,
+  source TEXT DEFAULT 'manual',
+  ref_id INTEGER
 );
 CREATE TABLE IF NOT EXISTS budgets (
   category TEXT PRIMARY KEY,
@@ -138,6 +140,7 @@ CREATE TABLE IF NOT EXISTS aa_bills (
   total REAL NOT NULL,
   paid_by TEXT NOT NULL,
   members TEXT NOT NULL,
+  my_share REAL DEFAULT 0,
   created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS workout_plan (

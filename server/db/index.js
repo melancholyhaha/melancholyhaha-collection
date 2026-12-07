@@ -49,6 +49,24 @@ export function backfillTodoDoneAt(db) {
   ).run().changes
 }
 
+// 老 AA 账单补写一条社交支出（v15 迁移使用，导出以便测试）；幂等：同 ref_id 已有则不重复
+export function backfillAaBills(db) {
+  const bills = db.prepare('SELECT * FROM aa_bills').all()
+  const has = db.prepare("SELECT id FROM expense_records WHERE source = 'aa' AND ref_id = ?")
+  const ins = db.prepare(
+    'INSERT INTO expense_records(amount, category, note, date, created_at, source, ref_id) VALUES(?,?,?,?,?,?,?)'
+  )
+  let n = 0
+  for (const b of bills) {
+    const share = Number(b.my_share) > 0 ? Number(b.my_share) : Number(b.total) || 0
+    if (!share) continue
+    if (has.get(b.id)) continue
+    ins.run(share, '社交', `AA · ${b.title}`, todayStr(), b.created_at || new Date().toISOString(), 'aa', b.id)
+    n++
+  }
+  return n
+}
+
 function migrate(db) {
   const v = db.pragma('user_version', { simple: true })
   if (v < 1) {
@@ -136,6 +154,15 @@ function migrate(db) {
     // 完成历史需要 done_at：给旧数据补一次（v14 新增）
     backfillTodoDoneAt(db)
     db.pragma('user_version = 14')
+  }
+  if (v < 15) {
+    // AA 进总账：账单记我的份额，流水补一条社交支出（v15 新增）
+    try { db.exec('ALTER TABLE aa_bills ADD COLUMN my_share REAL DEFAULT 0') } catch { /* 新库已含该列 */ }
+    try { db.exec("ALTER TABLE expense_records ADD COLUMN source TEXT DEFAULT 'manual'") } catch { /* 新库已含该列 */ }
+    try { db.exec('ALTER TABLE expense_records ADD COLUMN ref_id INTEGER') } catch { /* 新库已含该列 */ }
+    db.prepare('UPDATE aa_bills SET my_share = total WHERE my_share IS NULL OR my_share = 0').run()
+    backfillAaBills(db)
+    db.pragma('user_version = 15')
   }
   // 日程排序记录只保留最近 30 天：服务启动时清理一次
   const keepFrom = new Date()
