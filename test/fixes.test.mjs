@@ -329,8 +329,8 @@ test('C2: 收入/AA/订阅/月报作为财务的下一级子菜单', async () =>
   // 生活组：财务（带 children）+ 健身/饮食/日记/游戏
   const life = NAV_ITEMS.filter(i => i.group === '生活').map(i => i.name)
   assert.deepEqual(life, ['财务', '健身', '饮食', '日记', '游戏·娱乐', '收藏'])
-  // 日记已从杂项移出，杂项只剩四件套
-  const misc = NAV_ITEMS.filter(i => i.group === '杂项').map(i => i.name)
+  // 日记已从「其他」移出，「其他」只剩四件套
+  const misc = NAV_ITEMS.filter(i => i.group === '其他').map(i => i.name)
   assert.deepEqual(misc, ['证件', '物品清单', '校园卡', '出行清单'])
 })
 test('D1: 每个导航分组都有独立图标定义', async () => {
@@ -1707,27 +1707,18 @@ test('I3: 课表日期表达（副标题日期范围 + 列头月/日 + 日历跳
   assert.ok(/\.date-num__sep \{/.test(src), '应补 date-num__sep 样式')
   assert.ok(/\.date-num__day \{/.test(src), '应补 date-num__day 样式')
 })
-test('I4: 待办叠加进课表（week 返回本周未完成待办 + 前端结构）', async () => {
+test('I4: 课表不再叠加待办（week 不返回 todos + 前端无待办开关）', async () => {
   const t = await j(await post('/api/todo/todos', { title: 'I4 本周待办', due_at: '2027-03-10 14:30' }))
-  let week = await j(await fetch(`${base}/api/timetable/week?date=2027-03-10`))
-  assert.ok(Array.isArray(week.todos), 'week 应返回 todos 数组')
-  assert.ok(week.todos.some(x => x.id === t.id), '本周待办应出现在课表 todos')
-  assert.equal(week.todos.find(x => x.id === t.id).title, 'I4 本周待办')
-  await put(`/api/todo/todos/${t.id}`, { done: true })
-  week = await j(await fetch(`${base}/api/timetable/week?date=2027-03-10`))
-  assert.ok(!week.todos.some(x => x.id === t.id), '已完成待办不应出现在课表')
-  const other = await j(await fetch(`${base}/api/timetable/week?date=2027-03-17`))
-  assert.ok(!other.todos.some(x => x.id === t.id), '非本周待办不应串周')
+  const week = await j(await fetch(`${base}/api/timetable/week?date=2027-03-10`))
+  assert.equal(week.todos, undefined, 'week 不应再返回 todos')
   await del(`/api/todo/todos/${t.id}`)
 
   const src = fs.readFileSync('web/src/views/TimetablePage.vue', 'utf8')
-  assert.ok(/showTodos/.test(src), '应有显示待办开关状态')
-  assert.ok(/function todoPins\(d\)/.test(src), '桌面待办应按节次分组')
-  assert.ok(/class="todo-pin"/.test(src), '桌面应渲染待办胶囊')
-  assert.ok(!/在这里加待办/.test(src) && !/onEmptyContext/.test(src), '空白格右键不再添加待办（已下线）')
-  assert.ok(/onCardContext/.test(src) && /修改课程/.test(src), '课程右键菜单保留（改/删课程）')
-  assert.ok(/kind === 'todo'/.test(src), '移动端应区分待办并混排')
-  assert.ok(/\/api\/todo\/todos/.test(src), '待办接口前缀应为 /api/todo/todos')
+  assert.ok(!/showTodos/.test(src), '不应再有显示待办开关')
+  assert.ok(!/todoPins|todo-pin/.test(src), '不应再渲染待办胶囊')
+  assert.ok(!/openTodoPop|completeTodo/.test(src), '不应再有待办详情弹窗')
+  assert.ok(/onCardContext/.test(src) && /修改课程/.test(src), '课程右键菜单保留')
+  assert.ok(/mobileItems/.test(src), '手机端时间轴仅课程')
 })
 test('I5: 待办历史（已完成补算 deltaHours + 历史 tab 结构）', async () => {
   const t = await j(await post('/api/todo/todos', { title: 'I5 历史待办', due_at: '2027-03-10 14:00' }))

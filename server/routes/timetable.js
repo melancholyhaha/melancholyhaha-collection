@@ -233,24 +233,14 @@ router.get('/week', (req, res) => {
   const toMin = t => { const [H, M] = String(t).split(':').map(Number); return H * 60 + M }
   const remainingToday = shown.filter(c => Number(c.weekday) === todayWeekday && toMin(c.end_time) > nowMinutes).length
   const remainingWeek = shown.filter(c => Number(c.weekday) > todayWeekday || (Number(c.weekday) === todayWeekday && toMin(c.end_time) > nowMinutes)).length
-  // 本周未完成待办（按 due_at 落在周一~周日），供课表叠加显示 / 移动端混排
-  const monday = new Date(date)
-  monday.setDate(date.getDate() - (todayWeekday - 1))
-  const sunday = new Date(monday)
-  sunday.setDate(monday.getDate() + 6)
-  const todos = db.prepare(
-    `SELECT * FROM todos
-       WHERE done = 0 AND due_at IS NOT NULL
-         AND date(due_at) BETWEEN date(?) AND date(?)
-       ORDER BY due_at`
-  ).all(todayStr(monday), todayStr(sunday))
+
   res.json({
     week,
     parity: week ? (week % 2 === 1 ? 'odd' : 'even') : null,
     weekday: todayWeekday,
     date: req.query.date || todayStr(date),
     courses: shown,
-    todos,
+
     stats: { remainingToday, remainingWeek, totalPeriods: totalPeriods(courses), weekCount: shown.length }
   })
 })

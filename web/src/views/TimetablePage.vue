@@ -26,10 +26,7 @@
         class="tt-jump"
         @change="jumpTo"
       />
-      <label class="tt-toggle">
-        <el-switch v-model="showTodos" size="small" />
-        <span>显示待办</span>
-      </label>
+
       <div class="tt-stats">
         <span class="pill">今日还剩 {{ view.stats?.remainingToday ?? 0 }} 节</span>
         <span class="pill pill--warn">本周剩余 {{ view.stats?.remainingWeek ?? 0 }} 节</span>
@@ -76,26 +73,7 @@
                 <div class="c-time">{{ c.start_time }}–{{ c.end_time }}<template v-if="weekTag(c)"> · {{ weekTag(c) }}</template></div>
                 <div class="c-room truncate">{{ c.classroom || '教室待定' }}<template v-if="c.teacher"> · {{ c.teacher }}</template></div>
               </div>
-              <template v-if="showTodos">
-                <div
-                  v-for="grp in todoPins(d)"
-                  :key="'tp-' + grp.idx"
-                  class="todo-pins"
-                  :style="{ top: (grp.idx + 1) * rowH - (Math.min(grp.items.length, 2) * 24 + 6) + 'px' }"
-                >
-                  <div
-                    v-for="t in grp.items.slice(0, 2)"
-                    :key="t.id"
-                    class="todo-pin"
-                    :title="t.title"
-                    @click.stop="openTodoPop(t)"
-                  >
-                    <span class="todo-pin__title">{{ t.title }}</span>
-                    <span class="todo-pin__time">{{ hhmm(t.due_at) }}</span>
-                  </div>
-                  <div v-if="grp.items.length > 2" class="todo-pin__more" @click.stop="openTodoPop(grp.items[2])">+{{ grp.items.length - 2 }}</div>
-                </div>
-              </template>
+              
             </div>
           </div>
         </div>
@@ -126,10 +104,7 @@
         <span>第 {{ view.week ?? '-' }} 周 · {{ weekParity }}</span>
         <el-button v-if="!isCurrentWeek" text size="small" @click="goToday">回到本周</el-button>
         <span class="spacer" />
-        <label class="tt-toggle">
-          <el-switch v-model="showTodos" size="small" />
-          <span>显示待办</span>
-        </label>
+
       </div>
 
       <EmptyState
@@ -149,7 +124,7 @@
           v-for="item in mobileItems"
           :key="item.kind + '-' + item.id + '-' + (item.sectionIndex ?? '')"
           class="tt-tl__row"
-          @click="item.kind === 'todo' ? openTodoPop(item) : openEdit(item)"
+          @click="openEdit(item)"
         >
           <div class="tt-tl__time">
             <span>{{ item.timeText }}</span>
@@ -173,21 +148,7 @@
       </div>
     </Teleport>
 
-    <!-- 待办详情小卡片（课表内点击胶囊） -->
-    <el-dialog v-model="todoPop.open" :show-close="false" width="340px" align-center class="todo-pop-dialog">
-      <template #header>
-        <div class="todo-pop__head">
-          <span class="todo-pop__title">{{ todoPop.title }}</span>
-        </div>
-      </template>
-      <div class="todo-pop__meta">截止：{{ humanDue(todoPop.due) }}</div>
-      <div class="todo-pop__due">{{ todoDueInfo(todoPop.due) }}</div>
-      <div class="todo-pop__actions">
-        <el-button type="primary" size="small" @click="completeTodo(todoPop.id)">✓ 完成</el-button>
-        <el-button size="small" @click="gotoTodoPage">→ 去待办页</el-button>
-        <el-button text size="small" @click="todoPop.open = false">关闭</el-button>
-      </div>
-    </el-dialog>
+    
 
 
     <!-- 课程编辑 -->
@@ -301,13 +262,11 @@ import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
 import { useBreakpoint } from '../composables/useBreakpoint'
-import { useRouter } from 'vue-router'
 
 const { isMobile } = useBreakpoint()
-const router = useRouter()
 
 const offsetDays = ref(0)
-const view = ref({ week: null, weekday: 1, courses: [], todos: [], stats: {} })
+const view = ref({ week: null, weekday: 1, courses: [], stats: {} })
 const isCurrentWeek = computed(() => offsetDays.value === 0)
 const weekParity = computed(() => (view.value.parity ? ({ odd: '单周', even: '双周' }[view.value.parity]) : '—'))
 const todayWeekday = computed(() => Number(view.value.weekday) || 1)
@@ -355,89 +314,12 @@ function byDay(d) {
   return view.value.courses.filter(c => Number(c.weekday) === d)
 }
 
-// ---- 待办叠加（与课程并存，不参与 gridLayout 并排） ----
-const showTodos = ref(true)
-const todoPop = reactive({ open: false, id: null, title: '', due: '' })
-
 
 function toMin(t) { const [H, M] = String(t).split(':').map(Number); return (H || 0) * 60 + (M || 0) }
 
-function dueDate(due) { return new Date(String(due).replace(' ', 'T')) }
 
-function weekdayOfDue(due) {
-  const d = dueDate(due)
-  if (Number.isNaN(d.getTime())) return 0
-  return d.getDay() === 0 ? 7 : d.getDay()
-}
 
-function hhmm(due) { return String(due || '').slice(11, 16) }
-
-function humanDue(due) {
-  const d = dueDate(due)
-  if (Number.isNaN(d.getTime())) return String(due || '')
-  return `${d.getMonth() + 1}月${d.getDate()}日 ${hhmm(due)}`
-}
-
-function todoDueInfo(due) {
-  const d = dueDate(due)
-  if (Number.isNaN(d.getTime())) return ''
-  const diffH = (d - new Date()) / 3600000
-  if (diffH < 0) {
-    const o = Math.abs(diffH)
-    return o >= 48 ? `已逾期 ${Math.floor(o / 24)} 天` : `已逾期 ${Math.floor(o)} 小时`
-  }
-  if (diffH < 1) return `还有 ${Math.floor(diffH * 60)} 分钟`
-  if (diffH < 24) return `还有 ${Math.floor(diffH)} 小时`
-  return `还有 ${Math.floor(diffH / 24)} 天`
-}
-
-function todosOfDay(d) {
-  return (view.value.todos || []).filter(t => weekdayOfDue(t.due_at) === d)
-}
-
-function todoSectionIndex(due) {
-  const m = toMin(hhmm(due))
-  let idx = 0
-  periodsList.value.forEach((p, i) => { if (toMin(p.start) <= m) idx = i })
-  return idx
-}
-
-function todoPins(d) {
-  const groups = new Map()
-  for (const t of todosOfDay(d)) {
-    const idx = todoSectionIndex(t.due_at)
-    if (!groups.has(idx)) groups.set(idx, [])
-    groups.get(idx).push(t)
-  }
-  return [...groups.entries()].map(([idx, items]) => ({ idx, items }))
-}
-
-const hasAnyContent = computed(() => {
-  const c = view.value.courses?.length || 0
-  const t = showTodos.value ? (view.value.todos?.length || 0) : 0
-  return c + t > 0
-})
-
-function openTodoPop(t) {
-  todoPop.open = true
-  todoPop.id = t.id
-  todoPop.title = t.title || '待办'
-  todoPop.due = t.due_at
-}
-
-async function completeTodo(id) {
-  if (!id) return
-  await put(`/api/todo/todos/${id}`, { done: true })
-  todoPop.open = false
-  ElMessage.success('已完成')
-  loadWeek()
-}
-
-function gotoTodoPage() {
-  todoPop.open = false
-  router.push('/todo')
-}
-
+const hasAnyContent = computed(() => (view.value.courses?.length || 0) > 0)
 
 const coursesRaw = ref([])
 async function loadCoursesRaw() {
@@ -582,33 +464,7 @@ const weekDates = computed(() => {
 
 const monthLabel = computed(() => (weekDates.value.length ? `${weekDates.value[0].month}月` : ''))
 
-// ---- 手机端：按天分组 ----
-const DAY_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 
-const dayGroups = computed(() => {
-  const out = []
-  for (let d = 1; d <= 7; d++) {
-    const courses = gridLayout(byDay(d), periodsRows.value, rowH)
-      .sort((a, b) => a._a - b._a || a._col - b._col)
-      .map(c => ({ ...c, kind: 'course', sortMin: toMin(c.start_time) }))
-    const todos = showTodos.value
-      ? todosOfDay(d).map(t => ({ ...t, kind: 'todo', sortMin: toMin(hhmm(t.due_at)) }))
-      : []
-    const list = [...courses, ...todos].sort((a, b) => a.sortMin - b.sortMin)
-    const today = isCurrentWeek.value && d === todayWeekday.value
-    if (!list.length && !today) continue
-    const wd = weekDates.value[d - 1]
-    out.push({
-      day: d,
-      label: DAY_NAMES[d - 1],
-      today,
-      dateText: wd ? `${wd.month}/${wd.dateNum}` : '',
-      courseCount: courses.length,
-      list
-    })
-  }
-  return out
-})
 
 // ---- 手机端当天时间轴 ----
 const mobileDay = ref(1)
@@ -617,24 +473,12 @@ watch([isCurrentWeek, todayWeekday], () => {
 }, { immediate: true })
 
 const mobileItems = computed(() => {
-  const d = mobileDay.value
-  const courses = byDay(d).map(c => ({
-    ...c, kind: 'course', sortMin: toMin(c.start_time),
-    timeText: c.start_time, timeLabel: c.end_time
-  }))
-  const todos = showTodos.value
-    ? todosOfDay(d).map(t => {
-        const hm = hhmm(t.due_at)
-        const hasTime = !!hm && hm !== '00:00'
-        return {
-          ...t, kind: 'todo',
-          sortMin: hasTime ? toMin(hm) : 24 * 60,
-          timeText: hasTime ? hm : '待办',
-          timeLabel: hasTime ? '截止' : ''
-        }
-      })
-    : []
-  return [...courses, ...todos].sort((a, b) => a.sortMin - b.sortMin)
+  return byDay(mobileDay.value)
+    .map(c => ({
+      ...c, kind: 'course', sortMin: toMin(c.start_time),
+      timeText: c.start_time, timeLabel: c.end_time
+    }))
+    .sort((a, b) => a.sortMin - b.sortMin)
 })
 
 function periodLabel(c) {
@@ -924,24 +768,7 @@ html.dark .course-card {
 .tt-tl__name { font-size: var(--fs-16); font-weight: 600; color: var(--text-1); line-height: 1.3; }
 .tt-tl__meta { margin-top: 2px; font-size: var(--fs-12); color: var(--text-3); }
 
-/* ---------- 待办叠加 / 混排 ---------- */
-.tt-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-12); color: var(--text-2); cursor: pointer; user-select: none; }
-.todo-pins { position: absolute; left: 3px; right: 3px; z-index: 3; display: flex; flex-direction: column; gap: 2px; pointer-events: none; }
-.todo-pin {
-  pointer-events: auto; height: 22px; box-sizing: border-box; display: flex; align-items: center; gap: 4px;
-  padding: 0 5px; border: 1px dashed var(--warn-500); background: rgba(245, 158, 11, .08);
-  border-radius: var(--r-sm); font-size: 11px; cursor: pointer; overflow: hidden;
-}
-.todo-pin__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-1); }
-.todo-pin__time { flex-shrink: 0; color: var(--warn-500); font-variant-numeric: tabular-nums; }
-.todo-pin__more { pointer-events: auto; align-self: flex-start; font-size: 10px; color: var(--text-3); background: rgba(255,255,255,.72); padding: 0 4px; border-radius: var(--r-sm); cursor: pointer; }
-.tt-line--todo { background: rgba(245, 158, 11, .06); }
-.tt-line__period--todo { color: var(--warn-500); font-weight: 600; }
-.tt-line__todo-time { height: 20px; padding: 0 8px; font-size: var(--fs-11); font-variant-numeric: tabular-nums; }
-.todo-pop__title { font-size: var(--fs-16); font-weight: 650; color: var(--text-1); }
-.todo-pop__meta { color: var(--text-2); font-size: var(--fs-13); }
-.todo-pop__due { margin-top: var(--s-1); color: var(--warn-500); font-size: var(--fs-12); }
-.todo-pop__actions { display: flex; gap: var(--s-2); margin-top: var(--s-3); }
+
 
 /* ---------- 右键菜单 ---------- */
 .ctx-mask { position: fixed; inset: 0; z-index: var(--z-mask); }

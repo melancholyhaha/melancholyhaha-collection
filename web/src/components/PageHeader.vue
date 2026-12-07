@@ -5,7 +5,7 @@
         {{ title }}
         <slot name="badge" />
         <span class="page-header__utils">
-          <button type="button" class="page-header__icon" title="全局搜索（Ctrl+K）" @click="ui.openSearch()">
+          <button v-if="!isSettings" type="button" class="page-header__icon" title="全局搜索（Ctrl+K）" @click="ui.openSearch()">
             <el-icon><Search /></el-icon>
           </button>
           <NoticeBell />
@@ -21,7 +21,9 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { Search } from '@element-plus/icons-vue'
+import { useRoute } from 'vue-router'
 import NoticeBell from './NoticeBell.vue'
 import { useUiStore } from '../stores/ui'
 
@@ -31,6 +33,8 @@ defineProps({
 })
 
 const ui = useUiStore()
+const route = useRoute()
+const isSettings = computed(() => route.path === '/settings')
 </script>
 
 <style scoped>

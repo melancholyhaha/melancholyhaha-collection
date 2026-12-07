@@ -14,7 +14,7 @@
   </el-container>
 
   <el-button class="hamburger" :icon="Menu" circle aria-label="打开菜单" @click="drawerOpen = true" />
-  <div v-if="isMobile" class="notice-wrap">
+  <div v-if="isMobile && route.path !== '/settings'" class="notice-wrap">
     <el-button class="search-trigger" :icon="Search" circle aria-label="全局搜索（Ctrl+K）" @click="ui.openSearch()" />
     <NoticeBell />
   </div>

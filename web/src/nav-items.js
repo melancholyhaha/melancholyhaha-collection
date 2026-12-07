@@ -19,10 +19,10 @@ export const NAV_ITEMS = [
   { path: '/game', name: '游戏·娱乐', icon: 'VideoPlay', group: '生活' },
   { path: '/collections', name: '收藏', icon: 'Star', group: '生活' },
 
-  { path: '/stuff-docs', name: '证件', icon: 'Postcard', group: '杂项' },
-  { path: '/stuff-items', name: '物品清单', icon: 'Box', group: '杂项' },
-  { path: '/stuff-card', name: '校园卡', icon: 'CreditCard', group: '杂项' },
-  { path: '/stuff-travel', name: '出行清单', icon: 'Suitcase', group: '杂项' }
+  { path: '/stuff-docs', name: '证件', icon: 'Postcard', group: '其他' },
+  { path: '/stuff-items', name: '物品清单', icon: 'Box', group: '其他' },
+  { path: '/stuff-card', name: '校园卡', icon: 'CreditCard', group: '其他' },
+  { path: '/stuff-travel', name: '出行清单', icon: 'Suitcase', group: '其他' }
 ]
 // 每个分组的图标（"今天"组不渲染分组——首页为顶层菜单项）
 export const GROUP_ICONS = {
@@ -30,7 +30,7 @@ export const GROUP_ICONS = {
   工作: 'Briefcase',
   生活: 'Basketball',
   家人: 'User',
-  杂项: 'Box'
+  其他: 'Box'
 }
 // 从导航树收集全部路由路径（含子菜单项，父项在前，去重）
 export function collectRoutePaths(items = NAV_ITEMS) {
