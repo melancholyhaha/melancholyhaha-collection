@@ -718,6 +718,13 @@ async function doReset() {
   justify-content: space-between;
   gap: var(--s-4);
   margin-top: var(--s-3);
+  border-radius: var(--r-sm);
+  transition: transform .16s var(--ease, ease), box-shadow .16s, background .16s;
+}
+.setting-row:hover {
+  transform: translateY(-1px);
+  background: var(--bg-hover);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .55) inset, 0 2px 6px rgba(16, 24, 40, .10);
 }
 .setting-row__text { min-width: 0; }
 .setting-row__label { font-size: var(--fs-14); font-weight: 500; color: var(--text-1); }

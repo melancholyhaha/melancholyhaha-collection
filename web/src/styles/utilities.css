@@ -205,3 +205,5 @@ html.dark .tt-grid {
 html.dark .date-cell.today { background: var(--brand-700); }
 /* 板块内搜索框统一间距 */
 .page-search { margin-bottom: var(--s-3); }
+/* 金额/数字等宽对齐 */
+.money, .num { font-variant-numeric: tabular-nums; }

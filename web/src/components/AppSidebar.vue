@@ -3,10 +3,10 @@
     <!-- 品牌区 -->
     <div class="brand" :class="{ 'brand--rail': rail }">
       <div class="brand__mark">
-        <el-icon><House /></el-icon>
+        <img src="/icon.svg" alt="" class="brand__mark-img" draggable="false" />
       </div>
       <div v-if="!rail" class="brand__text">
-        <span class="brand__name">生活管家</span>
+        <span class="brand__name">小满</span>
         <span class="brand__date">{{ todayText }}</span>
       </div>
     </div>
@@ -142,11 +142,11 @@ async function onAddFamily() {
 .brand__mark {
   width: 32px; height: 32px; flex-shrink: 0;
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--brand-500), var(--brand-600));
-  color: #fff;
   display: inline-flex; align-items: center; justify-content: center;
-  font-size: 17px;
-  box-shadow: 0 4px 10px rgba(91, 124, 250, .28);
+}
+.brand__mark-img {
+  width: 32px; height: 32px; border-radius: 10px; display: block;
+  box-shadow: 0 3px 9px rgba(208, 118, 47, .22);
 }
 .brand__text { display: flex; flex-direction: column; min-width: 0; }
 .brand__name { font-size: 14px; font-weight: 650; color: var(--text-1); letter-spacing: .01em; }
@@ -176,6 +176,27 @@ async function onAddFamily() {
 .sidebar-menu :deep(.el-sub-menu__title:hover) {
   background: var(--bg-hover);
   color: var(--text-1);
+  transition: transform .16s var(--ease, ease), box-shadow .16s, background .16s;
+  will-change: transform;
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, .55) inset,
+    0 2px 6px rgba(16, 24, 40, .10),
+    0 6px 16px rgba(16, 24, 40, .06);
+}
+.sidebar-menu :deep(.el-menu-item:active) {
+  transform: translateY(0) scale(.985);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .12) inset;
+}
+html[data-skin="glass"] .sidebar-menu :deep(.el-menu-item:hover),
+html[data-skin="glass"] .sidebar-menu :deep(.el-sub-menu__title:hover) {
+  background: rgba(255, 255, 255, .28);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .65) inset, 0 4px 14px rgba(16, 24, 40, .16);
+}
+html[data-mode="dark"][data-skin="glass"] .sidebar-menu :deep(.el-menu-item:hover),
+html[data-mode="dark"][data-skin="glass"] .sidebar-menu :deep(.el-sub-menu__title:hover) {
+  background: rgba(255, 255, 255, .12);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .22) inset, 0 4px 14px rgba(0, 0, 0, .34);
 }
 .sidebar-menu :deep(.el-menu-item.is-active) {
   background: var(--brand-50);
