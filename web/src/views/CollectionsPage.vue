@@ -12,17 +12,20 @@
 
     <div class="col-tabs">
       <button
-        v-for="t in TABS"
+        v-for="t in allTabs"
         :key="t.kind"
         type="button"
         class="col-tab"
         :class="{ 'is-active': activeKind === t.kind }"
         @click="activeKind = t.kind"
+        @contextmenu.prevent="t.custom && removeTab(t)"
       >
-        <span class="col-tab__emoji">{{ t.emoji }}</span>
+        <span v-if="t.emoji" class="col-tab__emoji">{{ t.emoji }}</span>
+        <span v-else class="col-tab__emoji col-tab__emoji--text">{{ t.label.slice(0, 1) }}</span>
         <span>{{ t.label }}</span>
         <span class="col-tab__count">{{ grouped[t.kind]?.length || 0 }}</span>
       </button>
+      <button type="button" class="col-tab col-tab--add" @click="openNewGroup">＋ 板块</button>
     </div>
 
     <div v-loading="loading" class="col-grid">
@@ -59,7 +62,7 @@
       <el-form label-width="64px">
         <el-form-item label="类型">
           <el-select v-model="form.kind" style="width: 100%">
-            <el-option v-for="t in TABS" :key="t.kind" :label="`${t.emoji} ${t.label}`" :value="t.kind" />
+            <el-option v-for="t in allTabs" :key="t.kind" :label="`${t.emoji} ${t.label}`" :value="t.kind" />
           </el-select>
         </el-form-item>
         <el-form-item label="标题">
@@ -86,6 +89,18 @@
         <el-button type="primary" @click="save">保存</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="addOpen" title="新建板块" width="min(380px, 92vw)" align-center>
+      <el-form label-width="72px">
+        <el-form-item label="板块名称">
+          <el-input v-model="newTabName" placeholder="如 周边 / 餐厅 / 展览" @keyup.enter="saveNewGroup" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="addOpen = false">取消</el-button>
+        <el-button type="primary" @click="saveNewGroup">创建</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -95,6 +110,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
 import SearchInput from '../components/SearchInput.vue'
 import { matchKeyword } from '../utils/filter.js'
+import { useSettingsStore } from '../stores/settings'
 
 const TABS = [
   { kind: 'music', label: '音乐', emoji: '🎵' },
@@ -107,6 +123,53 @@ const activeKind = ref('music')
 const list = ref([])
 const loading = ref(false)
 const kw = ref('')
+
+// 自定义板块：存 settings，TABS 为内置四类
+const settings = useSettingsStore()
+const customTabs = ref([])
+const allTabs = computed(() => [...TABS, ...customTabs.value])
+const addOpen = ref(false)
+const newTabName = ref('')
+
+const EMOJI_MAP = [
+  [/周边|手办|谷子|玩具/, '🧸'], [/餐厅|美食|吃/, '🍜'], [/展览|展|美术馆/, '🖼️'],
+  [/游戏/, '🎮'], [/动漫|番/, '📺'], [/旅行|城市/, '🗺️'], [/咖啡/, '☕'],
+  [/衣服|穿搭/, '👕'], [/植物|花/, '🌿'], [/工具/, '🧰']
+]
+function emojiOf(name) {
+  for (const [re, e] of EMOJI_MAP) if (re.test(name)) return e
+  return ''
+}
+function parseTabs() {
+  try {
+    const arr = JSON.parse(settings.s.collectionTabs || '[]')
+    customTabs.value = Array.isArray(arr) ? arr : []
+  } catch { customTabs.value = [] }
+}
+function openNewGroup() { newTabName.value = ''; addOpen.value = true }
+async function saveNewGroup() {
+  const name = newTabName.value.trim().slice(0, 10)
+  if (!name) return ElMessage.warning('板块名称必填')
+  const kind = 'g' + Date.now()
+  customTabs.value.push({ kind, label: name, emoji: emojiOf(name), custom: true })
+  await settings.save({ collectionTabs: JSON.stringify(customTabs.value) })
+  activeKind.value = kind
+  addOpen.value = false
+  ElMessage.success('已添加板块')
+}
+async function removeTab(t) {
+  if (!t.custom) return
+  const n = (grouped.value[t.kind] || []).length
+  try {
+    await ElMessageBox.confirm(n ? `该板块还有 ${n} 条收藏，删除后归到「链接」` : `删除板块「${t.label}」？`, '确认', { type: 'warning' })
+  } catch { return }
+  for (const it of (grouped.value[t.kind] || [])) await put(`/api/collections/${it.id}`, { ...it, kind: 'link' })
+  customTabs.value = customTabs.value.filter(x => x.kind !== t.kind)
+  await settings.save({ collectionTabs: JSON.stringify(customTabs.value) })
+  if (activeKind.value === t.kind) activeKind.value = 'link'
+  await load()
+  ElMessage.success('已删除板块')
+}
 
 const grouped = computed(() => {
   const g = { music: [], movie: [], book: [], link: [] }
@@ -186,7 +249,11 @@ function openLink(item) {
   if (item.url) window.open(item.url, '_blank', 'noopener')
 }
 
-onMounted(load)
+onMounted(async () => {
+  if (!settings.loaded) await settings.load()
+  parseTabs()
+  await load()
+})
 </script>
 
 <style scoped>
@@ -235,6 +302,13 @@ onMounted(load)
   font-weight: 600;
 }
 .col-tab__emoji { font-size: var(--fs-14); }
+.col-tab__emoji--text {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 5px;
+  background: var(--brand-500); color: #fff;
+  font-size: 11px; font-weight: 700;
+}
+.col-tab--add { border-style: dashed; color: var(--text-3); }
 .col-tab__count {
   font-size: var(--fs-11);
   color: var(--text-3);

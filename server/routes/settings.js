@@ -44,7 +44,8 @@ export const SETTINGS_DEFAULTS = {
   momMeds: '',
   homeCards: '',
   homeCardOrder: '[]',
-  familyMembers: '[]'
+  familyMembers: '[]',
+  collectionTabs: '[]'
 }
 
 const router = Router()
@@ -65,6 +66,14 @@ const SETTING_RULES = {
   wallpaperDim: v => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 80) || '背景淡化应为 0-80 的整数',
   wallpaperDark: v => typeof v === 'boolean' || '深色背景加暗应为布尔值',
 
+  collectionTabs: v => {
+    let arr
+    try { arr = typeof v === 'string' ? JSON.parse(v) : v } catch { return '收藏板块格式不合法' }
+    if (!Array.isArray(arr)) return '收藏板块应为数组'
+    if (arr.length > 20) return '收藏板块不能超过 20'
+    if (arr.some(t => !t || typeof t !== 'object' || typeof t.kind !== 'string' || !t.kind || typeof t.label !== 'string' || !t.label)) return '收藏板块需有 kind 与 label'
+    return true
+  },
   familyMembers: v => {
     let arr
     try { arr = typeof v === 'string' ? JSON.parse(v) : v } catch { return '家人名单格式不合法' }
