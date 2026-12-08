@@ -43,7 +43,8 @@
 
           <span class="agenda-side">
             <span v-if="it.type === 'course' && it.state === 'ongoing'" class="agenda-tag is-brand">进行中</span>
-            <span v-else-if="it.type === 'todo' && it.level === 'red'" class="agenda-tag is-danger">已逾期</span>
+            <span v-else-if="it.type === 'todo' && it.overdue" class="agenda-tag is-danger">已逾期</span>
+            <span v-else-if="it.type === 'todo' && it.level === 'red'" class="agenda-tag is-warn">今天截止</span>
             <span v-else-if="it.type === 'course' && it.state === 'done'" class="agenda-tag">已结束</span>
           </span>
         </li>
@@ -419,6 +420,7 @@ onBeforeUnmount(() => {
 .agenda-tag { font-size: var(--fs-11); color: var(--text-3); }
 .agenda-tag.is-brand { color: var(--brand-600); }
 .agenda-tag.is-danger { color: var(--danger-500); }
+.agenda-tag.is-warn { color: var(--warn-500); }
 .agenda-empty { margin: var(--s-3) 0; }
 
 /* 右键菜单 */

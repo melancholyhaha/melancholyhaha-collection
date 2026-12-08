@@ -1,14 +1,15 @@
 // 待办/倒计时/习惯逻辑（纯函数，便于测试）
 
 export function dueInfo(dueAt, redHours = 24, now = new Date()) {
-  if (!dueAt) return { level: 'none', text: '' }
+  if (!dueAt) return { level: 'none', text: '', overdue: false }
   const due = new Date(String(dueAt).replace(' ', 'T'))
-  if (Number.isNaN(due.getTime())) return { level: 'none', text: '' }
+  if (Number.isNaN(due.getTime())) return { level: 'none', text: '', overdue: false }
   const diffMs = due - now
   const diffH = diffMs / 3600000
-  let level, text
+  let level, text, overdue = false
   if (diffMs < 0) {
     level = 'red'
+    overdue = true
     const over = Math.abs(diffH)
     text = over >= 48 ? `已逾期 ${Math.floor(over / 24)} 天` : `已逾期 ${Math.floor(over)} 小时`
   } else if (diffH <= redHours) {
@@ -21,7 +22,7 @@ export function dueInfo(dueAt, redHours = 24, now = new Date()) {
     level = 'normal'
     text = `剩 ${Math.floor(diffH / 24)} 天`
   }
-  return { level, text }
+  return { level, text, overdue }
 }
 
 // 习惯连续打卡天数：从今天（或昨天，若今天还没打）往回连续计数

@@ -91,6 +91,7 @@ router.get('/today', (req, res) => {
       sub: info.text,
       state: 'pending',
       level: info.level,
+      overdue: info.overdue,
       link: '/todo'
     })
   }

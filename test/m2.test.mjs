@@ -21,12 +21,12 @@ const put = (p, body) => fetch(base + p, { method: 'PUT', headers: { 'Content-Ty
 
 test('A7 核心: dueInfo 倒计时文案与紧急分级', () => {
   const now = new Date('2026-12-01T10:00:00')
-  assert.deepEqual(todo.dueInfo('2026-12-01 22:00', 24, now), { level: 'red', text: '剩 12 小时' })
-  assert.deepEqual(todo.dueInfo('2026-12-01 10:30', 24, now), { level: 'red', text: '剩 0 小时 30 分' })
-  assert.deepEqual(todo.dueInfo('2026-12-05 10:00', 24, now), { level: 'orange', text: '剩 4 天' })
-  assert.deepEqual(todo.dueInfo('2026-12-20 10:00', 24, now), { level: 'normal', text: '剩 19 天' })
-  assert.deepEqual(todo.dueInfo('2026-11-30 08:00', 24, now), { level: 'red', text: '已逾期 26 小时' })
-  assert.deepEqual(todo.dueInfo(null, 24, now), { level: 'none', text: '' })
+  assert.deepEqual(todo.dueInfo('2026-12-01 22:00', 24, now), { level: 'red', text: '剩 12 小时', overdue: false })
+  assert.deepEqual(todo.dueInfo('2026-12-01 10:30', 24, now), { level: 'red', text: '剩 0 小时 30 分', overdue: false })
+  assert.deepEqual(todo.dueInfo('2026-12-05 10:00', 24, now), { level: 'orange', text: '剩 4 天', overdue: false })
+  assert.deepEqual(todo.dueInfo('2026-12-20 10:00', 24, now), { level: 'normal', text: '剩 19 天', overdue: false })
+  assert.deepEqual(todo.dueInfo('2026-11-30 08:00', 24, now), { level: 'red', text: '已逾期 26 小时', overdue: true })
+  assert.deepEqual(todo.dueInfo(null, 24, now), { level: 'none', text: '', overdue: false })
 })
 
 test('习惯连续打卡天数', () => {
