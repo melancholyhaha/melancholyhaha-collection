@@ -4,7 +4,7 @@
    一切差异通过属性选择器表达，不重建任何 DOM。
    ============================================================ */
 
-/* ---------- 背景层：永远在 DOM 里，classic 下不可见且不参与绘制 ---------- */
+/* ---------- 背景层：有壁纸时才显示；经典原图直出，玻璃才模糊 ---------- */
 .wallpaper-layer {
   position: fixed;
   inset: 0;
@@ -12,28 +12,31 @@
   background-image: var(--wp-image, none);
   background-size: cover;
   background-position: center;
-  filter: blur(var(--wp-blur, 30px));
-  transform: scale(1.06); /* 模糊会让四边半透明，放大避免露白边 */
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity .3s;
+  transition: opacity .3s, filter .3s;
 }
-[data-skin="glass"] .wallpaper-layer {
+html.has-wallpaper .wallpaper-layer {
   opacity: 1;
   visibility: visible;
   background-color: #EDF0F5;
 }
-html[data-mode="dark"][data-skin="glass"] .wallpaper-layer { background-color: #0E1014; }
+html[data-mode="dark"].has-wallpaper .wallpaper-layer { background-color: #0E1014; }
+html[data-skin="glass"].has-wallpaper .wallpaper-layer {
+  filter: blur(var(--wp-blur, 30px));
+  transform: scale(1.06); /* 模糊会让四边半透明，放大避免露白边 */
+}
 
-.wallpaper-layer::after {
+/* 中性蒙版只给玻璃；经典原图直出 */
+html[data-skin="glass"].has-wallpaper .wallpaper-layer::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: rgba(255, 255, 255, var(--wp-dim, .55));
+  background: rgba(12, 16, 22, calc(var(--wp-dim, .55) * .85));
 }
-html[data-mode="dark"] .wallpaper-layer::after {
-  background: rgba(0, 0, 0, calc(var(--wp-dim, .55) * .92));
+html[data-mode="light"][data-skin="glass"].has-wallpaper .wallpaper-layer::after {
+  background: rgba(255, 255, 255, calc(var(--wp-dim, .55) * .9));
 }
 
 /* ---------- 页面底透明，让背景透上来 ---------- */
@@ -41,7 +44,11 @@ html[data-mode="dark"] .wallpaper-layer::after {
 [data-skin="glass"] body,
 [data-skin="glass"] #app,
 [data-skin="glass"] .shell,
-[data-skin="glass"] .el-main {
+[data-skin="glass"] .el-main,
+html.has-wallpaper body,
+html.has-wallpaper #app,
+html.has-wallpaper .shell,
+html.has-wallpaper .el-main {
   background: transparent;
 }
 
@@ -174,9 +181,15 @@ html[data-mode="dark"][data-skin="glass"] .el-textarea__inner {
   --text-3: #5E6A85;
 }
 html[data-mode="dark"][data-skin="glass"] {
-  --text-1: #EDF0F7;
-  --text-2: #AEB6C8;
-  --text-3: #78819A;
+  --text-1: #F5F7FA;
+  --text-2: #D6DCE5;
+  --text-3: #AEB8C6;
+}
+html[data-mode="dark"][data-skin="glass"] .card,
+html[data-mode="dark"][data-skin="glass"] .card-list__item,
+html[data-mode="dark"][data-skin="glass"] .settings-form {
+  background: rgba(255, 255, 255, .06);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .10) inset, 0 8px 24px rgba(0, 0, 0, .28);
 }
 
 /* ---------- 过渡：只写具体属性，永不用 all ---------- */

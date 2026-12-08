@@ -31,6 +31,8 @@ export const useSettingsStore = defineStore('settings', {
       root.classList.toggle('big-font', this.bigFont)
       root.dataset.skin = this.skin
       root.dataset.mode = this.theme
+      const wpId = this.s.wallpaperId === 'color' ? '' : this.s.wallpaperId
+      root.classList.toggle('has-wallpaper', !!wpId)
       applyWallpaper(this.s)
       // 首帧防闪烁：index.html 的内联脚本会读这两个键预置属性/class
       try {

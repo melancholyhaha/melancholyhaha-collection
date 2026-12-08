@@ -208,7 +208,7 @@
               <span class="wp-head__title">背景图</span>
               <el-button text size="small" @click="resetWallpaper">恢复默认</el-button>
             </div>
-            <p class="wp-desc">用于承载玻璃效果，建议选低对比的图；经典风格下不显示</p>
+            <p class="wp-desc">建议选低对比的图；经典风格原图直出，玻璃风格会自动模糊</p>
             <div class="wp-grid">
               <button
                 v-for="p in WALLPAPER_PRESETS"
@@ -222,6 +222,7 @@
                 <span class="wp-thumb__name">{{ p.name }}</span>
               </button>
               <button
+                v-if="f.skin !== 'glass'"
                 type="button"
                 class="wp-thumb wp-thumb--plain"
                 :class="{ 'is-on': !f.wallpaperId }"
@@ -254,11 +255,11 @@
               </div>
               <div class="wp-slider">
                 <span class="wp-slide-label">淡化</span>
-                <el-slider v-model="f.wallpaperDim" :min="0" :max="80" :show-tooltip="false" @input="previewWallpaper" @change="saveWallpaperNum" />
+                <el-slider v-model="f.wallpaperDim" :min="0" :max="60" :show-tooltip="false" @input="previewWallpaper" @change="saveWallpaperNum" />
                 <span class="wp-val">{{ f.wallpaperDim }}%</span>
               </div>
             </div>
-            <p class="wp-note">图片只存在本机 data 目录，不上传任何服务器</p>
+            <p class="wp-note">淡化超过 60% 会影响文字可读性；图片只存在本机 data 目录，不上传任何服务器</p>
           </div>
 
           <div class="card-list__item setting-row">
@@ -482,6 +483,7 @@ function onTheme(v) {
 
 function onSkin(v) {
   store.save({ skin: v })
+  if (v === 'glass' && !f.wallpaperId) pickWallpaper(WALLPAPER_PRESETS[0].id)
 }
 
 // ---- 背景图（只改 CSS 变量，不碰 DOM）----
