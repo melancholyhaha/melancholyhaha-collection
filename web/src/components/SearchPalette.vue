@@ -147,7 +147,8 @@ function segments(text) {
 
 function onKeydown(e) {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-    if (router.currentRoute.value.path === '/settings') return
+    const p = router.currentRoute.value.path
+    if (p === '/settings' || p === '/focus') return
     e.preventDefault()
     open.value = !open.value
   }

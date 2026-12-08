@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="番茄钟" subtitle="专注 25 分钟，休息 5 分钟，可自定义节奏">
+    <PageHeader title="番茄钟" subtitle="专注 25 分钟，休息 5 分钟，可自定义节奏" :search="false">
       <span class="pill" :class="running ? 'pill--brand' : ''">{{ running ? clockMode : '待开始' }}</span>
     </PageHeader>
 

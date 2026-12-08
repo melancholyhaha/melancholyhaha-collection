@@ -15,7 +15,7 @@ export const SETTINGS_DEFAULTS = {
   wallpaperBlur: 30,
   wallpaperDim: 55,
   wallpaperDark: true,
-  wallpaperColor: '',
+
   wallpaperUpdatedAt: 0,
   bigFont: false,
   showFitnessCard: true,
@@ -60,11 +60,11 @@ const SETTING_RULES = {
   gameBudgetMinutes: v => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 1440) || '游戏每日预算应为 0-1440 的整数（分钟）',
   theme: v => ['light', 'dark'].includes(String(v)) || '主题应为 light 或 dark',
   skin: v => ['classic', 'glass'].includes(String(v)) || '风格应为 classic 或 glass',
-  wallpaperId: v => v === '' || ['preset-1', 'preset-2', 'preset-3', 'preset-4', 'custom', 'color'].includes(String(v)) || '背景图应为空、预设编号、custom 或 color',
+  wallpaperId: v => v === '' || ['preset-1', 'preset-2', 'preset-3', 'preset-4', 'custom'].includes(String(v)) || '背景图应为空、预设编号或 custom',
   wallpaperBlur: v => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 60) || '背景模糊应为 0-60 的整数',
   wallpaperDim: v => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 80) || '背景淡化应为 0-80 的整数',
   wallpaperDark: v => typeof v === 'boolean' || '深色背景加暗应为布尔值',
-  wallpaperColor: v => v === '' || /^#[0-9a-fA-F]{6}$/.test(String(v)) || '自定义背景色应为 #RRGGBB',
+
   familyMembers: v => {
     let arr
     try { arr = typeof v === 'string' ? JSON.parse(v) : v } catch { return '家人名单格式不合法' }

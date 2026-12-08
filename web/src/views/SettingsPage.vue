@@ -227,29 +227,12 @@
                 :class="{ 'is-on': !f.wallpaperId }"
                 @click="pickWallpaper('')"
               >纯色</button>
-              <button
-                type="button"
-                class="wp-thumb wp-thumb--plain"
-                :class="{ 'is-on': f.wallpaperId === 'color' }"
-                @click="colorPanelOpen = !colorPanelOpen"
-              >自定义</button>
+
               <DropUpload accept="image/*" class="wp-thumb wp-thumb--add" @file="onWallpaperFile" @bad="onWallpaperBad">
                 <div class="wp-add">{{ uploading ? '处理中…' : '＋ 上传' }}</div>
               </DropUpload>
             </div>
-            <div v-if="colorPanelOpen" class="wp-colors">
-              <button
-                v-for="c in WALLPAPER_COLORS"
-                :key="c.hex"
-                type="button"
-                class="wp-color"
-                :class="{ 'is-on': f.wallpaperId === 'color' && f.wallpaperColor === c.hex }"
-                :style="{ background: c.hex }"
-                :title="c.name"
-                @click="pickColor(c.hex)"
-              ><span class="wp-color__name">{{ c.name }}</span></button>
-              <el-color-picker v-model="f.wallpaperColor" @change="pickColor" />
-            </div>
+            
             <div class="wp-sliders">
               <div class="wp-slider">
                 <span class="wp-slide-label">模糊</span>
@@ -386,7 +369,7 @@ import DataList from '../components/DataList.vue'
 import { useBreakpoint } from '../composables/useBreakpoint'
 import { useSettingsStore } from '../stores/settings'
 import { get, post, put, del } from '../api'
-import { WALLPAPER_PRESETS, WALLPAPER_COLORS, applyWallpaper } from '../composables/useWallpaper'
+import { WALLPAPER_PRESETS, applyWallpaper } from '../composables/useWallpaper'
 import { compressWallpaper } from '../utils/wallpaper-image'
 import { toMemberArray } from '../utils/member.js'
 import DropUpload from '../components/DropUpload.vue'
@@ -489,16 +472,7 @@ function onSkin(v) {
 
 // ---- 背景图（只改 CSS 变量，不碰 DOM）----
 const uploading = ref(false)
-const colorPanelOpen = ref(false)
 function previewWallpaper() { applyWallpaper(f) }
-async function pickColor(hex) {
-  const c = String(hex || '')
-  if (!/^#[0-9a-fA-F]{6}$/.test(c)) return
-  f.wallpaperId = 'color'
-  f.wallpaperColor = c
-  applyWallpaper(f)
-  try { await store.save({ wallpaperId: 'color', wallpaperColor: c }) } catch { ElMessage.error('背景色没保存成功') }
-}
 function saveWallpaperNum() {
   store.save({ wallpaperBlur: Number(f.wallpaperBlur), wallpaperDim: Number(f.wallpaperDim) })
     .catch(() => ElMessage.error('背景参数没保存成功'))
@@ -797,21 +771,7 @@ async function doReset() {
   height: 92px; display: flex; align-items: center; justify-content: center;
   border-style: dashed; font-size: var(--fs-12); color: var(--text-2);
 }
-.wp-colors {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--s-2); margin-top: var(--s-2);
-}
-.wp-color {
-  position: relative; height: 40px; padding: 0;
-  border: 1px solid var(--border); border-radius: var(--r-sm);
-  cursor: pointer;
-}
-.wp-color.is-on { outline: 2px solid var(--brand-500); outline-offset: 1px; }
-.wp-color__name {
-  position: absolute; left: 0; right: 0; bottom: 2px;
-  font-size: 10px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .55);
-  text-align: center;
-}
+
 .wp-add { font-size: var(--fs-12); color: var(--text-3); }
 .wp-sliders { display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-4); }
 .wp-slider { display: flex; align-items: center; gap: var(--s-3); font-size: var(--fs-12); color: var(--text-2); }

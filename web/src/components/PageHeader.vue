@@ -5,7 +5,7 @@
         {{ title }}
         <slot name="badge" />
         <span class="page-header__utils">
-          <button v-if="!isSettings" type="button" class="page-header__icon" title="全局搜索（Ctrl+K）" @click="ui.openSearch()">
+          <button v-if="search && !isSettings" type="button" class="page-header__icon" title="全局搜索（Ctrl+K）" @click="ui.openSearch()">
             <el-icon><Search /></el-icon>
           </button>
           <NoticeBell />
@@ -29,7 +29,8 @@ import { useUiStore } from '../stores/ui'
 
 defineProps({
   title: { type: String, required: true },
-  subtitle: { type: String, default: '' }
+  subtitle: { type: String, default: '' },
+  search: { type: Boolean, default: true }
 })
 
 const ui = useUiStore()

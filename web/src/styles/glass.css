@@ -22,7 +22,7 @@
 [data-skin="glass"] .wallpaper-layer {
   opacity: 1;
   visibility: visible;
-  background-color: var(--wp-solid, #EDF0F5);
+  background-color: #EDF0F5;
 }
 html[data-mode="dark"][data-skin="glass"] .wallpaper-layer { background-color: #0E1014; }
 
