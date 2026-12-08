@@ -89,7 +89,11 @@
                   <span class="food-src">{{ e.source === 'ai' ? 'AI' : '手动' }}</span>
                 </div>
                 <div class="food-side">
-                  <span class="food-cal">{{ e.calories }}kcal<template v-if="dietUi === 'fitness'"> / {{ e.protein }}g</template></span>
+                  <span class="food-cal">
+                    {{ e.calories }}kcal
+                    <template v-if="dietUi === 'fitness'"> · P {{ e.protein }} · C {{ e.carbs ?? 0 }} · F {{ e.fat ?? 0 }}</template>
+                    <template v-else> · 蛋白 {{ e.protein }}g</template>
+                  </span>
                   <el-button text type="danger" size="small" @click="delEntry(e)">删</el-button>
                 </div>
               </div>
@@ -224,6 +228,14 @@
           <el-input-number v-model="manual.protein" :min="0" :max="500" :step="0.5" />
           <span class="muted manual-unit">g</span>
         </el-form-item>
+        <el-form-item v-if="dietUi === 'fitness'" label="碳水">
+          <el-input-number v-model="manual.carbs" :min="0" :max="1000" />
+          <span class="muted manual-unit">g</span>
+        </el-form-item>
+        <el-form-item v-if="dietUi === 'fitness'" label="脂肪">
+          <el-input-number v-model="manual.fat" :min="0" :max="500" />
+          <span class="muted manual-unit">g</span>
+        </el-form-item>
         <el-form-item label="份量">
           <el-input v-model="manual.portion" placeholder="如 1 碗 250g" />
         </el-form-item>
@@ -287,7 +299,7 @@ const aiFoods = ref([])
 const aiMeal = ref('lunch')
 
 // ---- 手动录入 ----
-const manual = reactive({ open: false, saving: false, name: '', meal: 'lunch', calories: null, protein: null, portion: '', note: '' })
+const manual = reactive({ open: false, saving: false, name: '', meal: 'lunch', calories: null, protein: null, carbs: null, fat: null, portion: '', note: '' })
 function timeMeal() {
   const h = new Date().getHours()
   if (h < 10) return meals[0].key
@@ -308,6 +320,8 @@ async function saveManual() {
       name: manual.name.trim(),
       calories: Number(manual.calories) || 0,
       protein: Number(manual.protein) || 0,
+      carbs: Number(manual.carbs) || 0,
+      fat: Number(manual.fat) || 0,
       portion: manual.portion.trim(),
       note: manual.note.trim(),
       source: 'manual'
@@ -316,6 +330,8 @@ async function saveManual() {
     manual.name = ''
     manual.calories = null
     manual.protein = null
+    manual.carbs = null
+    manual.fat = null
     manual.portion = ''
     manual.note = ''
     await loadEntries()
@@ -405,7 +421,7 @@ async function recognize() {
   recognizeError.value = ''
   aiFoods.value = []
   try {
-    aiFoods.value = await post('/api/diet/recognize', { image: shotDataUrl.value })
+    aiFoods.value = await post('/api/diet/recognize', { image: shotDataUrl.value, mode: dietUi.value })
     if (aiFoods.value.length) ElMessage.success(`识别出 ${aiFoods.value.length} 种食物，确认后录入`)
   } catch (e) {
     recognizeError.value = String(e.message).replace(/^\\d+:\\s*/, '')
@@ -417,7 +433,7 @@ async function saveAiFoods() {
   let photoPath = ''
   for (const f of aiFoods.value) {
     const r = await post('/api/diet/entries', {
-      meal: aiMeal.value, name: f.name, calories: f.calories, protein: f.protein, source: 'ai',
+      meal: aiMeal.value, name: f.name, calories: f.calories, protein: f.protein, carbs: f.carbs || 0, fat: f.fat || 0, source: 'ai',
       photoDataUrl: photoPath ? undefined : shotDataUrl.value,
       photoPath: photoPath || undefined
     })

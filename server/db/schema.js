@@ -1,5 +1,5 @@
 // 全量建表 SQL（幂等，各业务阶段随实现启用）
-export const SCHEMA_VERSION = 16
+export const SCHEMA_VERSION = 17
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS settings (
@@ -193,6 +193,8 @@ CREATE TABLE IF NOT EXISTS food_entries (
   photo TEXT,
   portion TEXT DEFAULT '',
   note TEXT DEFAULT '',
+  carbs REAL DEFAULT 0,
+  fat REAL DEFAULT 0,
   created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS nutrition_goals (
@@ -200,7 +202,10 @@ CREATE TABLE IF NOT EXISTS nutrition_goals (
   mode TEXT DEFAULT 'gain',
   weight REAL DEFAULT 60,
   target_calories REAL DEFAULT 2200,
-  target_protein REAL DEFAULT 96
+  target_protein REAL DEFAULT 96,
+  height REAL DEFAULT 170,
+  target_carbs REAL DEFAULT 250,
+  target_fat REAL DEFAULT 60
 );
 CREATE TABLE IF NOT EXISTS shopping_list (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

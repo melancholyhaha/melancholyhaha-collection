@@ -170,6 +170,15 @@ function migrate(db) {
     try { db.exec("ALTER TABLE food_entries ADD COLUMN note TEXT DEFAULT ''") } catch { /* 新库已含该列 */ }
     db.pragma('user_version = 16')
   }
+  if (v < 17) {
+    // 饮食营养升级：碳水/脂肪 + 身高与目标（v17 新增）
+    try { db.exec('ALTER TABLE food_entries ADD COLUMN carbs REAL DEFAULT 0') } catch { /* 新库已含该列 */ }
+    try { db.exec('ALTER TABLE food_entries ADD COLUMN fat REAL DEFAULT 0') } catch { /* 新库已含该列 */ }
+    try { db.exec('ALTER TABLE nutrition_goals ADD COLUMN height REAL DEFAULT 170') } catch { /* 新库已含该列 */ }
+    try { db.exec('ALTER TABLE nutrition_goals ADD COLUMN target_carbs REAL DEFAULT 250') } catch { /* 新库已含该列 */ }
+    try { db.exec('ALTER TABLE nutrition_goals ADD COLUMN target_fat REAL DEFAULT 60') } catch { /* 新库已含该列 */ }
+    db.pragma('user_version = 17')
+  }
   // 日程排序记录只保留最近 30 天：服务启动时清理一次
   const keepFrom = new Date()
   keepFrom.setDate(keepFrom.getDate() - 30)

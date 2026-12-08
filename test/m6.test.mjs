@@ -22,9 +22,16 @@ const put = (p, body) => fetch(base + p, { method: 'PUT', headers: { 'Content-Ty
 const del = p => fetch(base + p, { method: 'DELETE' })
 
 test('营养目标公式：增肌 1.6g/kg / 减脂缺口', () => {
-  assert.deepEqual(diet.calcGoals('gain', 60), { target_calories: 2180, target_protein: 96 })
-  assert.deepEqual(diet.calcGoals('loss', 60), { target_calories: 1580, target_protein: 108 })
-  assert.deepEqual(diet.calcGoals('gain', 70), { target_calories: 2510, target_protein: 112 })
+  const gain60 = diet.calcGoals('gain', { weight: 60, height: 170 })
+  assert.ok(gain60.target_calories > 2000, '增肌热量应高于 2000')
+  assert.equal(gain60.target_protein, 96, '增肌 60kg 蛋白 96g')
+  assert.ok(gain60.target_carbs >= 0 && gain60.target_fat > 0, '应有碳水与脂肪目标')
+  const loss60 = diet.calcGoals('loss', { weight: 60, height: 170 })
+  assert.ok(loss60.target_calories < gain60.target_calories, '减脂热量应低于增肌')
+  for (const [w, h] of [[45, 165], [60, 170], [100, 170]]) {
+    const g = diet.calcGoals('gain', { weight: w, height: h })
+    assert.ok(g.target_calories > 0 && g.target_protein > 0 && g.target_carbs >= 0 && g.target_fat > 0, `${w}kg/${h}cm 目标应完整`)
+  }
 })
 
 test('目标设置与读取', async () => {
@@ -33,7 +40,7 @@ test('目标设置与读取', async () => {
   await put('/api/diet/goals', { mode: 'loss', weight: 70 })
   const g2 = await j(await fetch(`${base}/api/diet/goals`))
   assert.equal(g2.mode, 'loss')
-  assert.equal(g2.target_calories, 1910)   // 70*33-400
+  assert.equal(g2.target_calories, 2057)   // Mifflin×1.55-450（保底 BMR×1.1）
   assert.equal(g2.target_protein, 126)     // 1.8*70
 })
 

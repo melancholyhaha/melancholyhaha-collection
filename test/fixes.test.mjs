@@ -1935,7 +1935,7 @@ test('I11: 首页装饰贴纸（建表 + 增删改查 + 坐标钳制 + 20 上限
   const db = getDb()
   const cols = db.prepare('PRAGMA table_info(stickers)').all().map(c => c.name)
   for (const c of ['kind', 'src', 'x', 'y', 'w', 'rotate', 'z']) assert.ok(cols.includes(c), `缺少列 ${c}`)
-  assert.equal(db.pragma('user_version', { simple: true }), 16, 'schema 版本应为 16')
+  assert.equal(db.pragma('user_version', { simple: true }), 17, 'schema 版本应为 17')
 })
 test('I12: 首页装饰贴纸图层与编辑态开关', async () => {
   const fs = await import('node:fs')
@@ -2490,4 +2490,32 @@ test('T5: 搜索定位（query 参数 + 页面接收 + 板块内搜索框）', a
     if (r.type === 'todo') await del(`/api/todo/todos/${r.id}`)
     if (r.type === 'diary') await del(`/api/diary/${r.id}`)
   }
+})
+test('T6: 饮食营养升级（四项落库 + 目标含身高 + 两套口径结构）', async () => {
+  const fs = await import('node:fs')
+  const { MEALS } = await import('../server/services/diet.js')
+  const r = await post('/api/diet/entries', {
+    meal: MEALS[0], name: 'T6营养餐', calories: 500, protein: 30, carbs: 60, fat: 15
+  })
+  assert.equal(r.status, 200, '四项录入应成功')
+  const b = await r.json()
+  const day = await j(await fetch(`${base}/api/diet/entries`))
+  const row = day.entries.find(e => e.id === b.id)
+  assert.equal(row.carbs, 60, '碳水应落库')
+  assert.equal(row.fat, 15, '脂肪应落库')
+  assert.ok(day.totals.carbs >= 60 && day.totals.fat >= 15, '汇总应含碳水脂肪')
+
+  const g = await j(await fetch(`${base}/api/diet/goals`))
+  assert.ok(g.height > 0, '目标应返回身高')
+  assert.ok(g.target_carbs >= 0 && g.target_fat > 0, '目标应含碳水脂肪')
+  assert.equal((await post('/api/diet/entries', { meal: MEALS[0], name: 'T6超脂', fat: 600 })).status, 400, '脂肪超范围应 400')
+  assert.equal((await post('/api/diet/entries', { meal: MEALS[0], name: 'T6超碳', carbs: 1001 })).status, 400, '碳水超范围应 400')
+
+  await del(`/api/diet/entries/${b.id}`)
+
+  const src = fs.readFileSync('web/src/views/DietPage.vue', 'utf8')
+  assert.ok(/C \{\{ e\.carbs/.test(src) && /F \{\{ e\.fat/.test(src), '健身版应显示 P/C/F')
+  assert.ok(/manual\.carbs/.test(src) && /manual\.fat/.test(src), '手动录入应有碳水脂肪')
+  const diet = fs.readFileSync('server/routes/diet.js', 'utf8')
+  assert.ok(/mode === 'fitness'/.test(diet), 'AI 识别应按版本返回字段')
 })
