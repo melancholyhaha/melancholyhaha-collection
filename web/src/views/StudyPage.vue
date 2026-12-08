@@ -2,6 +2,8 @@
   <div>
     <PageHeader title="学业与成长" subtitle="成绩、绩点、竞赛证书与升学节点" />
 
+    <SearchInput class="page-search" placeholder="搜索课程、证书、考试节点" @search="v => (kw = v)" />
+
     <el-tabs v-model="tab">
       <!-- 成绩与绩点 -->
       <el-tab-pane label="成绩与绩点" name="gpa">
@@ -129,7 +131,7 @@
         </EmptyState>
 
         <el-row v-else :gutter="16">
-          <el-col v-for="c in comps" :key="c.id" :xs="24" :sm="12" :md="8" class="comp-col">
+          <el-col v-for="c in filteredComps" :key="c.id" :xs="24" :sm="12" :md="8" class="comp-col">
             <div class="card card-hover comp-card">
               <div class="card-title">
                 <span class="comp-name truncate">{{ c.name }}</span>
@@ -163,7 +165,7 @@
           <el-button type="primary" @click="msOpen = true">添加节点</el-button>
         </EmptyState>
 
-        <div v-for="(nodes, plan) in plans" :key="plan" class="card plan-group">
+        <div v-for="(nodes, plan) in filteredPlans" :key="plan" class="card plan-group">
           <div class="card-title">
             <span>{{ plan }}</span>
             <span class="pill">{{ nodes.length }} 个节点</span>
@@ -244,6 +246,8 @@ import { get, post, put, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
+import SearchInput from '../components/SearchInput.vue'
+import { matchKeyword } from '../utils/filter.js'
 
 const tab = ref('gpa')
 const grades = ref([])
@@ -262,6 +266,19 @@ const hyp = reactive({ course: '', credit: 3, score: 90 })
 const hyps = ref([])
 const hypResult = ref(null)
 
+// 板块内搜索：一个关键词同时过滤三个 tab（切 tab 不清空）
+const kw = ref('')
+const filteredGrades = computed(() => grades.value.filter(g => matchKeyword(g, kw.value, ['course', 'term', 'category'])))
+const filteredComps = computed(() => comps.value.filter(c => matchKeyword(c, kw.value, ['name', 'category', 'status', 'note'])))
+const filteredPlans = computed(() => {
+  const out = {}
+  for (const [plan, nodes] of Object.entries(plans.value || {})) {
+    const hit = nodes.filter(n => matchKeyword(n, kw.value, ['node_name', 'node_date', 'plan_name', plan]))
+    if (hit.length) out[plan] = hit
+  }
+  return out
+})
+
 const gapText = computed(() => {
   if (!gpa.value?.totalCredits) return '还没有成绩记录'
   return gpa.value.gap <= 0
@@ -276,7 +293,7 @@ const gapClass = computed(() => {
 // 按学期分组：新学期在前；同名课程归到各自学期
 const gradeGroups = computed(() => {
   const map = new Map()
-  for (const g of grades.value) {
+  for (const g of filteredGrades.value) {
     const term = g.term || '未标注学期'
     if (!map.has(term)) map.set(term, [])
     map.get(term).push(g)

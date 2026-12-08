@@ -8,6 +8,8 @@
       <el-button type="primary" @click="openAdd">＋ 添加</el-button>
     </div>
 
+    <SearchInput class="page-search" placeholder="搜索歌名、片名、书名、链接或域名" @search="v => (kw = v)" />
+
     <div class="col-tabs">
       <button
         v-for="t in TABS"
@@ -91,6 +93,8 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
+import SearchInput from '../components/SearchInput.vue'
+import { matchKeyword } from '../utils/filter.js'
 
 const TABS = [
   { kind: 'music', label: '音乐', emoji: '🎵' },
@@ -102,13 +106,17 @@ const TABS = [
 const activeKind = ref('music')
 const list = ref([])
 const loading = ref(false)
+const kw = ref('')
 
 const grouped = computed(() => {
   const g = { music: [], movie: [], book: [], link: [] }
   for (const it of list.value) (g[it.kind] || g.link).push(it)
   return g
 })
-const current = computed(() => grouped.value[activeKind.value] || [])
+const current = computed(() => {
+  const arr = grouped.value[activeKind.value] || []
+  return arr.filter(it => matchKeyword(it, kw.value, ['title', 'subtitle', 'url', 'note']))
+})
 const activeLabel = computed(() => TABS.find(t => t.kind === activeKind.value)?.label || '收藏')
 const activeEmoji = computed(() => TABS.find(t => t.kind === activeKind.value)?.emoji || '⭐')
 

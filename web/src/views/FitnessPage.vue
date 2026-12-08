@@ -6,6 +6,8 @@
       </template>
     </PageHeader>
 
+    <SearchInput class="page-search" placeholder="搜索动作、部位、训练记录或日期" @search="v => (kw = v)" />
+
     <el-tabs v-model="tab">
       <!-- 今日训练 -->
       <el-tab-pane label="今日训练" name="today">
@@ -55,7 +57,7 @@
           </div>
 
           <div class="card-list record-list">
-            <div v-for="row in todaySets" :key="row.id" class="card-list__item">
+            <div v-for="row in filteredSets" :key="row.id" class="card-list__item">
               <div class="row-between">
                 <div class="row">
                   <span class="pill pill--brand">{{ partNames[row.part] || row.part || '训练' }}</span>
@@ -68,7 +70,7 @@
                 <el-button text type="danger" size="small" @click="delSet(row)">删除</el-button>
               </div>
             </div>
-            <p v-if="!todaySets.length" class="muted">今天还没有训练记录</p>
+            <p v-if="!filteredSets.length" class="muted">今天还没有训练记录</p>
           </div>
         </template>
 
@@ -83,7 +85,7 @@
       <!-- 计划 -->
       <el-tab-pane label="训练计划" name="plan">
         <div class="plan-grid">
-          <div v-for="d in 7" :key="d" class="plan-day">
+          <div v-for="d in filteredPlanDays" :key="d" class="plan-day">
             <div class="plan-day-name">{{ ['周一','周二','周三','周四','周五','周六','周日'][d-1] }}</div>
             <el-select v-model="planForm[d]" style="width: 100%">
               <el-option v-for="(n, k) in partNames" :key="k" :label="n" :value="k" />
@@ -107,7 +109,7 @@
         </div>
 
         <div class="mt">
-          <DataList :rows="exercises" row-key="id" empty-text="这个部位还没有动作">
+          <DataList :rows="filteredExercises" row-key="id" empty-text="这个部位还没有动作">
             <el-table-column prop="name" label="动作" />
             <el-table-column label="部位" width="160">
               <template #default="{ row }">{{ partNames[row.part] }}</template>
@@ -128,7 +130,7 @@
         </div>
 
         <div class="list-head">PR 个人纪录</div>
-        <DataList :rows="prs" row-key="exercise_id" empty-text="还没有 PR 记录">
+        <DataList :rows="filteredPrs" row-key="exercise_id" empty-text="还没有 PR 记录">
           <el-table-column prop="exercise_name" label="动作" width="140" />
           <el-table-column label="最好成绩" width="170">
             <template #default="{ row }">{{ row.weight }}kg × {{ row.reps }}次</template>
@@ -168,7 +170,7 @@
         </section>
 
         <div class="mt">
-          <DataList :rows="bodies" row-key="id" empty-text="还没有身体数据">
+          <DataList :rows="filteredBodies" row-key="id" empty-text="还没有身体数据">
             <el-table-column prop="date" label="日期" width="110" />
             <el-table-column prop="weight" label="体重kg" width="100" />
             <el-table-column prop="bodyfat" label="体脂%" width="100" />
@@ -203,6 +205,8 @@ import { todayLocal } from '../utils/date'
 import { chartColors, chartBase, chartAxis, onThemeChange, THEME_EVENT } from '../utils/chart-theme'
 import PageHeader from '../components/PageHeader.vue'
 import DataList from '../components/DataList.vue'
+import SearchInput from '../components/SearchInput.vue'
+import { matchKeyword } from '../utils/filter.js'
 
 const partNames = { push: '推（胸肩三头）', pull: '拉（背二头）', legs: '腿', upper: '上肢', lower: '下肢', full: '全身', rest: '休息' }
 const tab = ref('today')
@@ -221,6 +225,19 @@ const newExName = ref('')
 const bodyForm = reactive({ date: todayLocal(), weight: null, bodyfat: null })
 let chart = null
 const bodyChartRef = ref(null)
+
+// 板块内搜索：一个关键词覆盖四个 tab
+const kw = ref('')
+const filteredSets = computed(() => todaySets.value.filter(r => matchKeyword(r, kw.value, ['exercise_name', 'note'])))
+const filteredExercises = computed(() => exercises.value.filter(e => matchKeyword(e, kw.value, ['name', 'part'])))
+const filteredPrs = computed(() => prs.value.filter(p => matchKeyword(p, kw.value, ['exercise_name'])))
+const filteredBodies = computed(() => bodies.value.filter(b => matchKeyword(b, kw.value, ['date'])))
+const filteredPlanDays = computed(() => {
+  const days = [1, 2, 3, 4, 5, 6, 7]
+  const k = kw.value
+  if (!k) return days
+  return days.filter(d => String(partNames[planForm[d]] || '').toLowerCase().includes(k.toLowerCase()))
+})
 
 const todayStats = computed(() => {
   const rows = todaySets.value || []

@@ -64,6 +64,8 @@
       </el-col>
     </el-row>
 
+    <SearchInput class="page-search" placeholder="搜索游戏、剧集或心愿" @search="v => (kw = v)" />
+
     <el-tabs v-model="tab">
       <!-- 游戏库 -->
       <el-tab-pane label="游戏库" name="games">
@@ -124,7 +126,7 @@
           <el-button type="primary" size="small" @click="showOpen = true">添加剧集</el-button>
         </div>
         <el-row v-if="shows.length" :gutter="12" class="grid-row">
-          <el-col v-for="s in shows" :key="s.id" :xs="24" :sm="12" :md="8">
+          <el-col v-for="s in filteredShows" :key="s.id" :xs="24" :sm="12" :md="8">
             <div class="card card-hover game-card">
               <div class="card-title">
                 <span class="truncate">{{ s.name }}</span>
@@ -156,7 +158,7 @@
           <el-button type="primary" @click="addWish">加入心愿单</el-button>
         </div>
 
-        <DataList :rows="wishlist" row-key="id" size="small" empty-text="心愿单还空着" class="wish-list">
+        <DataList :rows="filteredWishlist" row-key="id" size="small" empty-text="心愿单还空着" class="wish-list">
           <el-table-column prop="name" label="游戏" />
           <el-table-column prop="note" label="备注" />
           <el-table-column label="" width="70">
@@ -244,6 +246,8 @@ import { restoreGameTimer } from '../utils/timer-restore'
 import PageHeader from '../components/PageHeader.vue'
 import DataList from '../components/DataList.vue'
 import EmptyState from '../components/EmptyState.vue'
+import SearchInput from '../components/SearchInput.vue'
+import { matchKeyword } from '../utils/filter.js'
 
 const tab = ref('games')
 const games = ref([])
@@ -294,7 +298,13 @@ function restoreGameTimerState() {
 const timerName = computed(() => timer.name)
 const timerText = computed(() => `${String(Math.floor(timer.seconds / 60)).padStart(2, '0')}:${String(timer.seconds % 60).padStart(2, '0')}`)
 
-const filteredGames = computed(() => (filter.value === 'all' ? games.value : games.value.filter(g => g.status === filter.value)))
+const kw = ref('')
+const filteredGames = computed(() => {
+  const arr = filter.value === 'all' ? games.value : games.value.filter(g => g.status === filter.value)
+  return arr.filter(g => matchKeyword(g, kw.value, ['name', 'platform', 'status']))
+})
+const filteredShows = computed(() => shows.value.filter(s => matchKeyword(s, kw.value, ['name', 'status', 'note'])))
+const filteredWishlist = computed(() => wishlist.value.filter(w => matchKeyword(w, kw.value, ['name', 'note'])))
 const budgetPct = computed(() => (budget.value.budget ? Math.min(100, Math.round(budget.value.played / budget.value.budget * 100)) : 0))
 
 // 展示用文案 / 胶囊配色，不改数据

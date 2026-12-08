@@ -4,8 +4,10 @@
       <el-button v-if="habits.length" type="primary" @click="openAddHabit">添加习惯</el-button>
     </PageHeader>
 
+    <SearchInput v-if="habits.length" class="page-search" placeholder="搜索习惯名或日期" @search="v => (kw = v)" />
+
     <el-row v-if="habits.length" :gutter="16">
-      <el-col v-for="h in habits" :key="h.id" :xs="24" :sm="12" :md="8" class="habit-col">
+      <el-col v-for="h in filteredHabits" :key="h.id" :xs="24" :sm="12" :md="8" class="habit-col">
         <div class="card-list__item habit-card">
           <div class="habit-head">
             <div class="habit-title-wrap">
@@ -96,14 +98,27 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Check } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
+import SearchInput from '../components/SearchInput.vue'
+import { matchKeyword } from '../utils/filter.js'
 import { get, post, put, del } from '../api'
 
 const habits = ref([])
+
+// 板块内搜索：按习惯名，或按日期（YYYY-MM-DD / MM-DD）显示当天打卡习惯
+const kw = ref('')
+const filteredHabits = computed(() => {
+  const k = kw.value
+  if (!k) return habits.value
+  if (/^\d{4}-\d{2}-\d{2}$/.test(k) || /^\d{2}-\d{2}$/.test(k)) {
+    return habits.value.filter(h => (h.monthDates || []).some(dd => dd === k || dd.endsWith(k)))
+  }
+  return habits.value.filter(h => matchKeyword(h, k, ['name', 'note']))
+})
 const habitEditOpen = ref(false)
 const habitEditForm = reactive({ id: null, name: '', schedule: [], start_date: '', end_date: '' })
 
