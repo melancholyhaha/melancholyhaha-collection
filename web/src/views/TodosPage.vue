@@ -28,7 +28,7 @@
       </div>
     </div>
 
-    <SearchInput class="page-search" placeholder="搜索待办标题" @search="v => (kw = v)" />
+    <SearchInput class="page-search" placeholder="搜索全部待办" remote scope="todo" hint="搜索全部待办（后端）· Ctrl+K 搜全部" @search="onSearch" />
 
     <div v-if="activeTab === 'open'" class="section">
       <div class="section__head">
@@ -57,6 +57,17 @@
 
     <div v-if="activeTab === 'open'" class="card todos-panel">
 
+      <template v-if="remoteKw">
+        <div v-for="r in remoteResults" :key="r.id" class="card-list__item todo-item" :data-todo-id="r.id" @click="gotoResult(r)">
+          <div class="todo-main">
+            <div class="todo-title">{{ r.title }}</div>
+            <div class="muted todo-sub">{{ r.subtitle }}</div>
+          </div>
+        </div>
+        <p v-if="!remoteResults.length" class="muted empty-line">没有找到待办</p>
+      </template>
+
+      <template v-else>
       <template v-for="g in groups" :key="g.key">
         <div v-if="groupItems(g).length" class="todo-group">
           <div class="group-head">
@@ -105,9 +116,10 @@
           </div>
         </div>
       </template>
+      </template>
 
       <EmptyState
-        v-if="!todos.length"
+        v-if="!remoteKw && !todos.length"
         icon="List"
         title="还没有待办"
         description="添加第一条待办，把今天安排清楚"
@@ -222,7 +234,7 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Check, Delete, Edit, Plus } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -305,6 +317,20 @@ const historyItems = ref([])
 
 // 搜索跳转：已完成项自动切历史并按日期定位；未完成项高亮目标行
 const route = useRoute()
+const router = useRouter()
+const remoteKw = ref('')
+const remoteResults = ref([])
+async function onSearch(v, meta) {
+  if (!meta?.remote) { kw.value = v; return }
+  remoteKw.value = v
+  if (!v) { remoteResults.value = []; return }
+  try {
+    remoteResults.value = await get(`/api/search?q=${encodeURIComponent(v)}&scope=todo`)
+  } catch { remoteResults.value = [] }
+}
+function gotoResult(r) {
+  router.push({ path: r.route, query: r.query || {} })
+}
 const highlightId = ref(null)
 let highlightTimer = null
 watch(() => route.query, (q) => {

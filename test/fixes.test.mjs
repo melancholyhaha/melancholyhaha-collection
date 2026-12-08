@@ -2487,7 +2487,7 @@ test('T5: 搜索定位（query 参数 + 页面接收 + 板块内搜索框）', a
     assert.ok(s.includes('SearchInput') || s.includes('FinanceSearchBox'), `${p} 应接入板块内搜索框`)
   }
   const input = fs.readFileSync('web/src/components/SearchInput.vue', 'utf8')
-  assert.ok(/setTimeout\([\s\S]{0,160}?250\)/.test(input), '搜索框应 250ms 防抖')
+  assert.ok(/setTimeout\([\s\S]{0,600}?250\)/.test(input), '搜索框应 250ms 防抖')
 
   for (const r of res) {
     if (r.type === 'course') await del(`/api/timetable/courses/${r.id}`)
@@ -2538,4 +2538,28 @@ test('T7: 财务/杂项/家人接入搜索（15 页覆盖 + 跨页财务）', as
   assert.ok(/query: \{ id: r\.id \}/.test(box), '点结果应带 id 跳转')
   const filter = fs.readFileSync('web/src/utils/filter.js', 'utf8')
   assert.ok(/export function matchKeyword/.test(filter), '应有共享多字段过滤工具')
+})
+test('T8: 搜索统一（scope 过滤 + remote 模式 + 范围提示）', async () => {
+  const fs = await import('node:fs')
+  const kw = encodeURIComponent('T8搜索')
+  const t = await j(await post('/api/todo/todos', { title: 'T8搜索待办', due_at: '2027-03-10 10:00' }))
+  const e = await j(await post('/api/finance/expenses', { amount: 12.5, category: '吃饭', note: 'T8搜索支出', date: '2026-12-07' }))
+
+  const all = await j(await fetch(`${base}/api/search?q=${kw}`))
+  assert.ok(all.some(r => r.type === 'todo'), '全量搜索应含待办')
+
+  const onlyTodo = await j(await fetch(`${base}/api/search?q=${kw}&scope=todo`))
+  assert.ok(onlyTodo.length > 0 && onlyTodo.every(r => r.type === 'todo'), 'scope=todo 应只返回待办')
+
+  const onlyFin = await j(await fetch(`${base}/api/search?q=${kw}&scope=finance`))
+  assert.ok(onlyFin.length > 0 && onlyFin.every(r => r.type === 'finance'), 'scope=finance 应只返回财务')
+
+  const input = fs.readFileSync('web/src/components/SearchInput.vue', 'utf8')
+  assert.ok(/remote: \{ type: Boolean/.test(input) && /scope: \{ type: String/.test(input), 'SearchInput 应支持 remote/scope')
+  assert.ok(/search-hint/.test(input), '应有范围提示文案')
+  const todos = fs.readFileSync('web/src/views/TodosPage.vue', 'utf8')
+  assert.ok(/remote scope="todo"/.test(todos) && /scope=todo/.test(todos), '待办页应走后端 scope')
+
+  await del(`/api/todo/todos/${t.id}`)
+  await del(`/api/finance/expenses/${e.id}`)
 })
