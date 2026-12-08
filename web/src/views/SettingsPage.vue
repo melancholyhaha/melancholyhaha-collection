@@ -228,6 +228,19 @@
                 @click="pickWallpaper('')"
               >纯色</button>
 
+              <button
+                v-for="u in uploads"
+                :key="u.file"
+                type="button"
+                class="wp-thumb"
+                :class="{ 'is-on': f.wallpaperId === u.file }"
+                @click="pickWallpaper(u.file)"
+              >
+                <img :src="u.url" alt="上传的背景图" />
+                <span class="wp-thumb__name">我的</span>
+                <span class="wp-thumb__del" title="删除这张" @click.stop="delUpload(u)">×</span>
+              </button>
+
               <DropUpload accept="image/*" class="wp-thumb wp-thumb--add" @file="onWallpaperFile" @bad="onWallpaperBad">
                 <div class="wp-add">{{ uploading ? '处理中…' : '＋ 上传' }}</div>
               </DropUpload>
@@ -410,6 +423,7 @@ onMounted(async () => {
   Object.assign(f, store.s)
   familyMembers.value = toMemberArray(store.s.familyMembers)
   info.value = await get('/api/settings/info')
+  await loadUploads()
 })
 
 function onPeriodsFile(file) {
@@ -472,6 +486,16 @@ function onSkin(v) {
 
 // ---- 背景图（只改 CSS 变量，不碰 DOM）----
 const uploading = ref(false)
+const uploads = ref([])
+async function loadUploads() {
+  try { uploads.value = await get('/api/wallpaper/list') } catch { uploads.value = [] }
+}
+async function delUpload(u) {
+  try { await del(`/api/wallpaper/${encodeURIComponent(u.file)}`) } catch { /* 文件可能已不存在 */ }
+  uploads.value = uploads.value.filter(x => x.file !== u.file)
+  if (f.wallpaperId === u.file) await pickWallpaper('')
+  ElMessage.success('已删除')
+}
 function previewWallpaper() { applyWallpaper(f) }
 function saveWallpaperNum() {
   store.save({ wallpaperBlur: Number(f.wallpaperBlur), wallpaperDim: Number(f.wallpaperDim) })
@@ -491,10 +515,11 @@ async function onWallpaperFile(file) {
     const fd = new FormData()
     fd.append('file', blob, 'wallpaper.webp')
     const res = await post('/api/wallpaper', fd)
-    f.wallpaperId = 'custom'
+    f.wallpaperId = res.file || 'custom'
     f.wallpaperUpdatedAt = Number(res.updatedAt) || Date.now()
     applyWallpaper(f)
-    await store.save({ wallpaperId: 'custom', wallpaperUpdatedAt: f.wallpaperUpdatedAt })
+    await store.save({ wallpaperId: f.wallpaperId, wallpaperUpdatedAt: f.wallpaperUpdatedAt })
+    await loadUploads()
     ElMessage.success('背景已更新')
   } catch {
     ElMessage.error('图片处理失败，换一张试试')
@@ -760,6 +785,13 @@ async function doReset() {
 }
 .wp-thumb img { display: block; width: 100%; height: 68px; object-fit: cover; }
 .wp-thumb__name { display: block; padding: 4px 0; font-size: var(--fs-11); color: var(--text-2); text-align: center; }
+.wp-thumb__del {
+  position: absolute; right: 4px; top: 4px;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: rgba(0, 0, 0, .55); color: #fff;
+  font-size: 12px; line-height: 18px; text-align: center;
+  cursor: pointer;
+}
 .wp-thumb.is-on { border: 2px solid var(--brand-500); }
 .wp-thumb.is-on::after {
   content: '✓'; position: absolute; right: 4px; top: 4px;

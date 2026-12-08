@@ -60,7 +60,7 @@ const SETTING_RULES = {
   gameBudgetMinutes: v => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 1440) || '游戏每日预算应为 0-1440 的整数（分钟）',
   theme: v => ['light', 'dark'].includes(String(v)) || '主题应为 light 或 dark',
   skin: v => ['classic', 'glass'].includes(String(v)) || '风格应为 classic 或 glass',
-  wallpaperId: v => v === '' || ['preset-1', 'preset-2', 'preset-3', 'preset-4', 'custom'].includes(String(v)) || '背景图应为空、预设编号或 custom',
+  wallpaperId: v => v === '' || ['preset-1', 'preset-2', 'preset-3', 'preset-4', 'custom'].includes(String(v)) || /^custom-\d+\.webp$/.test(String(v)) || '背景图应为空、预设编号、custom 或上传文件名',
   wallpaperBlur: v => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 60) || '背景模糊应为 0-60 的整数',
   wallpaperDim: v => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 80) || '背景淡化应为 0-80 的整数',
   wallpaperDark: v => typeof v === 'boolean' || '深色背景加暗应为布尔值',

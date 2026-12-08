@@ -19,19 +19,43 @@ const upload = multer({
 })
 
 const router = Router()
+const FILE_RE = /^custom-\d+\.webp$/
 
-// 上传（前端已压到 1920 宽，正常只有 200–400KB）；固定文件名，新图覆盖旧图
+function listCustom() {
+  return fs.readdirSync(DIR)
+    .filter(f => FILE_RE.test(f))
+    .map(f => ({
+      file: f,
+      url: `/uploads/wallpaper/${f}`,
+      createdAt: Math.round(fs.statSync(path.join(DIR, f)).mtimeMs)
+    }))
+    .sort((a, b) => b.createdAt - a.createdAt)
+}
+
+// 图库列表（新图在前）
+router.get('/list', (req, res) => res.json(listCustom()))
+
+// 上传（前端已压到 1920 宽）；按时间戳存新文件，不覆盖旧图
 router.post('/', (req, res) => {
   upload.single('file')(req, res, err => {
     if (err) return res.status(400).json({ error: err.message || '上传失败' })
     if (!req.file) return res.status(400).json({ error: '没有收到文件' })
-    const target = path.join(DIR, 'custom.webp')
-    fs.writeFileSync(target, req.file.buffer)
-    res.json({ ok: true, url: '/uploads/wallpaper/custom.webp', updatedAt: Date.now() })
+    const file = `custom-${Date.now()}.webp`
+    fs.writeFileSync(path.join(DIR, file), req.file.buffer)
+    res.json({ ok: true, file, url: `/uploads/wallpaper/${file}`, updatedAt: Date.now() })
   })
 })
 
-// 删除（回到纯色）
+// 删除指定上传图
+router.delete('/:file', (req, res) => {
+  const f = String(req.params.file || '')
+  if (!FILE_RE.test(f)) return res.status(400).json({ error: '文件名不合法' })
+  const p = path.join(DIR, f)
+  if (fs.existsSync(p)) fs.unlinkSync(p)
+  res.json({ ok: true })
+})
+
+// 兼容旧接口：删除老版固定名 custom.webp
 router.delete('/', (req, res) => {
   const f = path.join(DIR, 'custom.webp')
   if (fs.existsSync(f)) fs.unlinkSync(f)

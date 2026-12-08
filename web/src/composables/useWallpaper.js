@@ -8,6 +8,7 @@ export const WALLPAPER_PRESETS = [
 
 export function wallpaperSrc(id, updatedAt) {
   if (!id) return ''
+  if (/^custom-\d+\.webp$/.test(id)) return `/uploads/wallpaper/${id}`
   if (id === 'custom') return `/uploads/wallpaper/custom.webp?v=${Number(updatedAt) || 0}`
   return WALLPAPER_PRESETS.find(p => p.id === id)?.src || ''
 }

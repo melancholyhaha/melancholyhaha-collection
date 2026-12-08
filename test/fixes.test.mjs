@@ -2330,21 +2330,25 @@ test('T1: 主题系统（skin 双轴 / 玻璃覆盖 / 壁纸接口与面板）',
 
   const path = await import('node:path')
   const info = await j(await fetch(`${base}/api/settings/info`))
-  const wpFile = path.join(info.uploadsDir, 'wallpaper', 'custom.webp')
 
   const fd = new FormData()
   fd.append('file', new Blob([fs.readFileSync('web/public/wallpapers/preset-3-green.webp')], { type: 'image/webp' }), 'w.webp')
   const up = await fetch(`${base}/api/wallpaper`, { method: 'POST', body: fd })
   assert.equal(up.status, 200, 'webp 应上传成功')
-  assert.equal((await up.json()).url, '/uploads/wallpaper/custom.webp', '应返回固定路径')
+  const uj = await up.json()
+  assert.ok(/^custom-\d+\.webp$/.test(uj.file || ''), '应返回时间戳文件名')
+  const wpFile = path.join(info.uploadsDir, 'wallpaper', uj.file)
   assert.ok(fs.existsSync(wpFile), '文件应落盘')
-  assert.equal((await fetch(`${base}/uploads/wallpaper/custom.webp`)).status, 200, '背景应可静态访问')
+  assert.equal((await fetch(`${base}/uploads/wallpaper/${uj.file}`)).status, 200, '背景应可静态访问')
+
+  const list = await j(await fetch(`${base}/api/wallpaper/list`))
+  assert.ok(list.some(x => x.file === uj.file), '图库应列出上传图')
 
   const bad = new FormData()
   bad.append('file', new Blob(['x'], { type: 'text/plain' }), 'a.txt')
   assert.equal((await fetch(`${base}/api/wallpaper`, { method: 'POST', body: bad })).status, 400, '非图片应 400')
 
-  assert.equal((await fetch(`${base}/api/wallpaper`, { method: 'DELETE' })).status, 200, '删除应成功')
+  assert.equal((await fetch(`${base}/api/wallpaper/${uj.file}`, { method: 'DELETE' })).status, 200, '删除应成功')
   assert.ok(!fs.existsSync(wpFile), '删除后文件应不存在')
 
   const html = fs.readFileSync('web/index.html', 'utf8')
