@@ -7,6 +7,8 @@
       </template>
     </PageHeader>
 
+    <SearchInput v-if="cardRows.length" class="page-search" placeholder="搜索卡名、备注或日期" @search="v => (kw = v)" />
+
     <el-row :gutter="12" class="grid-row">
       <el-col :xs="24" :sm="12" :md="8">
         <div class="card">
@@ -40,7 +42,7 @@
         <span class="muted">{{ cardRows.length }} 条</span>
       </div>
 
-      <DataList v-if="cardRows.length" :rows="cardRows" row-key="id" size="small">
+      <DataList v-if="filteredCardRows.length" :rows="filteredCardRows" row-key="id" size="small">
         <el-table-column prop="date" label="日期" width="110" />
         <el-table-column label="类型" width="90">
           <template #default="{ row }">
@@ -108,11 +110,15 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import SearchInput from '../components/SearchInput.vue'
+import { matchKeyword } from '../utils/filter.js'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
 import { todayLocal } from '../utils/date'
 
 const cardRows = ref([])
+const kw = ref('')
+const filteredCardRows = computed(() => cardRows.value.filter(r => matchKeyword(r, kw.value, ['kind', 'note', 'date'])))
 const cardOpen = ref(false)
 const cardForm = reactive({ amount: null, kind: 'recharge', balance: null, date: todayLocal(), note: '' })
 

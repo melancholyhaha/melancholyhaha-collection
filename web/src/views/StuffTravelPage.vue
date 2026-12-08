@@ -9,6 +9,8 @@
       </template>
     </PageHeader>
 
+    <SearchInput v-if="packs.length || tickets.length" class="page-search" placeholder="搜索目的地、清单项或票据" @search="v => (kw = v)" />
+
     <div class="card tpl-card">
       <div class="card-title">
         <span>快捷模板</span>
@@ -22,7 +24,7 @@
     </div>
 
     <el-row v-if="packs.length" :gutter="12" class="grid-row">
-      <el-col v-for="p in packs" :key="p.id" :xs="24" :sm="12" :md="8">
+      <el-col v-for="p in filteredPacks" :key="p.id" :xs="24" :sm="12" :md="8">
         <div class="card pack-card">
           <div class="card-title">
             <span class="truncate">{{ p.template_name }}</span>
@@ -72,7 +74,7 @@
         <el-button type="primary" @click="addTicket">归档</el-button>
       </div>
 
-      <DataList v-if="tickets.length" :rows="tickets" row-key="id" size="small">
+      <DataList v-if="filteredTickets.length" :rows="filteredTickets" row-key="id" size="small">
         <el-table-column prop="date" label="日期" width="110" />
         <el-table-column label="类型" width="90">
           <template #default="{ row }">{{ KIND_TEXT[row.kind] || '其他' }}</template>
@@ -113,11 +115,13 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { get, post, put, del } from '../api'
 import DropUpload from '../components/DropUpload.vue'
 import PageHeader from '../components/PageHeader.vue'
+import SearchInput from '../components/SearchInput.vue'
+import { matchKeyword } from '../utils/filter.js'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
 import { todayLocal } from '../utils/date'
@@ -127,6 +131,9 @@ const KIND_TEXT = { train: '火车', flight: '机票', bus: '汽车' }
 const templates = ref([])
 const packs = ref([])
 const tickets = ref([])
+const kw = ref('')
+const filteredPacks = computed(() => packs.value.filter(p => matchKeyword(p, kw.value, ['destination', 'name', 'note'])))
+const filteredTickets = computed(() => tickets.value.filter(t => matchKeyword(t, kw.value, ['title', 'note', 'date'])))
 const ticketForm = reactive({ kind: 'train', info: '', date: todayLocal() })
 let ticketDataUrl = null
 

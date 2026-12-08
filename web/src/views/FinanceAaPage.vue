@@ -2,6 +2,8 @@
   <div>
     <PageHeader title="AA 分账" subtitle="聚餐出游，谁该转给谁一次算清" />
 
+    <FinanceSearchBox />
+
     <!-- 新建分账 -->
     <div class="card aa-card">
       <div class="card-title">
@@ -112,6 +114,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Close, MoreFilled, Delete } from '@element-plus/icons-vue'
 import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import FinanceSearchBox from '../components/FinanceSearchBox.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
 

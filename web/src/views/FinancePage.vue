@@ -64,7 +64,7 @@
         <span>收支流水</span>
         <span class="muted">{{ month }} · {{ expenses.length }} 笔</span>
       </div>
-      <SearchInput class="page-search" placeholder="搜索备注或分类" @search="v => (kw = v)" />
+      <FinanceSearchBox />
 
       <EmptyState
         v-if="!expenses.length" icon="Wallet" title="本月还没有支出"
@@ -167,7 +167,7 @@ import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
 import { todayLocal, monthLocal } from '../utils/date'
-import SearchInput from '../components/SearchInput.vue'
+import FinanceSearchBox from '../components/FinanceSearchBox.vue'
 
 const categories = ['吃饭', '交通', '日用', '社交', '学习', '游戏']
 

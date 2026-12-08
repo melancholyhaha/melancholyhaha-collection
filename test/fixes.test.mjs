@@ -2480,7 +2480,7 @@ test('T5: 搜索定位（query 参数 + 页面接收 + 板块内搜索框）', a
   assert.ok(/path: r\.route, query: r\.query/.test(pal), '跳转应携带 query')
   for (const p of ['TodosPage', 'DiaryPage', 'TimetablePage', 'FinancePage', 'DietPage']) {
     const s = fs.readFileSync(`web/src/views/${p}.vue`, 'utf8')
-    assert.ok(s.includes('SearchInput'), `${p} 应接入板块内搜索框`)
+    assert.ok(s.includes('SearchInput') || s.includes('FinanceSearchBox'), `${p} 应接入板块内搜索框`)
   }
   const input = fs.readFileSync('web/src/components/SearchInput.vue', 'utf8')
   assert.ok(/setTimeout\([\s\S]{0,160}?250\)/.test(input), '搜索框应 250ms 防抖')
@@ -2518,4 +2518,20 @@ test('T6: 饮食营养升级（四项落库 + 目标含身高 + 两套口径结�
   assert.ok(/manual\.carbs/.test(src) && /manual\.fat/.test(src), '手动录入应有碳水脂肪')
   const diet = fs.readFileSync('server/routes/diet.js', 'utf8')
   assert.ok(/mode === 'fitness'/.test(diet), 'AI 识别应按版本返回字段')
+})
+test('T7: 财务/杂项/家人接入搜索（15 页覆盖 + 跨页财务）', async () => {
+  const fs = await import('node:fs')
+  const pages = ['StudyPage', 'HabitsPage', 'FitnessPage', 'GamePage', 'CollectionsPage',
+    'FinancePage', 'FinanceIncomePage', 'FinanceAaPage', 'FinanceSubPage', 'FinanceReportPage',
+    'StuffDocsPage', 'StuffItemsPage', 'StuffCardPage', 'StuffTravelPage', 'FamilyPage']
+  for (const p of pages) {
+    const s = fs.readFileSync(`web/src/views/${p}.vue`, 'utf8')
+    assert.ok(/SearchInput|FinanceSearchBox/.test(s), `${p} 应接入搜索`)
+  }
+  const fin = fs.readFileSync('web/src/composables/useFinanceSearch.js', 'utf8')
+  assert.ok(/finance\/expenses/.test(fin) && /finance\/income/.test(fin) && /finance\/aa/.test(fin) && /finance\/subscriptions/.test(fin), '财务搜索应覆盖四类数据')
+  const box = fs.readFileSync('web/src/components/FinanceSearchBox.vue', 'utf8')
+  assert.ok(/query: \{ id: r\.id \}/.test(box), '点结果应带 id 跳转')
+  const filter = fs.readFileSync('web/src/utils/filter.js', 'utf8')
+  assert.ok(/export function matchKeyword/.test(filter), '应有共享多字段过滤工具')
 })

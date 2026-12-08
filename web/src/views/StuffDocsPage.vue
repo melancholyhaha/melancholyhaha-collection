@@ -11,8 +11,10 @@
       </template>
     </PageHeader>
 
+    <SearchInput v-if="docs.length" class="page-search" placeholder="搜索证件名、号码、有效期" @search="v => (kw = v)" />
+
     <el-row v-if="docs.length" :gutter="12" class="grid-row">
-      <el-col v-for="d in docs" :key="d.id" :xs="24" :sm="12" :md="8">
+      <el-col v-for="d in filteredDocs" :key="d.id" :xs="24" :sm="12" :md="8">
         <div class="card card-hover doc-card">
           <div class="card-title">
             <span class="truncate">{{ d.name }}</span>
@@ -66,9 +68,13 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import SearchInput from '../components/SearchInput.vue'
+import { matchKeyword } from '../utils/filter.js'
 import EmptyState from '../components/EmptyState.vue'
 
 const docs = ref([])
+const kw = ref('')
+const filteredDocs = computed(() => docs.value.filter(d => matchKeyword(d, kw.value, ['name', 'number', 'expire_date', 'note'])))
 const docOpen = ref(false)
 const docForm = reactive({ kind: '身份证', name: '', expire_date: '', note: '' })
 

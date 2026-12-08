@@ -7,6 +7,8 @@
       />
     </PageHeader>
 
+    <FinanceSearchBox />
+
     <div class="row report-pills">
       <span class="pill pill--danger">支出 ¥{{ report?.totalExpense ?? 0 }}</span>
       <span class="pill pill--ok">收入 ¥{{ report?.totalIncome ?? 0 }}</span>
@@ -78,6 +80,7 @@ import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import { get } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import FinanceSearchBox from '../components/FinanceSearchBox.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
 import { chartColors, chartBase, chartAxis, onThemeChange, THEME_EVENT } from '../utils/chart-theme'

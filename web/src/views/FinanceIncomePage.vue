@@ -8,6 +8,8 @@
       <el-button type="primary" :icon="Plus" @click="incOpen = true">记一笔收入</el-button>
     </PageHeader>
 
+    <FinanceSearchBox />
+
     <div class="card">
       <div class="card-title">
         <span>收入流水</span>
@@ -89,6 +91,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, MoreFilled, Delete } from '@element-plus/icons-vue'
 import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import FinanceSearchBox from '../components/FinanceSearchBox.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
 import { todayLocal, monthLocal } from '../utils/date'

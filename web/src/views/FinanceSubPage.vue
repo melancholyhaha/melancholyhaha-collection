@@ -4,6 +4,8 @@
       <el-button type="primary" :icon="Plus" @click="subOpen = true">添加订阅</el-button>
     </PageHeader>
 
+    <FinanceSearchBox />
+
     <div class="card">
       <div class="card-title">
         <span>我的订阅</span>
@@ -87,6 +89,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, MoreFilled, Delete } from '@element-plus/icons-vue'
 import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import FinanceSearchBox from '../components/FinanceSearchBox.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
 

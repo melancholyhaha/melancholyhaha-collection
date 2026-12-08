@@ -4,6 +4,8 @@
       <el-button v-if="items.length" type="primary" @click="itemOpen = true">添加物品</el-button>
     </PageHeader>
 
+    <SearchInput v-if="items.length" class="page-search" placeholder="搜索物品名、位置或备注" @search="v => (kw = v)" />
+
     <div v-if="items.length" class="stat-row">
       <div class="card stat-card">
         <div class="stat-label">在册物品</div>
@@ -92,11 +94,14 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import SearchInput from '../components/SearchInput.vue'
+import { matchKeyword } from '../utils/filter.js'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
 import { todayLocal } from '../utils/date'
 
 const items = ref([])
+const kw = ref('')
 const itemOpen = ref(false)
 const CATEGORIES = ['日用品', '电子产品', '衣物', '书籍', '其他']
 const itemForm = reactive({ name: '', category: '', location: '', warranty_until: '', note: '' })
@@ -111,9 +116,10 @@ const chips = computed(() => [
   ...categories.value.map(c => ({ value: c, label: c }))
 ])
 
-const filteredItems = computed(() =>
-  activeCat.value ? items.value.filter(i => i.category === activeCat.value) : items.value
-)
+const filteredItems = computed(() => {
+  const arr = activeCat.value ? items.value.filter(i => i.category === activeCat.value) : items.value
+  return arr.filter(i => matchKeyword(i, kw.value, ['name', 'location', 'note', 'category']))
+})
 
 const inWarranty = computed(() => {
   const today = todayLocal()

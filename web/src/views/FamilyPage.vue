@@ -8,6 +8,8 @@
       </template>
     </PageHeader>
 
+    <SearchInput class="page-search" placeholder="搜索成员、药物、就诊或联系人" @search="v => (kw = v)" />
+
     <!-- 一键报平安 -->
     <section class="card peace-card">
       <div class="card-title">
@@ -53,7 +55,7 @@
         <span class="muted">共 {{ familyMembers.length }} 位</span>
       </div>
       <el-row :gutter="12">
-        <el-col v-for="m in familyMembers" :key="m" :xs="24" :sm="12" :md="8">
+        <el-col v-for="m in filteredMembers" :key="m" :xs="24" :sm="12" :md="8">
           <router-link :to="`/family/${encodeURIComponent(m)}`" class="card-list__item family-item">
             <span class="family-avatar">{{ m.slice(0, 1) }}</span>
             <span class="flex-1">
@@ -81,14 +83,14 @@
         <span class="muted" v-else>本周依从率 {{ medWeek.compliance.rate }}% · 漏服 {{ medWeek.compliance.missed ?? 0 }} 次</span>
       </div>
       <EmptyState
-        v-if="!medWeek.todayMeds?.length"
+        v-if="!filteredMeds.length"
         icon="FirstAidKit"
         title="还没有设置药物"
         description="先添加一种药和每天的用药时间点"
       >
         <el-button type="primary" @click="focusMedForm">添加药物</el-button>
       </EmptyState>
-      <div v-for="m in medWeek.todayMeds" :key="m.id" class="med-row">
+      <div v-for="m in filteredMeds" :key="m.id" class="med-row">
         <div class="med-name">{{ m.name }}<span class="med-dose">{{ m.dose }}</span></div>
         <div v-for="s in m.slots" :key="s.time" class="med-slot" :class="s.status">
           <span class="med-time">{{ s.time }}</span>
@@ -279,6 +281,8 @@ import { toMemberArray } from '../utils/member'
 import { chartColors, chartBase, chartAxis, onThemeChange, THEME_EVENT } from '../utils/chart-theme'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
+import SearchInput from '../components/SearchInput.vue'
+import { matchKeyword } from '../utils/filter.js'
 import DataList from '../components/DataList.vue'
 import VoiceInput from '../components/VoiceInput.vue'
 import DropUpload from '../components/DropUpload.vue'
@@ -314,6 +318,14 @@ function focusMedForm() {
 const vital = reactive({ bp: '', sugar: '', heart: '', date: todayLocal() })
 const focusField = ref('bp')
 const photos = ref([])
+const kw = ref('')
+const filteredMembers = computed(() => {
+  const k = kw.value
+  return k ? familyMembers.value.filter(m => String(m).toLowerCase().includes(k.toLowerCase())) : familyMembers.value
+})
+const filteredMeds = computed(() => (medWeek.value.todayMeds || []).filter(m => matchKeyword(m, kw.value, ['name', 'dose'])))
+const filteredAppts = computed(() => appointments.value.filter(a => matchKeyword(a, kw.value, ['title', 'note', 'at'])))
+const filteredContacts = computed(() => contacts.value.filter(c => matchKeyword(c, kw.value, ['name', 'phone'])))
 const photoDataUrl = ref('')
 const photoNote = ref('')
 const apptForm = reactive({ title: '', at: '' })
