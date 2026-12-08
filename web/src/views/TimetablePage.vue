@@ -44,8 +44,10 @@
         <div class="tt-axis">
           <div class="axis-month">节次</div>
           <div v-for="(p, i) in periodsList" :key="i" class="axis-cell" :style="{ height: rowH + 'px' }">
-            <span class="axis-num">{{ i + 1 }}</span>
-            <span class="axis-time">{{ p.start }}</span>
+            <span class="period-label">
+              <span class="period-label__no">{{ i + 1 }}</span>
+              <span class="period-label__time">{{ p.start }}</span>
+            </span>
           </div>
         </div>
         <div class="tt-days-grid">
@@ -73,9 +75,9 @@
                 @click="openEdit(c)"
                 @contextmenu.prevent="onCardContext(c, $event)"
               >
-                <div class="c-name clamp-2">{{ c.name }}</div>
-                <div class="c-time">{{ c.start_time }}–{{ c.end_time }}<template v-if="weekTag(c)"> · {{ weekTag(c) }}</template></div>
-                <div class="c-room truncate">{{ c.classroom || '教室待定' }}<template v-if="c.teacher"> · {{ c.teacher }}</template></div>
+                <div class="course-card__name">{{ c.name }}</div>
+                <div class="course-card__room">{{ c.classroom || '教室待定' }}</div>
+                <div class="course-card__meta">{{ c.start_time }}–{{ c.end_time }}<template v-if="c.teacher"> · {{ c.teacher }}</template><template v-if="weekTag(c)"> · {{ weekTag(c) }}</template></div>
               </div>
               
             </div>
@@ -707,10 +709,14 @@ onMounted(() => {
 }
 .axis-cell {
   height: 84px; box-sizing: border-box; border-top: 1px solid var(--grid-line-h);
-  text-align: center; padding-top: 6px;
+  display: flex; align-items: center; justify-content: center;
 }
-.axis-num { display: block; font-weight: 700; font-size: var(--fs-12); line-height: 1.3; color: var(--text-2); }
-.axis-time { display: block; font-size: var(--fs-11); line-height: 1.4; color: var(--text-3); }
+.period-label {
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  background: var(--bg-subtle); border-radius: 6px; padding: 3px 8px;
+}
+.period-label__no { font-size: var(--fs-12); font-weight: 700; color: var(--text-1); line-height: 1.2; }
+.period-label__time { font-size: var(--fs-11); color: var(--text-3); line-height: 1.2; }
 
 .tt-days-grid { flex: 1; min-width: 0; }
 .tt-date-row {
@@ -735,11 +741,12 @@ onMounted(() => {
 
 .course-card {
   position: absolute; box-sizing: border-box; overflow: hidden; z-index: 1;
-  padding: 6px 8px 6px 10px;
-  border-radius: var(--r-sm);
-  border: 1px solid transparent;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
   border-left: 3px solid var(--tone-line, var(--brand-500));
-  background: var(--tone-bg, var(--brand-50));
+  background: var(--bg-card);
   color: var(--text-1);
   cursor: pointer;
   transition: box-shadow var(--t-fast), transform var(--t-fast);
@@ -747,14 +754,10 @@ onMounted(() => {
 .course-card:hover { transform: translateY(-1px); box-shadow: var(--sh-card); z-index: 5; }
 .course-card.dragging { opacity: .4; }
 .course-card.is-target { outline: 2px solid var(--brand-500); outline-offset: -2px; }
-/* 深色模式：柔和底色用同色系主色压到卡片底色上，避免浅底浅字 */
-html.dark .course-card {
-  background: var(--tone-bg, var(--brand-50));
-  background: color-mix(in srgb, var(--tone-line, var(--brand-500)) 18%, var(--bg-card));
-}
-.c-name { font-size: 12px; font-weight: 600; line-height: 1.25; color: var(--text-1); }
-.c-time { margin-top: 2px; font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.c-room { font-size: 11px; color: var(--text-3); }
+html.dark .course-card { background: var(--bg-card); }
+.course-card__name { font-size: var(--fs-14); font-weight: 700; line-height: 1.3; color: var(--text-1); }
+.course-card__room { margin-top: 2px; font-size: var(--fs-13); font-weight: 600; color: var(--text-1); }
+.course-card__meta { margin-top: 3px; font-size: var(--fs-11); color: var(--text-3); letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .drop-hint {
   position: absolute; left: 2px; right: 2px; z-index: 0;
   border: 1px dashed var(--brand-500); border-radius: var(--r-sm);

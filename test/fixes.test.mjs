@@ -629,8 +629,9 @@ test('J1: 课表左侧栏显示每节起止时间（与作息表一致）', asyn
   assert.ok(m, '应找到左侧栏节次循环')
   assert.ok(m[0].includes('{{ p.start }}'), '应显示开始时间')
   assert.ok(!m[0].includes('{{ p.end }}'), '不再显示结束时间（下一节开始即上一节结束）')
-  assert.ok(/\.axis-num \{[^}]*font-size: var\(--fs-12\)/.test(src), '节次号 12px 加粗')
-  assert.ok(/\.axis-time \{[^}]*font-size: var\(--fs-11\)[^}]*line-height: 1\.4/.test(src), '起始时间 11px 紧凑排版')
+  assert.ok(/\.period-label__no \{[^}]*font-size: var\(--fs-12\)/.test(src), '节次号 12px 加粗')
+  assert.ok(/\.period-label__time \{[^}]*font-size: var\(--fs-11\)/.test(src), '起始时间在节次胶囊内')
+  assert.ok(/\.period-label \{[^}]*background: var\(--bg-subtle\)/.test(src), '节次轴浅底胶囊')
 })
 test('J2: 拖拽课程按节次边界吸附（占节数保持、预览一致）', async () => {
   const { moveSection, periodSpan } = await import('../web/src/utils/grid-layout.js')
