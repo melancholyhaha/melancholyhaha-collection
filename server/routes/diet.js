@@ -21,17 +21,19 @@ function loadSettings(db) {
 router.get('/goals', (req, res) => {
   const db = getDb()
   const s = loadSettings(db)
-  let row = db.prepare('SELECT * FROM nutrition_goals WHERE id = 1').get()
-  const mode = row?.mode || s.dietMode || 'gain'
-  const weight = row?.weight || s.weightKg || 60
-  const height = row?.height || s.heightCm || 170
+  const row0 = db.prepare('SELECT * FROM nutrition_goals WHERE id = 1').get()
+  // settings 的体重/身高是真源：每次都用它重算，避免表里永远停在第一次的旧值
+  const mode = s.dietMode || row0?.mode || 'gain'
+  const weight = Number(s.weightKg) || Number(row0?.weight) || 60
+  const height = Number(s.heightCm) || Number(row0?.height) || 170
   const auto = calcGoals(mode, { weight, height })
-  if (!row) {
-    db.prepare('INSERT INTO nutrition_goals(id, mode, weight, height, target_calories, target_protein, target_carbs, target_fat) VALUES(1,?,?,?,?,?,?,?)')
-      .run(mode, weight, height, auto.target_calories, auto.target_protein, auto.target_carbs, auto.target_fat)
-    row = { mode, weight, height, ...auto }
-  }
-  res.json({ ...row, mealNames: MEAL_NAMES })
+  db.prepare(`INSERT INTO nutrition_goals(id, mode, weight, height, target_calories, target_protein, target_carbs, target_fat)
+    VALUES(1,?,?,?,?,?,?,?)
+    ON CONFLICT(id) DO UPDATE SET mode=excluded.mode, weight=excluded.weight, height=excluded.height,
+      target_calories=excluded.target_calories, target_protein=excluded.target_protein,
+      target_carbs=excluded.target_carbs, target_fat=excluded.target_fat`)
+    .run(mode, weight, height, auto.target_calories, auto.target_protein, auto.target_carbs, auto.target_fat)
+  res.json({ mode, weight, height, ...auto, mealNames: MEAL_NAMES })
 })
 
 router.put('/goals', (req, res) => {

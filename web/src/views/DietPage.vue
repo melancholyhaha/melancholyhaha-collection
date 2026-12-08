@@ -36,13 +36,34 @@
               <el-input-number v-model="goalForm.weight" :min="30" :max="200" size="small" style="width: 110px" @change="saveGoals" />
               <span class="muted">kg</span>
             </div>
-            <div class="goal-detail">
-              目标热量
-              <span class="stat-num">{{ goals?.target_calories ?? '—' }}</span><span class="unit">kcal</span>
+            <div class="macro-grid" :class="dietUi === 'fitness' ? 'is-4' : 'is-2'">
+              <div class="macro">
+                <div class="macro__label">热量</div>
+                <div class="macro__num">{{ totals.calories }}<span>/{{ goals?.target_calories }}</span></div>
+                <el-progress :percentage="calPct" :show-text="false" :stroke-width="8" />
+              </div>
+              <div class="macro">
+                <div class="macro__label">蛋白质</div>
+                <div class="macro__num">{{ totals.protein }}<span>g / {{ goals?.target_protein }}g</span></div>
+                <el-progress :percentage="proPct" :show-text="false" :stroke-width="8" />
+              </div>
+              <template v-if="dietUi === 'fitness'">
+                <div class="macro">
+                  <div class="macro__label">脂肪</div>
+                  <div class="macro__num">{{ totals.fat }}<span>g / {{ goals?.target_fat }}g</span></div>
+                  <el-progress :percentage="fatPct" :show-text="false" :stroke-width="8" />
+                </div>
+                <div class="macro">
+                  <div class="macro__label">碳水</div>
+                  <div class="macro__num">{{ totals.carbs }}<span>g / {{ goals?.target_carbs }}g</span></div>
+                  <el-progress :percentage="carPct" :show-text="false" :stroke-width="8" />
+                </div>
+              </template>
             </div>
-            <div v-if="dietUi === 'fitness'" class="muted goal-hint">
-              蛋白质目标 {{ goals?.target_protein }} g（增肌蛋白 1.6g/kg / 减脂缺口 -400）
-            </div>
+            <p class="muted goal-bmi">
+              BMI {{ goals?.bmi ?? '—' }} · 理想体重 {{ goals?.ideal_w ?? '—' }}kg
+              <template v-if="(goals?.bmi ?? 0) > 25"> · 蛋白按理想体重计算</template>
+            </p>
           </div>
 
           <div class="today-ring">
@@ -54,13 +75,7 @@
             </el-progress>
           </div>
 
-          <div v-if="dietUi === 'fitness'" class="today-protein">
-            <div class="stat-label">蛋白质</div>
-            <div class="stat-num">{{ totals.protein }}<span class="unit">g</span></div>
-            <div class="muted">目标 {{ goals?.target_protein }}g</div>
-            <el-progress :percentage="proPct" :color="proColor" :stroke-width="10" :show-text="false" class="protein-bar" />
           </div>
-        </div>
 
         <SearchInput class="page-search" placeholder="搜索食物名" @search="v => (kw = v)" />
 
@@ -345,9 +360,11 @@ async function saveManual() {
 
 const headerSubtitle = computed(() => (isToday.value ? '记录今天的每一餐与营养摄入' : '历史日期的摄入回顾'))
 const pendingShops = computed(() => shopping.value.filter(s => !s.done).length)
-const totals = computed(() => day.value?.totals || { calories: 0, protein: 0 })
+const totals = computed(() => ({ calories: 0, protein: 0, carbs: 0, fat: 0, ...(day.value?.totals || {}) }))
 const calPct = computed(() => Math.min(100, Math.round(totals.value.calories / (goals.value?.target_calories || 1) * 100)))
 const proPct = computed(() => Math.min(100, Math.round(totals.value.protein / (goals.value?.target_protein || 1) * 100)))
+const fatPct = computed(() => Math.min(100, Math.round((totals.value.fat || 0) / (goals.value?.target_fat || 1) * 100)))
+const carPct = computed(() => Math.min(100, Math.round((totals.value.carbs || 0) / (goals.value?.target_carbs || 1) * 100)))
 const calColor = computed(() => (calPct.value >= 100 ? 'var(--danger-500)' : calPct.value >= 85 ? 'var(--warn-500)' : 'var(--ok-500)'))
 const proColor = computed(() => (proPct.value >= 100 ? 'var(--ok-500)' : 'var(--brand-500)'))
 
@@ -479,10 +496,14 @@ onMounted(loadAll)
 }
 .today-goals { flex: 1 1 260px; min-width: 240px; }
 .goal-mode { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-3) 0; flex-wrap: wrap; }
-.goal-detail { font-size: var(--fs-13); color: var(--text-2); }
-.goal-detail .stat-num { margin: 0 2px; }
-.goal-detail .unit { margin-left: 2px; }
-.goal-hint { margin-top: var(--s-2); }
+.macro-grid { display: grid; gap: 12px; margin-top: var(--s-2); }
+.macro-grid.is-2 { grid-template-columns: repeat(2, 1fr); }
+.macro-grid.is-4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 767px) { .macro-grid.is-4 { grid-template-columns: repeat(2, 1fr); } }
+.macro__label { font-size: var(--fs-12); color: var(--text-3); }
+.macro__num { font-size: var(--fs-22); font-weight: 700; }
+.macro__num span { font-size: var(--fs-12); font-weight: 400; color: var(--text-3); margin-left: 2px; }
+.goal-bmi { margin: var(--s-2) 0 0; font-size: var(--fs-11); }
 
 .today-ring {
   display: flex; align-items: center; justify-content: center;

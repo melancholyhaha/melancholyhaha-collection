@@ -19,7 +19,9 @@ export function calcGoals(mode, opts = {}) {
     target_calories: Math.round(calories),
     target_protein: Math.round(protein * 10) / 10,
     target_carbs: carbs,
-    target_fat: fat
+    target_fat: fat,
+    bmi: Math.round(bmi * 10) / 10,
+    ideal_w: Math.round(idealW)
   }
 }
 
