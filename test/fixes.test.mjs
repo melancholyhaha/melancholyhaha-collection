@@ -309,11 +309,11 @@ test('A3: 课程拖拽换节次（时长保持、目标格对齐）', async () =
 test('C1: 待办/番茄钟/习惯打卡移入工作分组', async () => {
   const { NAV_ITEMS } = await import('../web/src/nav-items.js')
   const work = NAV_ITEMS.filter(i => i.group === '工作').map(i => i.name)
-  assert.deepEqual(work, ['待办', '番茄钟', '习惯打卡'])
+  assert.deepEqual(work, ['待办', '日程表', '番茄钟', '习惯打卡'])
   const study = NAV_ITEMS.filter(i => i.group === '学业').map(i => i.name)
   assert.deepEqual(study, ['课表', '学业与成长'])
-  // 路由仍保留三个页面的路径
-  for (const p of ['/todo', '/focus', '/habits']) {
+  // 路由仍保留页面的路径
+  for (const p of ['/todo', '/agenda', '/focus', '/habits']) {
     assert.ok(NAV_ITEMS.some(i => i.path === p), `${p} 应存在于导航`)
   }
 })
@@ -1936,7 +1936,7 @@ test('I11: 首页装饰贴纸（建表 + 增删改查 + 坐标钳制 + 20 上限
   const db = getDb()
   const cols = db.prepare('PRAGMA table_info(stickers)').all().map(c => c.name)
   for (const c of ['kind', 'src', 'x', 'y', 'w', 'rotate', 'z']) assert.ok(cols.includes(c), `缺少列 ${c}`)
-  assert.equal(db.pragma('user_version', { simple: true }), 17, 'schema 版本应为 17')
+  assert.equal(db.pragma('user_version', { simple: true }), 18, 'schema 版本应为 18')
 })
 test('I12: 首页装饰贴纸图层与编辑态开关', async () => {
   const fs = await import('node:fs')
@@ -2563,4 +2563,24 @@ test('T8: 搜索统一（scope 过滤 + remote 模式 + 范围提示）', async 
 
   await del(`/api/todo/todos/${t.id}`)
   await del(`/api/finance/expenses/${e.id}`)
+})
+test('T9: 日程表（/agenda 路由 + 课程覆盖接口）', async () => {
+  const fs = await import('node:fs')
+  const nav = await import('../web/src/nav-items.js')
+  assert.ok(nav.NAV_ITEMS.some(i => i.path === '/agenda' && i.group === '工作'), '日程表应在工作组')
+  assert.ok(fs.existsSync('web/src/views/AgendaPage.vue'), '日程表页应存在')
+  const src = fs.readFileSync('web/src/views/AgendaPage.vue', 'utf8')
+  assert.ok(/AgendaList/.test(src) && /dayCourses/.test(src), '应左课表右待办')
+  assert.ok(/overrides/.test(src), '应读写课程覆盖')
+
+  const r = await put('/api/timetable/overrides', { date: '2026-12-07', course_id: 1, section_index: 0, kind: 'room', value: '博学楼 305' })
+  assert.equal(r.status, 200, '改教室应成功')
+  const list = await j(await fetch(`${base}/api/timetable/overrides`))
+  assert.ok(list.some(o => o.course_id === 1 && o.kind === 'room' && o.value === '博学楼 305'), '应能读回覆盖')
+  assert.equal((await put('/api/timetable/overrides', { date: '2026-13-40', course_id: 1, kind: 'room', value: 'x' })).status, 400, '非法日期应 400')
+  assert.equal((await put('/api/timetable/overrides', { date: '2026-12-07', course_id: 1, kind: 'bad' })).status, 400, '非法类型应 400')
+  await put('/api/timetable/overrides', { date: '2026-12-07', course_id: 1, section_index: 0, kind: 'room', value: '' })
+
+  const sa = fs.readFileSync('web/src/components/AgendaList.vue', 'utf8')
+  assert.ok(/展开 →/.test(sa), '首页日程卡应有展开入口')
 })

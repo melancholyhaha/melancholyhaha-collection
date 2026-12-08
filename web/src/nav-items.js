@@ -4,6 +4,7 @@ export const NAV_ITEMS = [
   { path: '/timetable', name: '课表', icon: 'Calendar', group: '学业' },
   { path: '/study', name: '学业与成长', icon: 'Medal', group: '学业' },
   { path: '/todo', name: '待办', icon: 'List', group: '工作' },
+  { path: '/agenda', name: '日程表', icon: 'Calendar', group: '工作' },
   { path: '/focus', name: '番茄钟', icon: 'Timer', group: '工作' },
   { path: '/habits', name: '习惯打卡', icon: 'AlarmClock', group: '工作' },
   { path: '/finance', name: '财务', icon: 'Wallet', group: '生活', children: [

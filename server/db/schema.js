@@ -1,5 +1,5 @@
 // 全量建表 SQL（幂等，各业务阶段随实现启用）
-export const SCHEMA_VERSION = 17
+export const SCHEMA_VERSION = 18
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS settings (
@@ -376,4 +376,13 @@ CREATE TABLE IF NOT EXISTS agenda_order (
   UNIQUE(date, item_key)
 );
 CREATE INDEX IF NOT EXISTS idx_agenda_date ON agenda_order(date);
+CREATE TABLE IF NOT EXISTS course_overrides (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL,
+  course_id INTEGER NOT NULL,
+  section_index INTEGER DEFAULT 0,
+  kind TEXT NOT NULL,
+  value TEXT DEFAULT '',
+  UNIQUE(date, course_id, section_index, kind)
+);
 `

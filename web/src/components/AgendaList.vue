@@ -4,6 +4,7 @@
       <span class="home-card__head"><el-icon><Calendar /></el-icon> 今日日程</span>
       <span class="agenda-head">
         <span v-if="items.length" class="pill">{{ items.length }} 项</span>
+        <button v-if="$route.path !== '/agenda'" type="button" class="agenda-more" @click="$router.push('/agenda')">展开 →</button>
         <button v-if="manual" type="button" class="agenda-reset" @click="resetOrder">恢复时间顺序</button>
       </span>
     </div>

@@ -245,4 +245,35 @@ router.get('/week', (req, res) => {
   })
 })
 
+// 日程表：课程按日覆盖（改教室 / 这次不去）
+router.get('/overrides', (req, res) => {
+  const db = getDb()
+  const from = String(req.query.from || '').slice(0, 10)
+  const to = String(req.query.to || '').slice(0, 10)
+  const rows = from && to
+    ? db.prepare('SELECT * FROM course_overrides WHERE date >= ? AND date <= ? ORDER BY date, section_index').all(from, to)
+    : db.prepare('SELECT * FROM course_overrides ORDER BY date, section_index').all()
+  res.json(rows)
+})
+
+router.put('/overrides', (req, res) => {
+  const db = getDb()
+  const { date, course_id, section_index = 0, kind, value = '' } = req.body || {}
+  const d = String(date || '').slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return res.status(400).json({ error: '日期格式应为 YYYY-MM-DD' })
+  if (!Number.isInteger(Number(course_id)) || Number(course_id) <= 0) return res.status(400).json({ error: '课程编号必填' })
+  if (!['room', 'skip'].includes(kind)) return res.status(400).json({ error: '覆盖类型应为 room 或 skip' })
+  const cid = Number(course_id)
+  const idx = Number(section_index) || 0
+  const val = String(value || '').trim().slice(0, 40)
+  if (kind === 'room' && !val) {
+    db.prepare('DELETE FROM course_overrides WHERE date = ? AND course_id = ? AND section_index = ? AND kind = ?').run(d, cid, idx, 'room')
+    return res.json({ ok: true })
+  }
+  db.prepare(`INSERT INTO course_overrides(date, course_id, section_index, kind, value) VALUES(?,?,?,?,?)
+    ON CONFLICT(date, course_id, section_index, kind) DO UPDATE SET value = excluded.value`)
+    .run(d, cid, idx, kind, val)
+  res.json({ ok: true })
+})
+
 export default router

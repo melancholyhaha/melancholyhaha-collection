@@ -179,6 +179,10 @@ function migrate(db) {
     try { db.exec('ALTER TABLE nutrition_goals ADD COLUMN target_fat REAL DEFAULT 60') } catch { /* 新库已含该列 */ }
     db.pragma('user_version = 17')
   }
+  if (v < 18) {
+    // 日程表：课程按日覆盖（改教室 / 这次不去），表由 SCHEMA_SQL 建
+    db.pragma('user_version = 18')
+  }
   // 日程排序记录只保留最近 30 天：服务启动时清理一次
   const keepFrom = new Date()
   keepFrom.setDate(keepFrom.getDate() - 30)
