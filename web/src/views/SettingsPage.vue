@@ -516,10 +516,11 @@ async function onWallpaperFile(file) {
     const blob = await compressWallpaper(file)
     const fd = new FormData()
     fd.append('file', blob, 'wallpaper.webp')
-    await post('/api/wallpaper', fd)
+    const res = await post('/api/wallpaper', fd)
     f.wallpaperId = 'custom'
+    f.wallpaperUpdatedAt = Number(res.updatedAt) || Date.now()
     applyWallpaper(f)
-    await store.save({ wallpaperId: 'custom' })
+    await store.save({ wallpaperId: 'custom', wallpaperUpdatedAt: f.wallpaperUpdatedAt })
     ElMessage.success('背景已更新')
   } catch {
     ElMessage.error('图片处理失败，换一张试试')

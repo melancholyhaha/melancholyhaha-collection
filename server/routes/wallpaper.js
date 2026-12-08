@@ -27,7 +27,7 @@ router.post('/', (req, res) => {
     if (!req.file) return res.status(400).json({ error: '没有收到文件' })
     const target = path.join(DIR, 'custom.webp')
     fs.writeFileSync(target, req.file.buffer)
-    res.json({ ok: true, url: '/uploads/wallpaper/custom.webp' })
+    res.json({ ok: true, url: '/uploads/wallpaper/custom.webp', updatedAt: Date.now() })
   })
 })
 

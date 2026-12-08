@@ -6,16 +6,16 @@ export const WALLPAPER_PRESETS = [
   { id: 'preset-4', name: '暖砂', src: '/wallpapers/preset-4-warm.webp' }
 ]
 
-export function wallpaperSrc(id) {
+export function wallpaperSrc(id, updatedAt) {
   if (!id) return ''
-  if (id === 'custom') return '/uploads/wallpaper/custom.webp'
+  if (id === 'custom') return `/uploads/wallpaper/custom.webp?v=${Number(updatedAt) || 0}`
   return WALLPAPER_PRESETS.find(p => p.id === id)?.src || ''
 }
 
 export function applyWallpaper(s = {}) {
   const root = document.documentElement
   const isColor = s.wallpaperId === 'color' && /^#[0-9a-fA-F]{6}$/.test(String(s.wallpaperColor || ''))
-  const src = isColor ? '' : wallpaperSrc(s.wallpaperId)
+  const src = isColor ? '' : wallpaperSrc(s.wallpaperId, s.wallpaperUpdatedAt)
   root.style.setProperty('--wp-image', src ? `url('${src}')` : 'none')
   if (isColor) root.style.setProperty('--wp-solid', s.wallpaperColor)
   else root.style.removeProperty('--wp-solid')

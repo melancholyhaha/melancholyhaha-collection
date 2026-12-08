@@ -16,6 +16,7 @@ export const SETTINGS_DEFAULTS = {
   wallpaperDim: 55,
   wallpaperDark: true,
   wallpaperColor: '',
+  wallpaperUpdatedAt: 0,
   bigFont: false,
   showFitnessCard: true,
   semesterStart: '',
