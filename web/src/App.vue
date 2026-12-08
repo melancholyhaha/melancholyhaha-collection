@@ -99,15 +99,18 @@ body { overscroll-behavior-y: none; }
 
 .notice-wrap { position: fixed; top: 14px; right: 18px; z-index: var(--z-float); display: flex; align-items: center; gap: 8px; }
 
-/* 大字模式（×1.5 适配） */
-html.big-font .el-button { font-size: 17px; }
+/* 大字模式（×1.5 适配）：字号由令牌缩放，这里只修组件高度与行高 */
+html.big-font .el-button { font-size: 17px; height: auto; padding: 10px 18px; }
 html.big-font .el-button--large { font-size: 21px; }
 html.big-font .el-input__inner { font-size: 17px; }
 html.big-font .el-form-item__label { font-size: 17px; }
-html.big-font .el-menu-item { font-size: 18px; height: 52px; line-height: 52px; }
+html.big-font .el-menu-item { font-size: 18px; height: auto; line-height: 1.6; padding-top: 10px; padding-bottom: 10px; }
 html.big-font .el-card__body { font-size: 17px; }
 html.big-font .el-table { font-size: 16px; }
 html.big-font .el-tabs__item { font-size: 18px; }
+html.big-font .card { padding: calc(16px * 1.2); }
+html.big-font .card-title { margin-bottom: 12px; }
+html.big-font .agenda-row { padding: 8px 0; }
 
 .hamburger { display: none; }
 .side-mask { display: none; }

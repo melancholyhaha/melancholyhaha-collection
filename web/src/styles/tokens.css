@@ -53,16 +53,17 @@
   --sh-card: 0 1px 2px rgba(16, 24, 40, .04), 0 1px 3px rgba(16, 24, 40, .06);
   --sh-pop:  0 8px 24px rgba(16, 24, 40, .12), 0 2px 6px rgba(16, 24, 40, .06);
 
-  /* --- 字号 --- */
-  --fs-11: 11px;
-  --fs-12: 12px;
-  --fs-13: 13px;
-  --fs-14: 14px;
-  --fs-16: 16px;
-  --fs-18: 18px;
-  --fs-22: 22px;
-  --fs-28: 28px;
-  --fs-30: 30px;
+  /* --- 字号（可随大字模式缩放） --- */
+  --fs-scale: 1;
+  --fs-11: calc(11px * var(--fs-scale));
+  --fs-12: calc(12px * var(--fs-scale));
+  --fs-13: calc(13px * var(--fs-scale));
+  --fs-14: calc(14px * var(--fs-scale));
+  --fs-16: calc(16px * var(--fs-scale));
+  --fs-18: calc(18px * var(--fs-scale));
+  --fs-22: calc(22px * var(--fs-scale));
+  --fs-28: calc(28px * var(--fs-scale));
+  --fs-30: calc(30px * var(--fs-scale));
 
   /* --- 动效 --- */
   --ease: cubic-bezier(.4, 0, .2, 1);
@@ -121,5 +122,6 @@ html.dark {
 
 /* 大字模式沿用（1.5 倍可读性适配） */
 html.big-font {
+  --fs-scale: 1.5;
   font-size: 18px;
 }
