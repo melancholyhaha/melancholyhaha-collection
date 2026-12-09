@@ -146,7 +146,12 @@ function segments(text) {
 }
 
 function onKeydown(e) {
-  if (e.key === 'Escape' && open.value) open.value = false
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    const p = router.currentRoute.value.path
+    if (p === '/settings' || p === '/focus') return
+    e.preventDefault()
+    open.value = !open.value
+  }
 }
 
 onMounted(() => window.addEventListener('keydown', onKeydown))

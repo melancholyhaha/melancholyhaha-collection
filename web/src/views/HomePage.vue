@@ -26,6 +26,10 @@
       </div>
     </div>
 
+    <div class="home-search">
+      <RemoteSearch placeholder="搜全部：课程、待办、账目、日记…" :limit="6" />
+    </div>
+
     <!-- 概览条：两行读完今天，低频操作收进 ⋯ -->
     <div class="overview">
       <div class="overview__main">
@@ -399,6 +403,7 @@ import { get, post, put, patch, del } from '../api'
 import { useSettingsStore } from '../stores/settings'
 import DropUpload from '../components/DropUpload.vue'
 import AgendaList from '../components/AgendaList.vue'
+import RemoteSearch from '../components/RemoteSearch.vue'
 
 import HomeCardCell from '../components/HomeCardCell.vue'
 import { compressSticker } from '../utils/sticker-image.js'
@@ -840,6 +845,7 @@ onMounted(load)
 
 <style scoped>
 .home { position: relative; }
+.home-search { max-width: 440px; margin-bottom: var(--s-4); }
 
 /* 装饰贴纸层 */
 .sticker-layer {

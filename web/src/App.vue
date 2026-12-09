@@ -7,9 +7,6 @@
     <div class="side-mask" :class="{ show: drawerOpen }" @click="drawerOpen = false" />
 
     <el-main ref="mainRef" class="main">
-      <div class="global-search-wrap">
-        <GlobalSearchBar />
-      </div>
       <router-view v-slot="{ Component }">
         <component :is="Component" class="page page-enter" />
       </router-view>
@@ -44,7 +41,6 @@
 
 <script setup>
 import AppSidebar from './components/AppSidebar.vue'
-import GlobalSearchBar from './components/GlobalSearchBar.vue'
 import NoticeBell from './components/NoticeBell.vue'
 import SearchPalette from './components/SearchPalette.vue'
 import { useBreakpoint } from './composables/useBreakpoint'
@@ -100,17 +96,6 @@ body { overscroll-behavior-y: none; }
   overflow-x: hidden;
   background: var(--bg-page);
 }
-
-.global-search-wrap {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  display: flex;
-  justify-content: flex-end;
-  padding: 10px 0 6px;
-  pointer-events: none;
-}
-.global-search-wrap > * { pointer-events: auto; }
 
 .notice-wrap { position: fixed; top: 14px; right: 18px; z-index: var(--z-float); display: flex; align-items: center; gap: 8px; }
 
