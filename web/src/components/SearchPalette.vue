@@ -146,12 +146,7 @@ function segments(text) {
 }
 
 function onKeydown(e) {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-    const p = router.currentRoute.value.path
-    if (p === '/settings' || p === '/focus') return
-    e.preventDefault()
-    open.value = !open.value
-  }
+  if (e.key === 'Escape' && open.value) open.value = false
 }
 
 onMounted(() => window.addEventListener('keydown', onKeydown))

@@ -1,6 +1,6 @@
 <template>
   <div class="family-page">
-    <PageHeader :title="`${memberLabel} · 健康关怀`" subtitle="报平安、吃药、指标、体检与联系人，一处照看">
+    <PageHeader :title="`${memberLabel} · 健康关怀`">
       <template #badge>
         <span class="pill" :class="peace.peace ? 'pill--ok' : 'pill--warn'">
           {{ peace.peace ? '今日已报平安' : '今日待报平安' }}
@@ -8,7 +8,7 @@
       </template>
     </PageHeader>
 
-    <RemoteSearch class="page-search" placeholder="搜索成员、药物、健康或联系人" scope="family" hint="只搜索家人板块" />
+    <RemoteSearch class="page-search" placeholder="搜索成员、药物、健康或联系人" scope="family" />
 
     <!-- 一键报平安 -->
     <section class="card peace-card">

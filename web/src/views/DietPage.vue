@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="饮食" :subtitle="headerSubtitle">
+    <PageHeader title="饮食">
       <el-radio-group v-model="uiMode" size="small" @change="saveUiMode">
         <el-radio-button value="fitness">健身版</el-radio-button>
         <el-radio-button value="plain">普通版</el-radio-button>
@@ -21,7 +21,7 @@
             style="width: 150px"
             @change="loadEntries"
           />
-          <span class="muted date-bar__tip">选择日期可查看任意一天的摄入情况（历史记录）</span>
+          <span class="muted date-bar__tip">历史记录</span>
         </div>
 
         <div class="card today-card">
@@ -61,7 +61,7 @@
               </template>
             </div>
             <p class="muted goal-bmi">
-              BMI {{ goals?.bmi ?? '—' }} · 理想体重 {{ goals?.ideal_w ?? '—' }}kg
+              BMI {{ goals?.bmi ?? '—' }}
               <template v-if="(goals?.bmi ?? 0) > 25"> · 蛋白按理想体重计算</template>
             </p>
           </div>
@@ -77,7 +77,7 @@
 
           </div>
 
-        <RemoteSearch class="page-search" placeholder="搜索食物名或备注" scope="diet" hint="只搜索饮食记录" />
+        <RemoteSearch class="page-search" placeholder="搜索食物名或备注" scope="diet" />
 
         <!-- 三餐卡片 -->
         <el-row :gutter="16">
@@ -126,6 +126,7 @@
           </el-col>
         </el-row>
 
+        <div class="diet-entry-grid">
         <!-- 手动录入 -->
         <div class="card manual-box">
           <div class="card-title">
@@ -192,6 +193,7 @@
               <el-button type="primary" class="ai-save__btn" @click="saveAiFoods">确认录入 {{ aiFoods.length }} 项</el-button>
             </div>
           </div>
+        </div>
         </div>
       </el-tab-pane>
 
@@ -358,7 +360,7 @@ async function saveManual() {
   }
 }
 
-const headerSubtitle = computed(() => (isToday.value ? '记录今天的每一餐与营养摄入' : '历史日期的摄入回顾'))
+
 const pendingShops = computed(() => shopping.value.filter(s => !s.done).length)
 const totals = computed(() => ({ calories: 0, protein: 0, carbs: 0, fat: 0, ...(day.value?.totals || {}) }))
 const calPct = computed(() => Math.min(100, Math.round(totals.value.calories / (goals.value?.target_calories || 1) * 100)))
@@ -541,7 +543,9 @@ onMounted(loadAll)
 
 .ai-box { margin-top: 0; }
 .ai-flow { display: flex; align-items: center; gap: var(--s-4); flex-wrap: wrap; }
-.shot-preview img { max-height: 140px; border-radius: var(--r-sm); display: block; }
+.shot-preview img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-sm); display: block; }
+.diet-entry-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: var(--s-3); align-items: start; }
+@media (max-width: 900px) { .diet-entry-grid { grid-template-columns: 1fr; } }
 .ai-error { margin-top: var(--s-3); }
 .ai-result { margin-top: var(--s-4); }
 .ai-hint { margin-bottom: 6px; }

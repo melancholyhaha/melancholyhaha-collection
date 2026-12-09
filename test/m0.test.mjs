@@ -41,8 +41,8 @@ test('A2 核心: settings 写入后立即持久化到磁盘文件', async () => 
   assert.equal(JSON.parse(rowAi.value), 'k-test-123', '磁盘应存完整明文（脱敏只在接口层）')
 })
 
-test('主题默认深色（未设置时 dark）', () => {
-  assert.equal(SETTINGS_DEFAULTS.theme, 'dark')
+test('主题默认浅色（未设置时 light）', () => {
+  assert.equal(SETTINGS_DEFAULTS.theme, 'light')
 })
 
 test('reminder 规则 CRUD', async () => {

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="订阅管理" subtitle="别让自动续费悄悄吃掉零花钱">
+    <PageHeader title="订阅管理">
       <el-button type="primary" :icon="Plus" @click="subOpen = true">添加订阅</el-button>
     </PageHeader>
 

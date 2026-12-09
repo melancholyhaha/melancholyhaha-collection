@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="财务" subtitle="预算、流水一页看清这个月">
+    <PageHeader title="财务">
       <el-date-picker
         v-model="month" type="month" value-format="YYYY-MM" :clearable="false"
         class="month-pick" @change="loadAll"
@@ -11,35 +11,27 @@
 
     <!-- 总预算 -->
     <div class="card total-box" :class="budget?.total?.level">
-      <div class="row-between total-top">
-        <div class="flex-1">
-          <div class="stat-label">{{ month }} · 总预算</div>
-          <div v-if="budget?.total?.limit" class="stat-num">
-            剩 {{ budget.total.remaining }}<span class="unit">/ {{ budget.total.limit }} 元</span>
-          </div>
-          <div v-else class="stat-num">
-            ¥{{ budget?.total?.spent ?? 0 }}<span class="unit">本月已花</span>
-          </div>
+      <div class="total-top">
+        <span class="total-month">
+          {{ month }} · 总预算 {{ budget?.total?.limit ? `¥${budget.total.limit}` : '未设置' }}
+        </span>
+        <div class="total-used">
+          <span class="total-used__pct">{{ percentUsed }}%</span>
+          <span class="total-used__txt">已用 · 已花 ¥{{ budget?.total?.spent ?? 0 }}</span>
         </div>
-        <span v-if="!budget?.total?.limit" class="pill">未设预算</span>
-        <span v-else-if="budget.total.level === 'red'" class="pill pill--danger">剩余不足 10%</span>
-        <span v-else-if="budget.total.level === 'orange'" class="pill pill--warn">剩余不足 20%</span>
-        <span v-else class="pill pill--ok">节奏正常</span>
       </div>
 
-      <el-progress
-        :percentage="percentUsed" :color="totalColor" :stroke-width="12"
-        :show-text="false" class="total-bar"
-      />
+      <div class="total-bar">
+        <el-progress
+          :percentage="percentUsed" :color="totalColor" :stroke-width="10"
+          :show-text="false"
+        />
+        <span class="total-pill" :class="budget?.total?.level">{{ levelText }}</span>
+      </div>
+
       <div class="total-foot">
-        <div class="total-foot__cell">
-          <span class="muted">已用 {{ percentUsed }}%</span>
-          <b>已花 ¥{{ budget?.total?.spent ?? 0 }}</b>
-        </div>
-        <div class="total-foot__cell">
-          <span class="muted">收入 <b class="pos">¥{{ budget?.total?.totalIncome ?? 0 }}</b></span>
-          <b :class="(budget?.total?.balance ?? 0) >= 0 ? 'pos' : 'neg'">结余 ¥{{ budget?.total?.balance ?? 0 }}</b>
-        </div>
+        <div class="tf-item"><span class="tf-k">收入</span><span class="tf-v tf-v--in">¥{{ budget?.total?.totalIncome ?? 0 }}</span></div>
+        <div class="tf-item"><span class="tf-k">结余</span><span class="tf-v">¥{{ budget?.total?.balance ?? 0 }}</span></div>
       </div>
     </div>
 
@@ -206,6 +198,13 @@ const percentUsed = computed(() => {
   return Math.min(100, Math.round(t.spent / t.limit * 100))
 })
 const totalColor = computed(() => levelColor(budget.value?.total?.level))
+const levelText = computed(() => {
+  const t = budget.value?.total
+  if (!t?.limit) return '未设预算'
+  if (t.level === 'red') return '剩余不足 10%'
+  if (t.level === 'orange') return '剩余不足 20%'
+  return '节奏正常'
+})
 function levelColor(level) {
   return { red: 'var(--danger-500)', orange: 'var(--warn-500)', normal: 'var(--ok-500)', none: 'var(--brand-500)' }[level] || 'var(--brand-500)'
 }
@@ -244,11 +243,28 @@ onMounted(loadAll)
 .total-box { margin-bottom: var(--s-4); }
 .total-box.red { border-color: var(--danger-500); }
 .total-box.orange { border-color: var(--warn-500); }
-.total-top { align-items: flex-start; }
-.total-bar { margin: var(--s-3) 0 var(--s-2); }
-.total-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--s-3); }
-.total-foot__cell { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-12); }
-.total-foot__cell + .total-foot__cell { border-left: 1px solid var(--border); padding-left: var(--s-4); }
+.total-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.total-month { font-size: 13.5px; color: var(--text-2); padding-top: 6px; }
+.total-used { text-align: right; line-height: 1.15; }
+.total-used__pct {
+  display: block; font-size: 28px; font-weight: 700; color: var(--text-1);
+  font-variant-numeric: tabular-nums; letter-spacing: -.02em;
+}
+.total-used__txt { font-size: 11.5px; color: var(--text-3); }
+.total-bar { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.total-bar :deep(.el-progress) { flex: 1; }
+.total-pill {
+  flex: 0 0 auto; font-size: 11.5px; padding: 3px 9px; border-radius: 999px;
+  background: color-mix(in srgb, var(--ok-500) 14%, transparent);
+  color: var(--ok-500); font-weight: 600;
+}
+.total-pill.orange { background: color-mix(in srgb, var(--warn-500) 16%, transparent); color: var(--warn-500); }
+.total-pill.red { background: color-mix(in srgb, var(--danger-500) 14%, transparent); color: var(--danger-500); }
+.total-foot { display: flex; gap: 28px; margin-top: 10px; }
+.tf-item { display: flex; align-items: baseline; gap: 6px; }
+.tf-k { font-size: 11.5px; color: var(--text-3); }
+.tf-v { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tf-v--in { color: var(--ok-500); }
 .pos { color: var(--ok-500); }
 .neg { color: var(--danger-500); }
 

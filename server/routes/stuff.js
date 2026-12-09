@@ -26,6 +26,20 @@ router.post('/documents', (req, res) => {
   res.json({ ok: true, id: info.lastInsertRowid })
 })
 
+router.put('/documents/:id', (req, res) => {
+  const b = req.body || {}
+  getDb().prepare(
+    'UPDATE documents SET kind=?, name=?, expire_date=?, note=? WHERE id=?'
+  ).run(
+    String(b.kind || '').trim() || '其他',
+    String(b.name || '').trim(),
+    b.expire_date || null,
+    String(b.note || ''),
+    Number(req.params.id)
+  )
+  res.json({ ok: true })
+})
+
 router.delete('/documents/:id', (req, res) => {
   getDb().prepare('DELETE FROM documents WHERE id = ?').run(req.params.id)
   res.json({ ok: true })

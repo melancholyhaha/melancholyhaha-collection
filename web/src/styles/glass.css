@@ -101,7 +101,8 @@ html[data-skin="glass"] .sidebar {
 html[data-skin="glass"] .sidebar {
   position: relative;
   isolation: isolate;
-  border-radius: 0 22px 22px 0;
+  border-radius: 0 24px 24px 0;
+  overflow: hidden;
 }
 html[data-skin="glass"] .sidebar::before {
   content: '';
@@ -168,11 +169,32 @@ html[data-mode="dark"][data-skin="glass"] .el-textarea__inner {
   background: rgba(255, 255, 255, .06);
 }
 
-/* ---------- 表格透明 ---------- */
-[data-skin="glass"] .el-table { background: transparent; --el-table-border-color: rgba(120, 135, 170, .16); }
-[data-skin="glass"] .el-table th.el-table__cell { background: rgba(255, 255, 255, .5); }
-[data-skin="glass"] .el-table tr,
-[data-skin="glass"] .el-table td.el-table__cell { background: transparent; }
+/* ---------- 表格：必须有可读底衬，不能裸画在壁纸上 ---------- */
+html[data-skin="glass"] .el-table {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: transparent;
+  --el-table-border-color: rgba(120, 135, 170, .16);
+  background: color-mix(in srgb, var(--bg-card, #fff) 78%, transparent);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border-radius: 14px;
+  overflow: hidden;
+}
+html[data-skin="glass"] .el-table th.el-table__cell {
+  background: color-mix(in srgb, var(--bg-card, #fff) 82%, transparent);
+  color: var(--text-2);
+  font-weight: 600;
+}
+html[data-skin="glass"] .el-table td.el-table__cell { background: transparent; color: var(--text-1); }
+html[data-skin="glass"] .el-table__inner-wrapper::before { display: none; }
+html[data-mode="dark"][data-skin="glass"] .el-table {
+  background: rgba(22, 26, 38, .72);
+}
+html[data-mode="dark"][data-skin="glass"] .el-table th.el-table__cell {
+  background: color-mix(in srgb, #161A26 82%, transparent);
+  color: var(--text-2);
+}
 
 /* ---------- 文字色：玻璃上更深/更浅，保证对比度 ---------- */
 [data-skin="glass"] {
@@ -332,6 +354,32 @@ html[data-mode="dark"][data-skin="glass"] .search-hint {
 html[data-skin="glass"] .el-main {
   background: linear-gradient(180deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, .06));
 }
+
+/* ---------- tabs / 空态 / 页面标题：文字可透明，承载容器不行 ---------- */
+html[data-skin="glass"] .el-tabs__header:not(.is-left) {
+  background: color-mix(in srgb, var(--bg-card, #fff) 70%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: 12px;
+  padding: 4px 10px;
+  margin-bottom: 12px;
+}
+html[data-mode="dark"][data-skin="glass"] .el-tabs__header:not(.is-left) {
+  background: rgba(22, 26, 38, .66);
+}
+
+html[data-skin="glass"] .empty-state,
+html[data-skin="glass"] .el-empty {
+  background: color-mix(in srgb, var(--bg-card, #fff) 62%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 14px;
+  padding: 28px 16px;
+}
+html[data-skin="glass"] .empty-state__desc,
+html[data-skin="glass"] .el-empty__description p { color: var(--text-2) !important; }
+
+html[data-skin="glass"] .page-header__title { color: var(--text-1) !important; }
 
 /* ---------- 打印：不出现黑块 ---------- */
 @media print {

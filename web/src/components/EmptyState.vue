@@ -46,7 +46,7 @@ const iconComp = computed(() => (typeof props.icon === 'string' ? Icons[props.ic
 .empty-state__desc {
   margin: 6px 0 0;
   font-size: var(--fs-12);
-  color: var(--text-3);
+  color: var(--text-2);
   max-width: 320px;
 }
 .empty-state__action { margin-top: var(--s-4); }

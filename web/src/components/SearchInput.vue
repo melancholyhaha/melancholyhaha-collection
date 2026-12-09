@@ -26,10 +26,7 @@ const emit = defineEmits(['search'])
 const q = ref('')
 let timer = null
 
-const shownHint = computed(() => {
-  if (props.hint) return props.hint
-  return props.remote ? '搜索全部内容' : '只搜索本页内容 · Ctrl+K 搜全部'
-})
+const shownHint = computed(() => props.hint || '')
 
 // 250ms 防抖：remote 模式交给父页面走后端，否则本地过滤
 function onInput(v) {

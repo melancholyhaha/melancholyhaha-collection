@@ -1,11 +1,12 @@
 <template>
   <div>
-    <PageHeader title="物品清单" subtitle="东西记清楚，保修期不会悄悄过期">
+    <PageHeader title="物品清单">
       <el-button v-if="items.length" type="primary" @click="itemOpen = true">添加物品</el-button>
     </PageHeader>
 
-    <RemoteSearch v-if="items.length" class="page-search" placeholder="搜索物品名、位置或备注" scope="stuff_items" hint="只搜索物品清单" />
+    <RemoteSearch v-if="items.length" class="page-search" placeholder="搜索物品名、位置或备注" scope="stuff_items" />
 
+    <div class="glass-panel">
     <div v-if="items.length" class="stat-row">
       <div class="card stat-card">
         <div class="stat-label">在册物品</div>
@@ -26,8 +27,8 @@
         v-for="c in chips"
         :key="c.value"
         type="button"
-        class="pill chip"
-        :class="{ 'pill--brand': activeCat === c.value }"
+        class="chip"
+        :class="{ 'chip--on': activeCat === c.value }"
         @click="activeCat = c.value"
       >
         {{ c.label }}
@@ -68,6 +69,7 @@
     >
       <el-button type="primary" @click="itemOpen = true">添加物品</el-button>
     </EmptyState>
+    </div>
 
     <el-dialog v-model="itemOpen" title="添加物品" width="420px">
       <el-form label-width="90px">
@@ -152,7 +154,7 @@ onMounted(loadItems)
 .stat-card { padding: var(--s-4); }
 .stat-card .stat-num { margin-top: var(--s-1); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-4); }
-.chip { border: 0; cursor: pointer; font-family: inherit; }
+.chip { cursor: pointer; font-family: inherit; }
 .card-name { font-weight: 600; color: var(--text-1); }
 .card-line { margin-top: var(--s-1); }
 @media (max-width: 767px) {

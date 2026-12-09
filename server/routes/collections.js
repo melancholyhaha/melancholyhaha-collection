@@ -1,8 +1,13 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { Router } from 'express'
-import { getDb, todayStr } from '../db/index.js'
+import { getDb, todayStr, UPLOADS_DIR } from '../db/index.js'
 
 const router = Router()
 const KINDS = ['music', 'movie', 'book', 'link']
+
+const COVER_DIR = path.join(UPLOADS_DIR, 'covers')
+fs.mkdirSync(COVER_DIR, { recursive: true })
 
 function normalizeKind(k) {
   return KINDS.includes(k) ? k : 'music'
@@ -73,6 +78,16 @@ router.put('/:id', (req, res) => {
 router.delete('/:id', (req, res) => {
   getDb().prepare('DELETE FROM collections WHERE id = ?').run(req.params.id)
   res.json({ ok: true })
+})
+
+// 封面上传：dataURL → uploads/covers/*，返回可直接存入 cover 字段的相对地址
+router.post('/cover', (req, res) => {
+  const m = String(req.body?.dataUrl || '').match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/)
+  if (!m) return res.status(400).json({ error: '请上传图片（png/jpg/webp）' })
+  const ext = m[1] === 'jpeg' ? 'jpg' : m[1]
+  const file = `cover-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
+  fs.writeFileSync(path.join(COVER_DIR, file), Buffer.from(m[2], 'base64'))
+  res.json({ url: `uploads/covers/${file}` })
 })
 
 // 记一次播放/重看：次数 +1，记录最近活跃时间

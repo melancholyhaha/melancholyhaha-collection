@@ -9,11 +9,11 @@ const require = createRequire(import.meta.url)
 const AdmZip = require('adm-zip')
 
 export const SETTINGS_DEFAULTS = {
-  theme: 'dark',
-  skin: 'classic',
-  wallpaperId: '',
-  wallpaperBlur: 30,
-  wallpaperDim: 55,
+  theme: 'light',
+  skin: 'glass',
+  wallpaperId: 'preset-1',
+  wallpaperBlur: 5,
+  wallpaperDim: 0,
   wallpaperDark: true,
 
   wallpaperUpdatedAt: 0,

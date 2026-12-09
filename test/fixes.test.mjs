@@ -488,7 +488,7 @@ test('G3: 空状态提供内置操作按钮（不再指向"右上角"）', async
     ['web/src/views/FinanceIncomePage.vue', 'incOpen = true', '记一笔收入'],
     ['web/src/views/FinanceSubPage.vue', 'subOpen = true', '添加订阅'],
     ['web/src/views/StuffCardPage.vue', "openCard('')", '记一笔'],
-    ['web/src/views/StuffDocsPage.vue', 'docOpen = true', '添加证件'],
+    ['web/src/views/StuffDocsPage.vue', 'openAdd', '添加证件'],
     ['web/src/views/StuffItemsPage.vue', 'itemOpen = true', '添加物品']
   ]
   for (const [file, openExpr, label] of cases) {
@@ -566,7 +566,9 @@ test('H1: 设置预算入口与已用/剩余百分比展示', async () => {
   assert.ok(/<el-button :icon="Setting" circle title="设置预算" aria-label="设置预算" @click="openBudget" \/>/.test(src), '应有设置预算按钮入口（图标按钮，与记一笔同排一行）')
   assert.ok(/v-model="budgetOpen"[\s\S]*?title="设置本月预算"/.test(src), '应有设置预算弹窗')
   assert.ok(/await put\('\/api\/finance\/budgets', body\)/.test(src), '保存应调用预算接口')
-  assert.ok(/已用 \{\{ percentUsed \}\}%/.test(src), '总预算卡应显示已用百分比')
+  assert.ok(/total-used__pct">\{\{ percentUsed \}\}%/.test(src), '总预算卡右上角应显示已用百分比大数字')
+  assert.ok(/class="total-pill"/.test(src), '节奏提示应缩成进度条右端小胶囊')
+  assert.ok(/class="total-foot"[\s\S]*?收入[\s\S]*?结余/.test(src), '底部只保留收入 / 结余两项')
 })
 test('I1: 课表日期行 7 列对齐（周一→周日不再错位）', async () => {
   const fs = await import('node:fs')
@@ -654,7 +656,7 @@ test('J2: 拖拽课程按节次边界吸附（占节数保持、预览一致）'
 test('K1: 证件页空状态隐藏头部添加按钮（不再同屏两个）', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/StuffDocsPage.vue', 'utf8')
-  assert.ok(/v-if="docs\.length" type="primary" @click="docOpen = true">添加证件/.test(src), '头部按钮应随列表为空而隐藏')
+  assert.ok(/v-if="docs\.length" type="primary" @click="openAdd">添加证件/.test(src), '头部按钮应随列表为空而隐藏')
   const m = src.match(/<EmptyState[\s\S]*?<\/EmptyState>/)
   assert.ok(m && m[0].includes('添加证件'), '空状态内置按钮应保留')
 })
@@ -1681,10 +1683,10 @@ test('A23: 删除日记（删除后列表不再出现 / 重复删除 404 / 非�
   assert.equal((await del('/api/diary/abc')).status, 400, '非法 id 应 400')
   assert.equal((await del('/api/diary/0')).status, 400, 'id=0 应 400')
 });
-test('I3: 课表日期表达（副标题日期范围 + 列头月/日 + 日历跳转）', async () => {
+test('I3: 课表日期表达（无副标题 + 列头月/日 + 日历跳转）', async () => {
   const fs = await import('node:fs')
   const src = fs.readFileSync('web/src/views/TimetablePage.vue', 'utf8')
-  assert.ok(/\$\{d\[0\]\.month\}月\$\{d\[0\]\.dateNum\}日 - \$\{d\[6\]\.month\}月\$\{d\[6\]\.dateNum\}日/.test(src), '副标题应含本周日期范围')
+  assert.ok(!/<PageHeader[^>]*subtitle=/.test(src), '第十六轮：课表页不再有副标题')
   assert.ok(/date-num__sep/.test(src), '列头月份/日之间应有分隔符')
   assert.ok(/date-num__day/.test(src), '列头日期数字应有独立节点')
   assert.ok(/<el-date-picker[\s\S]*?type="date"[\s\S]*?@change="jumpTo"/.test(src), '工具栏应有日历跳转选择器')
@@ -1872,14 +1874,18 @@ test('I10: 全局搜索（课程/待办/日记/收藏聚合 + Ctrl+K 面板结�
   await del(`/api/collections/${col.id}`)
 
   const fs = await import('node:fs')
-  assert.ok(fs.existsSync('web/src/components/SearchPalette.vue'), '应有搜索面板组件')
+  assert.ok(fs.existsSync('web/src/components/SearchPalette.vue'), '应有搜索弹窗组件')
   const sp = fs.readFileSync('web/src/components/SearchPalette.vue', 'utf8')
-  assert.ok(/ctrlKey/.test(sp) && /metaKey/.test(sp), '应支持 Ctrl/Cmd')
-  assert.ok(/toLowerCase\(\) === 'k'/.test(sp), '应绑定 K 键')
   assert.ok(/function segments\(text\)/.test(sp), '应有高亮切分函数')
-  assert.ok(/\/api\/search/.test(sp), '面板应调用搜索接口')
+  assert.ok(/\/api\/search/.test(sp), '弹窗应调用搜索接口')
+  assert.ok(fs.existsSync('web/src/components/GlobalSearchBar.vue'), '应有常驻全局搜索条')
+  const gs = fs.readFileSync('web/src/components/GlobalSearchBar.vue', 'utf8')
+  assert.ok(/ctrlKey/.test(gs) && /metaKey/.test(gs), '常驻搜索条应支持 Ctrl/Cmd')
+  assert.ok(/=== 'k'/.test(gs), '常驻搜索条应绑定 K 键')
+  assert.ok(/scope=all/.test(gs), '常驻搜索条应一次搜全站')
   const app = fs.readFileSync('web/src/App.vue', 'utf8')
-  assert.ok(/<SearchPalette/.test(app), '应用外壳应挂载搜索面板')
+  assert.ok(/<SearchPalette/.test(app), '应用外壳应挂载搜索弹窗')
+  assert.ok(/<GlobalSearchBar/.test(app), '应用外壳应挂载常驻搜索条')
 })
 test('I11: 首页装饰贴纸（建表 + 增删改查 + 坐标钳制 + 20 上限）', async () => {
   const fs = await import('node:fs')
@@ -2314,10 +2320,10 @@ test('T1: 主题系统（skin 双轴 / 玻璃覆盖 / 壁纸接口与面板）',
   const body = o => ({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) })
 
   const s = await j(await fetch(`${base}/api/settings`))
-  assert.equal(s.skin, 'classic', '默认风格应为 classic（不动现有外观）')
-  assert.equal(s.wallpaperId, '', '默认背景为纯色')
-  assert.equal(s.wallpaperBlur, 30, '默认模糊 30')
-  assert.equal(s.wallpaperDim, 55, '默认淡化 55')
+  assert.equal(s.skin, 'glass', '默认风格应为 glass（第十六轮：默认玻璃）')
+  assert.equal(s.wallpaperId, 'preset-1', '默认背景为蓝绸')
+  assert.equal(s.wallpaperBlur, 5, '默认模糊 5')
+  assert.equal(s.wallpaperDim, 0, '默认淡化 0')
 
   assert.equal((await fetch(`${base}/api/settings`, body({ skin: 'glass' }))).status, 200, 'glass 应可保存')
   const sg = await j(await fetch(`${base}/api/settings`))
@@ -2353,7 +2359,7 @@ test('T1: 主题系统（skin 双轴 / 玻璃覆盖 / 壁纸接口与面板）',
   assert.ok(!fs.existsSync(wpFile), '删除后文件应不存在')
 
   const html = fs.readFileSync('web/index.html', 'utf8')
-  assert.ok(/data-skin="classic" data-mode="dark"/.test(html), 'html 应有默认双轴属性')
+  assert.ok(/data-skin="glass" data-mode="light"/.test(html), 'html 应有默认双轴属性')
   assert.ok(/localStorage\.getItem\('lm-skin'\)/.test(html), '首帧应预置 skin（防闪）')
   assert.ok(/backdrop-filter: blur\(var\(--glass-blur/.test(html), '必须有内联标准属性兜底（构建压缩会丢无前缀版本）')
 

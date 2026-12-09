@@ -118,6 +118,7 @@ function onBlank(e, d) {
   const y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100
   emit('blank-context', {
     weekday: d,
+    event: e,
     x: Math.min(96, Math.max(0, x)),
     y: Math.min(96, Math.max(0, y))
   })

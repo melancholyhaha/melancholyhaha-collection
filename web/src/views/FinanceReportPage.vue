@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="月度报表" subtitle="支出结构、Top 支出与收入构成">
+    <PageHeader title="月度报表">
       <el-date-picker
         v-model="month" type="month" value-format="YYYY-MM" :clearable="false"
         class="month-pick" @change="loadPage"

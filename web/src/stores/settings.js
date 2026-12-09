@@ -5,7 +5,7 @@ import { applyWallpaper } from '../composables/useWallpaper'
 export const useSettingsStore = defineStore('settings', {
   state: () => ({ s: {}, loaded: false }),
   getters: {
-    theme: (st) => st.s.theme || 'dark',
+    theme: (st) => st.s.theme || 'light',
     skin: (st) => (st.s.skin === 'glass' ? 'glass' : 'classic'),
     bigFont: (st) => !!st.s.bigFont,
     semesterStart: (st) => st.s.semesterStart || '',

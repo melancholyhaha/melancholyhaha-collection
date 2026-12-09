@@ -1,13 +1,13 @@
 <template>
   <div>
-    <PageHeader title="校园卡" subtitle="余额和每一笔消费都留个底">
+    <PageHeader title="校园卡">
       <template #default>
         <el-button v-if="cardRows.length" type="primary" @click="openCard('recharge')">充值</el-button>
         <el-button v-if="cardRows.length" @click="openCard('')">记一笔</el-button>
       </template>
     </PageHeader>
 
-    <RemoteSearch v-if="cardRows.length" class="page-search" placeholder="搜索卡名、备注或日期" scope="stuff_card" hint="只搜索校园卡流水" />
+    <RemoteSearch v-if="cardRows.length" class="page-search" placeholder="搜索卡名、备注或日期" scope="stuff_card" />
 
     <el-row :gutter="12" class="grid-row">
       <el-col :xs="24" :sm="12" :md="8">

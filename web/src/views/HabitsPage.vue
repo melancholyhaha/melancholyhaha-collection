@@ -1,10 +1,10 @@
 <template>
   <div>
-    <PageHeader title="习惯打卡" subtitle="一天一个圆点，连续天数自动累计">
+    <PageHeader title="习惯打卡">
       <el-button v-if="habits.length" type="primary" @click="openAddHabit">添加习惯</el-button>
     </PageHeader>
 
-    <RemoteSearch v-if="habits.length" class="page-search" placeholder="搜索习惯名或日期" scope="habit" hint="只搜索习惯" />
+    <RemoteSearch v-if="habits.length" class="page-search" placeholder="搜索习惯名或日期" scope="habit" />
 
     <el-row v-if="habits.length" :gutter="16">
       <el-col v-for="h in filteredHabits" :key="h.id" :xs="24" :sm="12" :md="8" class="habit-col">

@@ -3,13 +3,14 @@
     <div class="col-head">
       <div>
         <h2 class="col-title">我的收藏</h2>
-        <p class="muted">歌、影、书、链接，一个精神生活入口</p>
+
       </div>
       <el-button type="primary" @click="openAdd">＋ 添加</el-button>
     </div>
 
-    <RemoteSearch class="page-search" placeholder="搜索收藏、自定义板块条目" scope="collection" hint="只搜索收藏板块" />
+    <RemoteSearch class="page-search" placeholder="搜索收藏、自定义板块条目" scope="collection" />
 
+    <div class="glass-panel">
     <div class="col-tabs">
       <button
         v-for="t in allTabs"
@@ -36,13 +37,13 @@
         :class="{ 'is-clickable': !!item.url }"
         @click="openLink(item)"
       >
-        <div class="col-cover" :style="item.cover ? { backgroundImage: `url(${item.cover})` } : null">
+        <div class="col-cover" :style="item.cover ? { backgroundImage: `url(${coverUrl(item.cover)})` } : null">
           <span v-if="!item.cover" class="col-cover__ph">{{ activeEmoji }}</span>
           <span v-if="item.play_count" class="col-play">×{{ item.play_count }}</span>
         </div>
         <div class="col-info">
           <div class="col-name truncate">{{ item.title }}</div>
-          <div class="col-sub truncate">{{ item.subtitle || '—' }}</div>
+          <div v-if="item.subtitle" class="col-sub truncate">{{ item.subtitle }}</div>
           <div v-if="item.note" class="col-note truncate">{{ item.note }}</div>
         </div>
         <div class="col-actions" @click.stop>
@@ -56,6 +57,7 @@
         :description="`还没有${activeLabel}，点右上角添加`"
         class="col-empty"
       />
+    </div>
     </div>
 
     <el-dialog v-model="dialogOpen" :title="editing ? '编辑收藏' : '添加收藏'" width="460px">
@@ -75,7 +77,15 @@
           <el-input v-model="form.url" placeholder="https://…" />
         </el-form-item>
         <el-form-item label="封面">
-          <el-input v-model="form.cover" placeholder="图片地址（可空）" />
+          <DropUpload accept="image/*" @file="onCover" @bad="onCoverBad" class="cover-upload">
+            <div class="cover-preview" :style="form.cover ? { backgroundImage: `url(${coverUrl(form.cover)})` } : null">
+              <span v-if="!form.cover" class="cover-hint">
+                <el-icon><Upload /></el-icon>
+                点击选择，或把图片拖到这里
+              </span>
+              <button v-else type="button" class="cover-del" @click.stop="form.cover = ''">移除</button>
+            </div>
+          </DropUpload>
         </el-form-item>
         <el-form-item label="短评">
           <el-input v-model="form.note" type="textarea" :rows="2" placeholder="一句话短评" />
@@ -108,7 +118,9 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
+import { Upload } from '@element-plus/icons-vue'
 import RemoteSearch from '../components/RemoteSearch.vue'
+import DropUpload from '../components/DropUpload.vue'
 import { matchKeyword } from '../utils/filter.js'
 import { useSettingsStore } from '../stores/settings'
 
@@ -186,6 +198,31 @@ const activeEmoji = computed(() => TABS.find(t => t.kind === activeKind.value)?.
 const dialogOpen = ref(false)
 const editing = ref(null)
 const form = reactive({ kind: 'music', title: '', subtitle: '', url: '', cover: '', note: '', rating: 0 })
+
+function coverUrl(c) {
+  return c && !/^(https?:|data:|\/)/.test(c) ? `/${c}` : c
+}
+
+function toDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(r.result)
+    r.onerror = reject
+    r.readAsDataURL(file)
+  })
+}
+
+async function onCover(file) {
+  if (file.size > 4 * 1024 * 1024) return ElMessage.warning('图片别超过 4MB')
+  try {
+    const dataUrl = await toDataUrl(file)
+    const { url } = await post('/api/collections/cover', { dataUrl })
+    form.cover = url
+  } catch {
+    ElMessage.error('封面上传失败')
+  }
+}
+function onCoverBad() { ElMessage.warning('只能上传图片') }
 
 async function load() {
   loading.value = true
@@ -285,22 +322,25 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-2);
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, .55);
+  color: var(--text-1);
   font-size: var(--fs-14);
   padding: 6px 14px;
-  border-radius: var(--r-8);
+  border-radius: 999px;
   cursor: pointer;
   transition: background .18s ease, color .18s ease, border-color .18s ease;
 }
-.col-tab:hover { background: var(--fill-1); color: var(--text-1); }
+.col-tab:hover { background: rgba(255, 255, 255, .85); }
 .col-tab.is-active {
-  background: var(--brand-50);
-  border-color: var(--brand-200);
-  color: var(--brand-600);
+  background: var(--brand-500);
+  border-color: var(--brand-500);
+  color: #fff;
   font-weight: 600;
 }
+html.dark .col-tab { background: rgba(255, 255, 255, .08); }
+html.dark .col-tab:hover { background: rgba(255, 255, 255, .14); }
+.col-tab.is-active .col-tab__count { background: rgba(255, 255, 255, .22); color: #fff; }
 .col-tab__emoji { font-size: var(--fs-14); }
 .col-tab__emoji--text {
   display: inline-flex; align-items: center; justify-content: center;
@@ -312,7 +352,7 @@ onMounted(async () => {
 .col-tab__count {
   font-size: var(--fs-11);
   color: var(--text-3);
-  background: var(--fill-1);
+  background: rgba(0, 0, 0, .06);
   border-radius: 999px;
   padding: 0 6px;
 }
@@ -333,7 +373,7 @@ onMounted(async () => {
   position: relative;
   aspect-ratio: 1 / 1;
   border-radius: var(--r-8);
-  background: var(--fill-2) center / cover no-repeat;
+  background: var(--bg-subtle) center / cover no-repeat;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -363,6 +403,20 @@ onMounted(async () => {
 }
 .col-card:hover .col-actions { opacity: 1; }
 .col-empty { grid-column: 1 / -1; }
+.cover-upload { padding: 0; border: 0; background: transparent; }
+.cover-preview {
+  width: 100%; aspect-ratio: 16 / 10; border-radius: 10px;
+  background: var(--bg-subtle) center / cover no-repeat;
+  border: 1px dashed var(--border);
+  display: flex; align-items: center; justify-content: center;
+  position: relative; cursor: pointer;
+}
+.cover-hint { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--text-3); font-size: 12.5px; }
+.cover-del {
+  position: absolute; right: 8px; top: 8px;
+  border: 0; border-radius: 999px; padding: 3px 9px; font-size: 12px;
+  background: rgba(0, 0, 0, .55); color: #fff; cursor: pointer;
+}
 
 @media (max-width: 767px) {
   .col-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s-3); }

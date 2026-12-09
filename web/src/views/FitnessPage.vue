@@ -1,13 +1,14 @@
 <template>
   <div class="fitness-page">
-    <PageHeader title="健身" subtitle="今日训练、分化计划、动作库与身体数据">
+    <PageHeader title="健身">
       <template #badge>
         <span class="pill pill--warn">连续 {{ streak }} 天</span>
       </template>
     </PageHeader>
 
-    <RemoteSearch class="page-search" placeholder="搜索动作、训练记录或体测" scope="fitness" hint="只搜索健身板块" />
+    <RemoteSearch class="page-search" placeholder="搜索动作、训练记录或体测" scope="fitness" />
 
+    <div class="glass-panel">
     <el-tabs v-model="tab">
       <!-- 今日训练 -->
       <el-tab-pane label="今日训练" name="today">
@@ -193,6 +194,7 @@
         </div>
       </el-tab-pane>
     </el-tabs>
+    </div>
   </div>
 </template>
 

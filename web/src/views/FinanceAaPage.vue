@@ -1,14 +1,14 @@
 <template>
   <div>
-    <PageHeader title="AA 分账" subtitle="聚餐出游，谁该转给谁一次算清" />
+    <PageHeader title="AA 分账" />
 
     <FinanceSearchBox />
 
     <!-- 新建分账 -->
     <div class="card aa-card">
-      <div class="card-title">
-        <span>新建分账</span>
-        <span class="muted">金额平分，按各自已付结算</span>
+      <div class="aa-new">
+        <div class="aa-new__title">新建一笔分账</div>
+        <div class="aa-new__desc">总额 ÷ 人数，系统自动算出谁该转给谁</div>
       </div>
 
       <div class="aa-form">
@@ -63,11 +63,14 @@
         <el-table-column label="总额" width="100">
           <template #default="{ row }">¥{{ row.total }}</template>
         </el-table-column>
-        <el-table-column label="转账清单">
+        <el-table-column label="状态" width="100">
           <template #default="{ row }">
-            <div class="aa-settle-list">
-              <span v-for="(s, i) in row.settle" :key="i" class="pill">{{ s.from }}→{{ s.to }} ¥{{ s.amount }}</span>
-            </div>
+            <span class="pill" :class="row.settle?.length ? 'pill--ok' : ''">{{ row.settle?.length ? '已结清' : '待结算' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="" width="72" align="right">
+          <template #default="{ row }">
+            <el-button text type="primary" size="small" @click="openDetail(row)">详情</el-button>
           </template>
         </el-table-column>
         <el-table-column label="" width="56" align="right">
@@ -91,7 +94,8 @@
           <div class="row-between card-sub">
             <span class="muted">{{ (row.members || []).length }} 人 · {{ (row.created_at || '').slice(0, 10) }}</span>
             <div class="row">
-              <span class="pill pill--brand">{{ (row.settle || []).length }} 笔转账</span>
+              <span class="pill" :class="row.settle?.length ? 'pill--ok' : ''">{{ row.settle?.length ? '已结清' : '待结算' }}</span>
+              <el-button text type="primary" size="small" @click="openDetail(row)">详情</el-button>
               <el-dropdown trigger="click" @command="c => onRowCommand(c, row)">
                 <el-button text size="small" :icon="MoreFilled" aria-label="更多操作" />
                 <template #dropdown>
@@ -105,13 +109,36 @@
         </template>
       </DataList>
     </div>
+
+    <el-dialog v-model="detailOpen" :title="detail.title" width="460px">
+      <div class="aa-detail">
+        <div class="aa-detail__row"><span>总额</span><b>¥{{ detail.total }}</b></div>
+        <div class="aa-detail__row"><span>垫付人</span><b>{{ detail.paid_by || '—' }}</b></div>
+        <div class="aa-detail__row"><span>我的份额</span><b>¥{{ detail.my_share ?? 0 }}</b></div>
+        <div class="aa-detail__row"><span>时间</span><b>{{ (detail.created_at || '').slice(0, 16).replace('T', ' ') }}</b></div>
+
+        <div class="aa-detail__sub">参与人（{{ detail.members.length }}）</div>
+        <div class="aa-members">
+          <span v-for="m in detail.members" :key="m" class="pill">{{ m }}</span>
+        </div>
+
+        <div class="aa-detail__sub">谁转给谁</div>
+        <div v-if="!detail.settle.length" class="muted">没有需要转账的项，已平账</div>
+        <div v-for="(s, i) in detail.settle" :key="i" class="aa-settle">
+          <span class="aa-settle__from">{{ s.from }}</span>
+          <el-icon><Right /></el-icon>
+          <span class="aa-settle__to">{{ s.to }}</span>
+          <span class="aa-settle__amt">¥{{ s.amount }}</span>
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Close, MoreFilled, Delete } from '@element-plus/icons-vue'
+import { Plus, Close, MoreFilled, Delete, Right } from '@element-plus/icons-vue'
 import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
 import FinanceSearchBox from '../components/FinanceSearchBox.vue'
@@ -121,6 +148,17 @@ import DataList from '../components/DataList.vue'
 const aaForm = reactive({ title: '', total: null, members: [{ name: '', paid: 0 }] })
 const aaResult = ref([])
 const aaList = ref([])
+const detailOpen = ref(false)
+const detail = ref({ title: '', total: 0, paid_by: '', my_share: 0, created_at: '', members: [], settle: [] })
+
+function openDetail(row) {
+  detail.value = {
+    ...row,
+    members: typeof row.members === 'string' ? JSON.parse(row.members || '[]') : (row.members || []),
+    settle: row.settle || []
+  }
+  detailOpen.value = true
+}
 
 async function loadPage() {
   aaList.value = await get('/api/finance/aa')
@@ -149,6 +187,9 @@ onMounted(loadPage)
 
 <style scoped>
 .aa-card { margin-bottom: var(--s-4); }
+.aa-new { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--s-3); }
+.aa-new__title { font-size: 15px; font-weight: 600; color: var(--text-1); }
+.aa-new__desc { font-size: 12.5px; line-height: 1.6; color: var(--text-2); }
 .aa-form { display: flex; flex-direction: column; gap: var(--s-3); max-width: 720px; }
 .aa-head { display: grid; grid-template-columns: 1fr 160px; gap: var(--s-3); }
 .aa-member { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-3); }
@@ -156,9 +197,15 @@ onMounted(loadPage)
 .aa-actions { gap: var(--s-2); flex-wrap: wrap; }
 .aa-route { min-width: 0; }
 .aa-amount { color: var(--text-1); }
-.aa-settle-list { display: flex; flex-wrap: wrap; gap: var(--s-1); }
 .amount { font-variant-numeric: tabular-nums; color: var(--text-1); }
 .card-sub { margin-top: var(--s-2); }
+.aa-detail { display: flex; flex-direction: column; gap: 8px; }
+.aa-detail__row { display: flex; align-items: baseline; justify-content: space-between; font-size: 13px; color: var(--text-2); }
+.aa-detail__row b { color: var(--text-1); font-weight: 600; font-variant-numeric: tabular-nums; }
+.aa-detail__sub { margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--text-3); }
+.aa-members { display: flex; flex-wrap: wrap; gap: 6px; }
+.aa-settle { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-1); }
+.aa-settle__amt { margin-left: auto; font-weight: 600; color: var(--ok-500); font-variant-numeric: tabular-nums; }
 @media (max-width: 767px) {
   .aa-head { grid-template-columns: 1fr; }
   .aa-paid { width: 92px; }

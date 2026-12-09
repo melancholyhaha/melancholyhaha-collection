@@ -1,8 +1,8 @@
 <template>
   <div>
-    <PageHeader title="学业与成长" subtitle="成绩、绩点、竞赛证书与升学节点" />
+    <PageHeader title="学业与成长" />
 
-    <RemoteSearch class="page-search" placeholder="搜索成绩、证书或考试节点" scope="study" hint="只搜索学业与成长" />
+    <RemoteSearch class="page-search" placeholder="搜索成绩、证书或考试节点" scope="study" />
 
     <el-tabs v-model="tab">
       <!-- 成绩与绩点 -->

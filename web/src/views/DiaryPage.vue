@@ -1,10 +1,10 @@
 <template>
   <div>
-    <PageHeader title="日记与情绪" subtitle="每天一句话，回看自己的情绪曲线">
+    <PageHeader title="日记与情绪">
       <span class="pill">{{ today }}</span>
     </PageHeader>
 
-    <el-row :gutter="16">
+    <el-row :gutter="16" class="diary-row">
       <el-col :xs="24" :sm="24" :md="14" class="diary-col">
         <div class="stack">
           <div class="card">
@@ -41,6 +41,12 @@
             </div>
           </div>
 
+          <div class="diary-stat">
+            <span>本月已写 <b>{{ monthCount }}</b> 篇</span>
+            <span class="dot">·</span>
+            <span>最长连续 <b>{{ maxStreak }}</b> 天</span>
+          </div>
+
           <div v-if="lastYear?.diary" class="card ly-card">
             <div class="card-title">
               <span>去年的今天</span>
@@ -58,6 +64,7 @@
             <span>近 30 天情绪曲线</span>
             <span class="pill">{{ curve.length }} 天记录</span>
           </div>
+          <div v-if="curve.length && curve.length < 7" class="muted chart-tip">记录满 7 天后曲线更准</div>
           <div ref="moodChartRef" class="mood-chart" />
         </div>
       </el-col>
@@ -69,7 +76,7 @@
         <span class="pill">{{ list.length }} 篇</span>
       </div>
 
-      <RemoteSearch v-if="list.length" class="page-search" placeholder="搜索日记正文或日期" scope="diary" hint="只搜索日记" />
+      <RemoteSearch v-if="list.length" class="page-search" placeholder="搜索日记正文或日期" scope="diary" />
       <div v-if="list.length" class="card-list">
         <div v-for="d in filteredList" :key="d.id" class="card-list__item diary-item" :data-diary-id="d.id" :class="{ 'is-target': highlightId === d.id }">
           <div class="diary-head">
@@ -133,6 +140,21 @@ watch([() => route.query, list], ([q]) => {
   setTimeout(() => { highlightId.value = null }, 2000)
 }, { immediate: true })
 const curve = ref([])
+const monthCount = computed(() => list.value.filter(d => String(d.date || '').startsWith(today.slice(0, 7))).length)
+const maxStreak = computed(() => {
+  const days = [...new Set(list.value.map(d => String(d.date || '')).filter(Boolean))].sort()
+  let best = 0
+  let cur = 0
+  let prev = null
+  for (const s of days) {
+    const t = Date.parse(`${s}T00:00:00`)
+    if (prev !== null && t - prev === 86400000) cur += 1
+    else cur = 1
+    best = Math.max(best, cur)
+    prev = t
+  }
+  return best
+})
 let chart = null
 let curveCache = []
 const moodChartRef = ref(null)
@@ -270,8 +292,18 @@ onUnmounted(() => {
 .ly-content { font-size: var(--fs-14); line-height: 1.7; color: var(--text-2); white-space: pre-wrap; }
 .ly-mood { margin-top: var(--s-2); }
 
-.chart-card { height: 100%; }
-.mood-chart { width: 100%; height: 240px; }
+.diary-row { align-items: flex-start; }
+.chart-card { height: auto; }
+.mood-chart { width: 100%; height: 260px; }
+.chart-tip { margin-bottom: 6px; }
+.diary-stat {
+  display: flex; gap: 6px; align-items: baseline;
+  font-size: 12.5px; color: var(--text-2);
+  padding: 10px 14px; border-radius: 12px;
+  background: rgba(255, 255, 255, .55);
+}
+.diary-stat b { color: var(--text-1); font-variant-numeric: tabular-nums; }
+html.dark .diary-stat { background: rgba(255, 255, 255, .07); }
 
 .list-card { padding: var(--s-4) var(--s-5) var(--s-5); }
 .diary-item { display: flex; flex-direction: column; gap: var(--s-2); }

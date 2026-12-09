@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="日程表" subtitle="课程固定成网格，待办随手拖到任意位置">
+    <PageHeader title="日程表">
       <template #default>
         <div class="ag-bar">
           <el-button text :disabled="!!total && week <= 1" @click="shift(-1)">‹</el-button>
@@ -12,7 +12,7 @@
     </PageHeader>
 
     <div class="ag-toolbar">
-      <RemoteSearch placeholder="搜索本页课程或待办" scope="agenda" hint="只搜索日程表 · 命中高亮并定位" :panel="false" @hits="onHits" />
+      <RemoteSearch placeholder="搜索本页课程或待办" scope="agenda" :panel="false" @hits="onHits" />
     </div>
 
     <!-- 桌面：7 列 × 节次网格 -->
@@ -35,7 +35,7 @@
                 :key="t.id"
                 class="todo-card"
                 :class="{ 'is-done': t.done, 'is-search-hit': searchIds.includes(t.id) }"
-                :style="{ left: t.x + '%', top: t.y + '%' }"
+                :style="{ top: t.y + '%' }"
                 @pointerdown="onDown($event, t)"
                 @contextmenu.prevent="openTodoCtx($event, t)"
               >
@@ -379,7 +379,7 @@ function openTodoCtx(e, t) {
 function openBlankCtx(payload) {
   const d = weekDates.value[payload.weekday - 1]
   if (!d) return
-  const p = clampMenu(payload.event?.clientX || 200, payload.event?.clientY || 200)
+  const p = clampMenu(payload.event?.clientX ?? 200, payload.event?.clientY ?? 200)
   Object.assign(ctx, { show: true, kind: 'blank', date: d.key, xPct: payload.x, yPct: payload.y, x: p.x, y: p.y })
 }
 function closeCtx() { ctx.show = false }
@@ -514,8 +514,8 @@ onBeforeUnmount(() => {
 .todo-col { position: relative; min-width: 0; }
 .todo-card {
   position: absolute;
-  width: 46%;
-  max-width: 150px;
+  left: 3px;
+  width: calc(100% - 6px);
   pointer-events: auto;
   touch-action: none;
   display: flex;

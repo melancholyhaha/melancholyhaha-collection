@@ -1,25 +1,28 @@
 <template>
   <div>
-    <PageHeader title="课表" :subtitle="headerSubtitle">
+    <PageHeader title="课表">
       <el-button type="primary" :icon="Plus" @click="openAdd">添加课程</el-button>
       <el-button @click="openImport('text')">粘贴导入</el-button>
       <el-button @click="openImport('image')">截图导入</el-button>
     </PageHeader>
 
     <div v-if="!isMobile" class="tt-toolbar">
-      <div class="tt-week">
+      <div class="tt-nav">
         <el-button :icon="ArrowLeft" text circle aria-label="上一周" :disabled="view.total && view.week <= 1" @click="shiftWeek(-1)" />
-        <div class="tt-week__text">
-          <template v-if="view.week">
-            <span class="tt-week__num">第 {{ view.week }} 周<template v-if="view.total"> / 共 {{ view.total }} 周</template></span>
-            <span class="tt-week__parity">{{ weekParity }}<template v-if="isCurrentWeek"> · 本周</template></span>
-          </template>
+        <span class="tt-nav__label">
+          <template v-if="view.week">第 {{ view.week }} 周<template v-if="view.total"> / 共 {{ view.total }} 周</template></template>
           <router-link v-else class="tt-week__unset" to="/settings">未设置学期 · 去设置</router-link>
-        </div>
+        </span>
         <el-button :icon="ArrowRight" text circle aria-label="下一周" :disabled="view.total && view.week >= view.total" @click="shiftWeek(1)" />
-        <el-button text @click="goToday">回到本周</el-button>
+        <el-button v-if="!isCurrentWeek" text size="small" @click="goToday">回到本周</el-button>
       </div>
-      <span class="spacer" />
+
+      <div class="tt-tools">
+        <RemoteSearch class="tt-search" placeholder="搜索课程、教室或老师" scope="course" :panel="false" @search="onSearchKw" @hits="onSearchHits" />
+      </div>
+    </div>
+
+    <div v-if="!isMobile" class="tt-subbar">
       <el-date-picker
         v-model="jumpDate"
         type="date"
@@ -29,13 +32,7 @@
         class="tt-jump"
         @change="jumpTo"
       />
-      <RemoteSearch class="tt-search" placeholder="搜索课程" scope="course" hint="只搜索课程 · 命中高亮" :panel="false" @search="onSearchKw" @hits="onSearchHits" />
-
-      <div class="tt-stats">
-        <span class="pill">今日还剩 {{ view.stats?.remainingToday ?? 0 }} 节</span>
-        <span class="pill pill--warn">本周剩余 {{ view.stats?.remainingWeek ?? 0 }} 节</span>
-        <span class="pill">本周 {{ view.stats?.weekCount ?? 0 }} 节 · 学期 {{ view.stats?.totalPeriods ?? 0 }} 课时</span>
-      </div>
+      <span class="tt-stat">本周 {{ view.stats?.weekCount ?? 0 }} 节 · 学期 {{ view.stats?.totalPeriods ?? 0 }} 课时</span>
     </div>
 
     <!-- 桌面 / 平板：7 列网格 -->
@@ -122,7 +119,7 @@
         <span class="spacer" />
       </div>
 
-      <RemoteSearch class="tt-search" placeholder="搜索课程" scope="course" hint="只搜索课程 · 命中高亮" :panel="false" @search="onSearchKw" @hits="onSearchHits" />
+      <RemoteSearch class="tt-search" placeholder="搜索课程" scope="course" :panel="false" @search="onSearchKw" @hits="onSearchHits" />
 
       <div v-if="view.outOfTerm" class="tt-empty">
         <p class="tt-empty__title">这学期已经结束了（共 {{ view.total }} 周）</p>
@@ -309,15 +306,7 @@ const isCurrentWeek = computed(() => offsetDays.value === 0)
 const weekParity = computed(() => (view.value.parity ? ({ odd: '单周', even: '双周' }[view.value.parity]) : '—'))
 const todayWeekday = computed(() => Number(view.value.weekday) || 1)
 
-const headerSubtitle = computed(() => {
-  const week = view.value.week ?? '-'
-  const total = view.value.total
-  const count = view.value.stats?.weekCount ?? 0
-  const d = weekDates.value
-  const range = d.length ? `${d[0].month}月${d[0].dateNum}日 - ${d[6].month}月${d[6].dateNum}日 · ` : ''
-  const weekText = total ? `第 ${week} 周 / 共 ${total} 周` : `第 ${week} 周`
-  return `${range}${weekText} · ${weekParity.value} · 本周 ${count} 节课`
-})
+
 
 function dateParam() {
   const d = new Date(Date.now() + offsetDays.value * 86400000)
@@ -467,12 +456,12 @@ const rowH = 84
 // （#EEF2FF/#ECFDF3/#FFFBEB/#FEF2F2/#F5F3FF/#ECFEFF 为设计指定的柔和底色；
 //   紫/青两个主项目前没有令牌，取图表的紫/青系列色）
 const TONES = [
-  { bg: '#EEF2FF', rgb: '99,102,241', line: 'var(--brand-500)' },
-  { bg: '#ECFDF3', rgb: '16,185,129', line: 'var(--ok-500)' },
-  { bg: '#FFFBEB', rgb: '245,158,11', line: 'var(--warn-500)' },
-  { bg: '#FEF2F2', rgb: '239,68,68', line: 'var(--danger-500)' },
-  { bg: '#F5F3FF', rgb: '139,92,246', line: '#8B5CF6' },
-  { bg: '#ECFEFF', rgb: '6,182,212', line: '#06B6D4' }
+  { bg: '#F3F6FF', rgb: '99,102,241', line: 'var(--brand-500)' },
+  { bg: '#F2FEF7', rgb: '16,185,129', line: 'var(--ok-500)' },
+  { bg: '#FFFDF2', rgb: '245,158,11', line: 'var(--warn-500)' },
+  { bg: '#FFF7F7', rgb: '239,68,68', line: 'var(--danger-500)' },
+  { bg: '#F9F7FF', rgb: '139,92,246', line: '#8B5CF6' },
+  { bg: '#F2FEFF', rgb: '6,182,212', line: '#06B6D4' }
 ]
 
 function toneOf(c) {
@@ -722,17 +711,18 @@ onMounted(() => {
 
 <style scoped>
 .tt-toolbar {
-  display: flex; align-items: center; gap: var(--s-5);
-  flex-wrap: wrap; margin-bottom: var(--s-4);
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--s-3); flex-wrap: wrap;
 }
-.tt-week { display: flex; align-items: center; gap: var(--s-1); }
-.tt-week__text { display: flex; flex-direction: column; align-items: center; min-width: 104px; }
-.tt-week__num { font-size: var(--fs-16); font-weight: 650; color: var(--text-1); }
-.tt-week__parity { font-size: var(--fs-11); color: var(--text-3); }
+.tt-nav { display: flex; align-items: center; gap: 6px; }
+.tt-nav__label { font-size: var(--fs-16); font-weight: 600; min-width: 62px; text-align: center; color: var(--text-1); }
 .tt-week__unset { font-size: var(--fs-12); color: var(--brand-600); text-decoration: underline; }
 .spacer { flex: 1; }
 .tt-jump { width: 148px; }
-.tt-stats { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.tt-tools { flex: 0 1 320px; min-width: 200px; }
+.tt-tools .tt-search { margin-bottom: 0; }
+.tt-subbar { display: flex; align-items: center; gap: 10px; margin: 8px 0 12px; flex-wrap: wrap; }
+.tt-stat { font-size: 12.5px; color: var(--text-3); }
 
 /* ---------- 桌面 / 平板网格 ---------- */
 .tt-grid {
@@ -805,15 +795,16 @@ onMounted(() => {
 html.dark .course-card { background: var(--tone-bg, var(--bg-card)); }
 .course-card__body {
   flex: 1; min-width: 0;
-  display: flex; flex-direction: column; justify-content: space-between;
-  gap: 2px; padding: 9px 10px;
+  display: flex; flex-direction: column;
+  padding: 9px 10px 8px 12px;
 }
 .course-card__name {
-  font-size: clamp(12px, 1.02vw, 15px); font-weight: 700; line-height: 1.25;
+  font-size: clamp(12px, 1.02vw, 14.5px); font-weight: 600; line-height: 1.32;
+  color: color-mix(in srgb, var(--tone-line, var(--brand-500)) 62%, var(--text-1));
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.course-card__room { font-size: 12.5px; font-weight: 600; color: var(--text-1); opacity: .92; }
-.course-card__meta { font-size: 10.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.course-card__room { margin-top: 2px; font-size: 11.5px; font-weight: 500; color: var(--text-2); }
+.course-card__meta { margin-top: auto; padding-top: 6px; font-size: 10.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .drop-hint {
   position: absolute; left: 2px; right: 2px; z-index: 0;
   border: 1px dashed var(--brand-500); border-radius: var(--r-sm);

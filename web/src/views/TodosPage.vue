@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="待办与 DDL" subtitle="按紧急程度分组，逾期与今天到期会高亮">
+    <PageHeader title="待办与 DDL">
       <el-button type="primary" @click="openAddTodo">添加待办</el-button>
     </PageHeader>
 
@@ -28,7 +28,7 @@
       </div>
     </div>
 
-    <SearchInput class="page-search" placeholder="搜索全部待办" remote scope="todo" hint="搜索全部待办（后端）· Ctrl+K 搜全部" @search="onSearch" />
+    <SearchInput class="page-search" placeholder="搜索全部待办" remote scope="todo" @search="onSearch" />
 
     <div v-if="activeTab === 'open'" class="section">
       <div class="section__head">

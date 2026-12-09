@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="设置" subtitle="所有数据只保存在本机，可随时备份与恢复" />
+    <PageHeader title="设置" />
 
     <div v-if="isMobile" class="settings-mobile-nav">
       <el-select v-model="tab" placeholder="选择设置分组">
@@ -185,6 +185,10 @@
         <div class="settings-form">
           <div class="form-title">外观</div>
           <div class="form-desc">设置即时生效，不需要额外保存。</div>
+          <div class="appearance-actions">
+            <el-button size="small" @click="resetAppearance">恢复默认外观</el-button>
+            <span class="muted">浅色 · 玻璃 · 蓝绸</span>
+          </div>
 
           <div class="card-list__item setting-row">
             <div class="setting-row__text">
@@ -489,6 +493,16 @@ function onTheme(v) {
 function onSkin(v) {
   store.save({ skin: v })
   if (v === 'glass' && !f.wallpaperId) pickWallpaper(WALLPAPER_PRESETS[0].id)
+}
+
+function resetAppearance() {
+  Object.assign(f, {
+    theme: 'light', skin: 'glass', wallpaperId: 'preset-1',
+    wallpaperBlur: 5, wallpaperDim: 0
+  })
+  applyWallpaper(f)
+  store.save({ theme: 'light', skin: 'glass', wallpaperId: 'preset-1', wallpaperBlur: 5, wallpaperDim: 0 })
+  ElMessage.success('已恢复默认外观')
 }
 
 // ---- 背景图（只改 CSS 变量，不碰 DOM）----

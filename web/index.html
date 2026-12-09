@@ -1,15 +1,20 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-skin="classic" data-mode="dark">
+<html lang="zh-CN" data-skin="glass" data-mode="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#F7F8FA" />
-    <title>生活管家</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="description" content="小满 · 自己的生活，刚刚好" />
+    <title>小满</title>
     <script>
       // 首帧前预置主题与皮肤，避免白闪 / 皮肤错帧
       try {
-        var m = localStorage.getItem('lm-theme') || 'dark'
-        var s = localStorage.getItem('lm-skin') || 'classic'
+        var m = localStorage.getItem('lm-theme') || 'light'
+        var s = localStorage.getItem('lm-skin') || 'glass'
         var h = document.documentElement
         h.dataset.mode = m
         h.dataset.skin = s === 'glass' ? 'glass' : 'classic'

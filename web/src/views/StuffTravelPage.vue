@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="出行清单" subtitle="模板一键生成待打包清单，勾一件少一件">
+    <PageHeader title="出行清单">
       <template #meta>
         <div class="row meta-row">
           <span class="pill">{{ packs.length }} 份清单</span>
@@ -9,72 +9,79 @@
       </template>
     </PageHeader>
 
-    <RemoteSearch v-if="packs.length || tickets.length" class="page-search" placeholder="搜索目的地、清单项或票据" scope="stuff_travel" hint="只搜索出行清单" />
+    <RemoteSearch v-if="packs.length || tickets.length" class="page-search" placeholder="搜索目的地、清单项或票据" scope="stuff_travel" />
 
-    <div class="card tpl-card">
-      <div class="card-title">
-        <span>快捷模板</span>
-        <span class="muted">点一下生成清单</span>
-      </div>
-      <div class="chips">
-        <el-button v-for="t in templates" :key="t.id" size="small" round @click="genPack(t)">
-          {{ t.name }}（{{ t.items.length }}项）
-        </el-button>
-      </div>
-    </div>
+    <div class="travel-layout">
+      <section class="travel-col">
+        <div class="sec-title">我的清单</div>
 
-    <el-row v-if="packs.length" :gutter="12" class="grid-row">
-      <el-col v-for="p in filteredPacks" :key="p.id" :xs="24" :sm="12" :md="8">
-        <div class="card pack-card">
-          <div class="card-title">
-            <span class="truncate">{{ p.template_name }}</span>
-            <span class="pill" :class="tripPillClass(p)">{{ tripText(p) }}</span>
-          </div>
-          <div class="row-between pack-progress">
-            <el-progress :percentage="pct(p)" :stroke-width="8" :show-text="false" />
-            <span class="muted">{{ packDone(p) }}/{{ p.items.length }}</span>
-          </div>
-          <div class="pack-items">
-            <div v-for="(it, i) in p.items" :key="i" class="line-item">
-              <el-checkbox :model-value="it.done" @change="togglePackItem(p, i)">
-                <span :class="{ packed: it.done }">{{ it.name }}</span>
-              </el-checkbox>
-              <span class="pill" :class="it.done ? 'pill--ok' : ''">{{ it.done ? '已装' : '待装' }}</span>
+        <el-row v-if="packs.length" :gutter="12" class="grid-row">
+          <el-col v-for="p in filteredPacks" :key="p.id" :xs="24" :sm="12">
+            <div class="card pack-card">
+              <div class="card-title">
+                <span class="truncate">{{ p.template_name }}</span>
+                <span class="pill" :class="tripPillClass(p)">{{ tripText(p) }}</span>
+              </div>
+              <div class="row-between pack-progress">
+                <el-progress :percentage="pct(p)" :stroke-width="8" :show-text="false" />
+                <span class="muted">{{ packDone(p) }}/{{ p.items.length }}</span>
+              </div>
+              <div class="pack-items">
+                <div v-for="(it, i) in p.items" :key="i" class="line-item">
+                  <el-checkbox :model-value="it.done" @change="togglePackItem(p, i)">
+                    <span :class="{ packed: it.done }">{{ it.name }}</span>
+                  </el-checkbox>
+                  <span class="pill" :class="it.done ? 'pill--ok' : ''">{{ it.done ? '已装' : '待装' }}</span>
+                </div>
+              </div>
+              <div class="row-between pack-foot">
+                <span class="muted">创建 {{ (p.created_at || '').slice(0, 10) || '—' }}</span>
+                <el-button text type="danger" size="small" @click="delPack(p)">删除清单</el-button>
+              </div>
             </div>
+          </el-col>
+        </el-row>
+
+        <EmptyState
+          v-else
+          icon="Suitcase"
+          title="还没有打包清单"
+          description="从右侧模板点一下，就会生成一份可勾选的清单。"
+        />
+      </section>
+
+      <section class="travel-col">
+        <div class="sec-title">快捷模板</div>
+
+        <div class="card tpl-card">
+          <div class="card-title">
+            <span>点一下生成清单</span>
           </div>
-          <div class="row-between pack-foot">
-            <span class="muted">创建 {{ (p.created_at || '').slice(0, 10) || '—' }}</span>
-            <el-button text type="danger" size="small" @click="delPack(p)">删除清单</el-button>
+          <div class="chips">
+            <el-button v-for="t in templates" :key="t.id" size="small" round @click="genPack(t)">
+              {{ t.name }}（{{ t.items.length }}项）
+            </el-button>
           </div>
         </div>
-      </el-col>
-    </el-row>
 
-    <EmptyState
-      v-else
-      icon="Suitcase"
-      title="还没有打包清单"
-      description="从上面的模板点一下，就会生成一份可勾选的清单。"
-    />
+        <div class="card tpl-card ticket-card">
+          <div class="card-title">
+            <span>车票 / 机票归档</span>
+            <span class="muted">车次、座位、截图一处存</span>
+          </div>
+          <div class="ticket-add">
+            <el-select v-model="ticketForm.kind" style="width: 100px">
+              <el-option label="火车票" value="train" />
+              <el-option label="机票" value="flight" />
+              <el-option label="汽车票" value="bus" />
+            </el-select>
+            <el-input v-model="ticketForm.info" placeholder="车次/航班、时间、座位" style="width: 260px" />
+            <el-date-picker v-model="ticketForm.date" type="date" value-format="YYYY-MM-DD" style="width: 140px" />
+            <DropUpload accept="image/*" @file="onTicketFile" style="min-width: 180px" />
+            <el-button type="primary" @click="addTicket">归档</el-button>
+          </div>
 
-    <div class="card tpl-card">
-      <div class="card-title">
-        <span>车票 / 机票归档</span>
-        <span class="muted">车次、座位、截图一处存</span>
-      </div>
-      <div class="ticket-add">
-        <el-select v-model="ticketForm.kind" style="width: 100px">
-          <el-option label="火车票" value="train" />
-          <el-option label="机票" value="flight" />
-          <el-option label="汽车票" value="bus" />
-        </el-select>
-        <el-input v-model="ticketForm.info" placeholder="车次/航班、时间、座位" style="width: 260px" />
-        <el-date-picker v-model="ticketForm.date" type="date" value-format="YYYY-MM-DD" style="width: 140px" />
-        <DropUpload accept="image/*" @file="onTicketFile" style="min-width: 180px" />
-        <el-button type="primary" @click="addTicket">归档</el-button>
-      </div>
-
-      <DataList v-if="filteredTickets.length" :rows="filteredTickets" row-key="id" size="small">
+          <DataList v-if="filteredTickets.length" :rows="filteredTickets" row-key="id" size="small">
         <el-table-column prop="date" label="日期" width="110" />
         <el-table-column label="类型" width="90">
           <template #default="{ row }">{{ KIND_TEXT[row.kind] || '其他' }}</template>
@@ -110,6 +117,8 @@
         title="还没有票据"
         description="把车次、座位和截图存进来，报销和查票都方便。"
       />
+        </div>
+      </section>
     </div>
   </div>
 </template>
@@ -211,12 +220,16 @@ onMounted(loadTravel)
 </script>
 
 <style scoped>
-.grid-row { row-gap: var(--s-3); }
+.travel-layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(300px, .95fr); gap: var(--s-4); align-items: start; }
+.travel-col { min-width: 0; }
+.sec-title { font-size: 12.5px; color: var(--text-3); margin-bottom: var(--s-2); }
+@media (max-width: 980px) { .travel-layout { grid-template-columns: 1fr; } }
+.grid-row { row-gap: var(--s-3); margin-bottom: var(--s-4); }
 .meta-row { margin-top: var(--s-2); flex-wrap: wrap; }
 .tpl-card { margin-bottom: var(--s-4); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .ticket-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-bottom: var(--s-4); }
-.pack-card { display: flex; flex-direction: column; gap: var(--s-2); height: 100%; }
+.pack-card { display: flex; flex-direction: column; gap: var(--s-2); height: auto; }
 .pack-progress { gap: var(--s-3); }
 .pack-progress :deep(.el-progress) { flex: 1; }
 .pack-items { margin-top: var(--s-1); }

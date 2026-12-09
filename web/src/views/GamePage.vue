@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="游戏 · 娱乐" subtitle="自己定的预算，自己守着">
+    <PageHeader title="游戏 · 娱乐">
       <template #meta>
         <div class="row meta-row">
           <span class="pill">今日 {{ budget.played }} / {{ budget.budget }} 分钟</span>
@@ -10,6 +10,7 @@
       </template>
     </PageHeader>
 
+    <div class="glass-panel">
     <el-row :gutter="12" class="grid-row">
       <el-col :xs="24" :sm="12" :md="8">
         <div class="card">
@@ -64,19 +65,19 @@
       </el-col>
     </el-row>
 
-    <RemoteSearch class="page-search" placeholder="搜索游戏、剧集或心愿" scope="entertainment" hint="只搜索游戏娱乐" />
+    <RemoteSearch class="page-search" placeholder="搜索游戏、剧集或心愿" scope="entertainment" />
 
     <el-tabs v-model="tab">
       <!-- 游戏库 -->
       <el-tab-pane label="游戏库" name="games">
         <div class="lib-bar">
-          <el-radio-group v-model="filter" size="small">
-            <el-radio-button value="all">全部</el-radio-button>
-            <el-radio-button value="playing">在玩</el-radio-button>
-            <el-radio-button value="backlog">待玩</el-radio-button>
-            <el-radio-button value="finished">已通关</el-radio-button>
-            <el-radio-button value="dropped">弃坑</el-radio-button>
-          </el-radio-group>
+          <div class="filter-chips">
+            <button
+              v-for="f in filters" :key="f.value" type="button"
+              class="chip" :class="{ 'chip--on': filter === f.value }"
+              @click="filter = f.value"
+            >{{ f.label }}</button>
+          </div>
           <el-button type="primary" size="small" @click="gameOpen = true">添加游戏</el-button>
         </div>
 
@@ -180,6 +181,7 @@
         </DataList>
       </el-tab-pane>
     </el-tabs>
+    </div>
 
     <!-- 全屏超时遮罩（自己管自己） -->
     <div v-if="budget.over && overlay" class="game-overlay">
@@ -252,6 +254,13 @@ import { matchKeyword } from '../utils/filter.js'
 const tab = ref('games')
 const games = ref([])
 const filter = ref('all')
+const filters = [
+  { value: 'all', label: '全部' },
+  { value: 'playing', label: '在玩' },
+  { value: 'backlog', label: '待玩' },
+  { value: 'finished', label: '已通关' },
+  { value: 'dropped', label: '弃坑' }
+]
 const budget = ref({ played: 0, budget: 120, over: false })
 const weekCompare = ref({ playMinutes: 0, studyMinutes: 0 })
 const shows = ref([])
@@ -435,6 +444,7 @@ onUnmounted(() => clearInterval(timerInt))
 .timer-state { font-size: var(--fs-28); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--text-1); }
 .timer-btn { margin-top: var(--s-3); }
 .lib-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-4); }
+.filter-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .game-card { display: flex; flex-direction: column; gap: var(--s-2); height: 100%; }
 .game-meta { margin: 0; font-size: var(--fs-13); color: var(--text-2); }
 .game-pills { flex-wrap: wrap; gap: var(--s-1); }

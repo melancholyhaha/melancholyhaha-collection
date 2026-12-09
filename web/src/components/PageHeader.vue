@@ -14,9 +14,7 @@
       <p v-if="subtitle" class="page-header__sub">{{ subtitle }}</p>
       <slot name="meta" />
     </div>
-    <div v-if="isHome" class="page-header__search">
-      <RemoteSearch placeholder="搜全部：课程、待办、账目、日记…" hint="搜索全部内容 · 点结果直接跳转" :limit="6" />
-    </div>
+
     <div v-if="$slots.default" class="page-header__actions">
       <slot />
     </div>
@@ -28,7 +26,7 @@ import { computed } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import { useRoute } from 'vue-router'
 import NoticeBell from './NoticeBell.vue'
-import RemoteSearch from './RemoteSearch.vue'
+
 import { useUiStore } from '../stores/ui'
 
 defineProps({
@@ -56,10 +54,10 @@ const isHome = computed(() => route.path === '/')
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  margin: 0;
+  margin: 0 0 4px 0;
   font-size: var(--fs-22);
   font-weight: 650;
-  line-height: 1.3;
+  line-height: 1.35;
   color: var(--text-1);
   letter-spacing: -.01em;
 }
@@ -79,9 +77,10 @@ const isHome = computed(() => route.path === '/')
 }
 .page-header__icon:hover { background: var(--bg-subtle); border-color: var(--border); }
 .page-header__sub {
-  margin: 4px 0 0;
+  margin: 0;
   font-size: var(--fs-13);
-  color: var(--text-3);
+  line-height: 1.5;
+  color: var(--text-2);
 }
 .page-header__actions {
   display: flex;
@@ -89,10 +88,8 @@ const isHome = computed(() => route.path === '/')
   gap: var(--s-2);
   flex-shrink: 0;
 }
-.page-header__search { flex: 0 0 320px; max-width: 320px; min-width: 0; }
 @media (max-width: 767px) {
   .page-header { flex-wrap: wrap; }
-  .page-header__search { flex-basis: 100%; max-width: 100%; margin-top: var(--s-2); }
 }
 @media (max-width: 767px) {
   .page-header__title { font-size: var(--fs-18); }

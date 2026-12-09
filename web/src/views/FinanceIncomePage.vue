@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="收入" subtitle="兼职、奖学金、家里打钱，都记在这一页">
+    <PageHeader title="收入">
       <el-date-picker
         v-model="month" type="month" value-format="YYYY-MM" :clearable="false"
         class="month-pick" @change="loadPage"
