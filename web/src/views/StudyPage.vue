@@ -2,7 +2,7 @@
   <div>
     <PageHeader title="学业与成长" subtitle="成绩、绩点、竞赛证书与升学节点" />
 
-    <SearchInput class="page-search" placeholder="搜索课程、证书、考试节点" @search="v => (kw = v)" />
+    <RemoteSearch class="page-search" placeholder="搜索成绩、证书或考试节点" scope="study" hint="只搜索学业与成长" />
 
     <el-tabs v-model="tab">
       <!-- 成绩与绩点 -->
@@ -246,7 +246,7 @@ import { get, post, put, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'
-import SearchInput from '../components/SearchInput.vue'
+import RemoteSearch from '../components/RemoteSearch.vue'
 import { matchKeyword } from '../utils/filter.js'
 
 const tab = ref('gpa')

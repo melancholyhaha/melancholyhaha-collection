@@ -473,12 +473,14 @@ function humanDue(s) {
 async function toggleTodo(t) {
   await put(`/api/todo/todos/${t.id}`, { done: !t.done })
   loadPage()
+  window.dispatchEvent(new CustomEvent('todos:changed'))
 }
 
 async function delTodo(t) {
   await ElMessageBox.confirm(`删除「${t.title}」？`, '确认', { type: 'warning' })
   await del(`/api/todo/todos/${t.id}`)
   loadPage()
+  window.dispatchEvent(new CustomEvent('todos:changed'))
 }
 
 function editTodo(t) {
@@ -501,6 +503,7 @@ async function saveTodoEdit() {
     todoEditOpen.value = false
     ElMessage.success('已保存')
     loadPage()
+    window.dispatchEvent(new CustomEvent('todos:changed'))
   } finally {
     savingTodo.value = false
   }

@@ -50,6 +50,11 @@
             <el-form-item label="学期开始日期">
               <el-date-picker v-model="f.semesterStart" type="date" value-format="YYYY-MM-DD" placeholder="第 1 周周一的日期" />
             </el-form-item>
+            <el-form-item label="学期结束日期">
+              <el-date-picker v-model="f.semesterEnd" type="date" value-format="YYYY-MM-DD"
+                placeholder="最后一周周日的日期" :disabled-date="d => d <= new Date(f.semesterStart || 0)" />
+            </el-form-item>
+            <p class="hint">填了结束日期后，系统自动算出总周数，课表只显示这段时间内的周。</p>
             <el-form-item>
               <div class="form-actions">
                 <el-button type="primary" @click="saveTab('term')">保存</el-button>
@@ -458,7 +463,7 @@ function applyPeriods() {
 
 const TAB_FIELDS = {
   ai: ['aiBaseUrl', 'aiKey', 'aiModel'],
-  term: ['semesterStart'],
+  term: ['semesterStart', 'semesterEnd'],
   notify: ['leadMinutes', 'ddlRedHours', 'gameBudgetMinutes', 'medReminderOn'],
   me: ['userName', 'heightCm', 'weightKg', 'gpaScale', 'gpaTarget', 'dietMode'],
   

@@ -20,6 +20,7 @@ export const SETTINGS_DEFAULTS = {
   bigFont: false,
   showFitnessCard: true,
   semesterStart: '',
+  semesterEnd: '',
   leadMinutes: 15,
   ddlRedHours: 24,
   gameBudgetMinutes: 120,

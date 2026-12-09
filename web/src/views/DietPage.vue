@@ -77,7 +77,7 @@
 
           </div>
 
-        <SearchInput class="page-search" placeholder="搜索食物名" @search="v => (kw = v)" />
+        <RemoteSearch class="page-search" placeholder="搜索食物名或备注" scope="diet" hint="只搜索饮食记录" />
 
         <!-- 三餐卡片 -->
         <el-row :gutter="16">
@@ -273,7 +273,7 @@ import { ElMessage } from 'element-plus'
 import { get, post, put, del } from '../api'
 import { todayLocal } from '../utils/date'
 import { useSettingsStore } from '../stores/settings'
-import SearchInput from '../components/SearchInput.vue'
+import RemoteSearch from '../components/RemoteSearch.vue'
 import DropUpload from '../components/DropUpload.vue'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'

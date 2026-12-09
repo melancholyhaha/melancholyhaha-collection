@@ -1936,7 +1936,7 @@ test('I11: 首页装饰贴纸（建表 + 增删改查 + 坐标钳制 + 20 上限
   const db = getDb()
   const cols = db.prepare('PRAGMA table_info(stickers)').all().map(c => c.name)
   for (const c of ['kind', 'src', 'x', 'y', 'w', 'rotate', 'z']) assert.ok(cols.includes(c), `缺少列 ${c}`)
-  assert.equal(db.pragma('user_version', { simple: true }), 18, 'schema 版本应为 18')
+  assert.equal(db.pragma('user_version', { simple: true }), 19, 'schema 版本应为 19')
 })
 test('I12: 首页装饰贴纸图层与编辑态开关', async () => {
   const fs = await import('node:fs')
@@ -2485,7 +2485,7 @@ test('T5: 搜索定位（query 参数 + 页面接收 + 板块内搜索框）', a
   assert.ok(/path: r\.route, query: r\.query/.test(pal), '跳转应携带 query')
   for (const p of ['TodosPage', 'DiaryPage', 'TimetablePage', 'FinancePage', 'DietPage']) {
     const s = fs.readFileSync(`web/src/views/${p}.vue`, 'utf8')
-    assert.ok(s.includes('SearchInput') || s.includes('FinanceSearchBox'), `${p} 应接入板块内搜索框`)
+    assert.ok(s.includes('SearchInput') || s.includes('RemoteSearch') || s.includes('FinanceSearchBox'), `${p} 应接入板块内搜索框`)
   }
   const input = fs.readFileSync('web/src/components/SearchInput.vue', 'utf8')
   assert.ok(/setTimeout\([\s\S]{0,600}?250\)/.test(input), '搜索框应 250ms 防抖')
@@ -2531,12 +2531,12 @@ test('T7: 财务/杂项/家人接入搜索（15 页覆盖 + 跨页财务）', as
     'StuffDocsPage', 'StuffItemsPage', 'StuffCardPage', 'StuffTravelPage', 'FamilyPage']
   for (const p of pages) {
     const s = fs.readFileSync(`web/src/views/${p}.vue`, 'utf8')
-    assert.ok(/SearchInput|FinanceSearchBox/.test(s), `${p} 应接入搜索`)
+    assert.ok(/RemoteSearch|FinanceSearchBox/.test(s), `${p} 应接入搜索`)
   }
   const fin = fs.readFileSync('web/src/composables/useFinanceSearch.js', 'utf8')
   assert.ok(/finance\/expenses/.test(fin) && /finance\/income/.test(fin) && /finance\/aa/.test(fin) && /finance\/subscriptions/.test(fin), '财务搜索应覆盖四类数据')
   const box = fs.readFileSync('web/src/components/FinanceSearchBox.vue', 'utf8')
-  assert.ok(/query: \{ id: r\.id \}/.test(box), '点结果应带 id 跳转')
+  assert.ok(/scope="finance"/.test(box), '财务搜索框应限定 finance scope')
   const filter = fs.readFileSync('web/src/utils/filter.js', 'utf8')
   assert.ok(/export function matchKeyword/.test(filter), '应有共享多字段过滤工具')
 })
@@ -2570,8 +2570,19 @@ test('T9: 日程表（/agenda 路由 + 课程覆盖接口）', async () => {
   assert.ok(nav.NAV_ITEMS.some(i => i.path === '/agenda' && i.group === '工作'), '日程表应在工作组')
   assert.ok(fs.existsSync('web/src/views/AgendaPage.vue'), '日程表页应存在')
   const src = fs.readFileSync('web/src/views/AgendaPage.vue', 'utf8')
-  assert.ok(/AgendaList/.test(src) && /dayCourses/.test(src), '应左课表右待办')
+  assert.ok(/TimetableGrid/.test(src) && /todo-card/.test(src), '日程表应为课程网格 + 待办层')
+  assert.ok(/agenda\/layout/.test(src), '应读写待办布局位置')
   assert.ok(/overrides/.test(src), '应读写课程覆盖')
+
+  // 待办布局：写入 / 读回 / 非法周 400
+  const t9 = await j(await post('/api/todo/todos', { title: 'T9布局待办', due_at: '2026-12-08 10:00' }))
+  assert.equal((await put('/api/agenda/layout', { date: '2026-12-08', todo_id: t9.id, x: 10, y: 20 })).status, 200, '保存待办位置应成功')
+  const lays = await j(await fetch(`${base}/api/agenda/layout?week=2026-12-07`))
+  assert.ok(lays.some(l => Number(l.todo_id) === Number(t9.id) && Number(l.x) === 10 && Number(l.y) === 20), '应读回待办位置')
+  assert.equal((await fetch(`${base}/api/agenda/layout?week=bad`)).status, 400, '非法周应 400')
+  assert.equal((await put('/api/agenda/layout', { date: '2026-12-08', todo_id: 999999, x: 1, y: 1 })).status, 400, '待办不存在应 400')
+  await del(`/api/agenda/layout?date=2026-12-08&todo_id=${t9.id}`)
+  await del(`/api/todo/todos/${t9.id}`)
 
   const r = await put('/api/timetable/overrides', { date: '2026-12-07', course_id: 1, section_index: 0, kind: 'room', value: '博学楼 305' })
   assert.equal(r.status, 200, '改教室应成功')
@@ -2582,5 +2593,5 @@ test('T9: 日程表（/agenda 路由 + 课程覆盖接口）', async () => {
   await put('/api/timetable/overrides', { date: '2026-12-07', course_id: 1, section_index: 0, kind: 'room', value: '' })
 
   const sa = fs.readFileSync('web/src/components/AgendaList.vue', 'utf8')
-  assert.ok(/展开 →/.test(sa), '首页日程卡应有展开入口')
+  assert.ok(/onCardClick/.test(sa) && /is-clickable/.test(sa) && !/agenda-more/.test(sa), '首页日程卡应整卡可点且不再有裸按钮')
 })

@@ -21,7 +21,11 @@ export function applyWallpaper(s = {}) {
   root.style.setProperty('--wp-image', src ? `url('${src}')` : 'none')
   const blur = Number(s.wallpaperBlur ?? 30)
   const dim = Number(s.wallpaperDim ?? 55)
-  root.style.setProperty('--wp-blur', `${Number.isFinite(blur) ? blur : 30}px`)
+  const b = Number.isFinite(blur) ? Math.min(Math.max(blur, 0), 60) : 30
+  root.style.setProperty('--wp-blur', `${b}px`)
   root.style.setProperty('--wp-dim', `${(Number.isFinite(dim) ? dim : 55) / 100}`)
+  // 模糊越低 → 壁纸越清晰 → 卡片越实，保证可读；blur 0 → .72，blur 60 → .42
+  const alpha = 0.72 - (b / 60) * 0.30
+  root.style.setProperty('--glass-alpha', alpha.toFixed(2))
 }
 

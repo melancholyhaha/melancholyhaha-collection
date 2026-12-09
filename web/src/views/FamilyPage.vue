@@ -8,7 +8,7 @@
       </template>
     </PageHeader>
 
-    <SearchInput class="page-search" placeholder="搜索成员、药物、就诊或联系人" @search="v => (kw = v)" />
+    <RemoteSearch class="page-search" placeholder="搜索成员、药物、健康或联系人" scope="family" hint="只搜索家人板块" />
 
     <!-- 一键报平安 -->
     <section class="card peace-card">
@@ -281,7 +281,7 @@ import { toMemberArray } from '../utils/member'
 import { chartColors, chartBase, chartAxis, onThemeChange, THEME_EVENT } from '../utils/chart-theme'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
-import SearchInput from '../components/SearchInput.vue'
+import RemoteSearch from '../components/RemoteSearch.vue'
 import { matchKeyword } from '../utils/filter.js'
 import DataList from '../components/DataList.vue'
 import VoiceInput from '../components/VoiceInput.vue'

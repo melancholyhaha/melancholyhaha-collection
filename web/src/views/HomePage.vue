@@ -25,12 +25,17 @@
         </div>
       </div>
     </div>
+    <!-- 首页内联全局搜索：搜全部模块，点结果直接跳转 -->
+    <div class="home-search">
+      <RemoteSearch placeholder="搜全部：课程、待办、账目、日记…" hint="搜索全部内容 · 点结果直接跳转" :limit="6" />
+    </div>
+
     <!-- 概览条：两行读完今天，低频操作收进 ⋯ -->
     <div class="overview">
       <div class="overview__main">
         <h1 class="overview__date">
           {{ dateText }}
-          <span v-if="d.week" class="overview__week">· 第 {{ d.week }} 周</span>
+          <span v-if="d.week" class="overview__week">· 第 {{ d.week }} 周<template v-if="d.weekTotal"> / 共 {{ d.weekTotal }} 周</template></span>
         </h1>
         <p class="overview__sub">{{ overviewText }}</p>
       </div>
@@ -398,6 +403,7 @@ import { get, post, put, patch, del } from '../api'
 import { useSettingsStore } from '../stores/settings'
 import DropUpload from '../components/DropUpload.vue'
 import AgendaList from '../components/AgendaList.vue'
+import RemoteSearch from '../components/RemoteSearch.vue'
 import HomeCardCell from '../components/HomeCardCell.vue'
 import { compressSticker } from '../utils/sticker-image.js'
 
@@ -970,6 +976,7 @@ onMounted(load)
   flex-wrap: wrap;
 }
 .overview__week { font-size: var(--fs-12); font-weight: 500; color: var(--text-3); }
+.home-search { max-width: 440px; margin-bottom: var(--s-4); }
 .overview__sub { margin: 4px 0 0; font-size: var(--fs-12); color: var(--text-3); }
 .overview__tools { display: flex; align-items: center; gap: var(--s-1); flex-shrink: 0; }
 .overview__icon {

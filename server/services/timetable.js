@@ -222,6 +222,15 @@ export function computeWeekNumber(semesterStart, date = new Date()) {
   return week >= 1 ? week : null
 }
 
+// 学期总周数：开始日期 → 结束日期，按 7 天切
+export function totalWeeks(semesterStart, semesterEnd) {
+  if (!semesterStart || !semesterEnd) return null
+  const s = new Date(`${semesterStart}T00:00:00`)
+  const e = new Date(`${semesterEnd}T00:00:00`)
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || e < s) return null
+  return Math.max(1, Math.ceil((Math.floor((e - s) / 86400000) + 1) / 7))
+}
+
 // 过滤出第 week 周应上的课
 export function filterWeekCourses(courses, week) {
   if (!week) return courses

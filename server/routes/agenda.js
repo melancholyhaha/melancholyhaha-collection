@@ -141,4 +141,42 @@ router.delete('/order', (req, res) => {
   res.json({ ok: true })
 })
 
+// ---------- 日程表网格：待办位置（百分比，不吸附时间）----------
+const clampNum = (n, lo, hi) => Math.min(hi, Math.max(lo, Number(n) || 0))
+
+router.get('/layout', (req, res) => {
+  const v = validateDate(String(req.query.week || '').slice(0, 10))
+  if (!v) return res.status(400).json({ error: 'week 格式 YYYY-MM-DD' })
+  const rows = getDb().prepare(`
+    SELECT l.date, l.todo_id, l.x, l.y, t.title, t.done, t.due_at
+    FROM agenda_layout l JOIN todos t ON t.id = l.todo_id
+    WHERE l.date >= ? AND l.date <= date(?, '+6 day')
+    ORDER BY l.date, l.id
+  `).all(v.date, v.date)
+  res.json(rows)
+})
+
+router.put('/layout', (req, res) => {
+  const b = req.body || {}
+  const v = validateDate(b.date)
+  if (!v) return res.status(400).json({ error: '日期格式应为 YYYY-MM-DD' })
+  const todoId = Number(b.todo_id)
+  if (!Number.isInteger(todoId) || todoId <= 0) return res.status(400).json({ error: 'todo_id 必填' })
+  const db = getDb()
+  if (!db.prepare('SELECT id FROM todos WHERE id = ?').get(todoId)) return res.status(400).json({ error: '待办不存在' })
+  db.prepare(`
+    INSERT INTO agenda_layout(date, todo_id, x, y, updated_at) VALUES(?,?,?,?,?)
+    ON CONFLICT(date, todo_id) DO UPDATE SET x=excluded.x, y=excluded.y, updated_at=excluded.updated_at
+  `).run(v.date, todoId, clampNum(b.x, 0, 96), clampNum(b.y, 0, 96), new Date().toISOString())
+  res.json({ ok: true })
+})
+
+router.delete('/layout', (req, res) => {
+  const v = validateDate(req.query.date)
+  const todoId = Number(req.query.todo_id)
+  if (!v || !Number.isInteger(todoId) || todoId <= 0) return res.status(400).json({ error: '参数不全' })
+  getDb().prepare('DELETE FROM agenda_layout WHERE date = ? AND todo_id = ?').run(v.date, todoId)
+  res.json({ ok: true })
+})
+
 export default router

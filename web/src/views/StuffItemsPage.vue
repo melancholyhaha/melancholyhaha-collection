@@ -4,7 +4,7 @@
       <el-button v-if="items.length" type="primary" @click="itemOpen = true">添加物品</el-button>
     </PageHeader>
 
-    <SearchInput v-if="items.length" class="page-search" placeholder="搜索物品名、位置或备注" @search="v => (kw = v)" />
+    <RemoteSearch v-if="items.length" class="page-search" placeholder="搜索物品名、位置或备注" scope="stuff_items" hint="只搜索物品清单" />
 
     <div v-if="items.length" class="stat-row">
       <div class="card stat-card">
@@ -94,7 +94,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
-import SearchInput from '../components/SearchInput.vue'
+import RemoteSearch from '../components/RemoteSearch.vue'
 import { matchKeyword } from '../utils/filter.js'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'

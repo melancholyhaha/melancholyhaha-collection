@@ -7,7 +7,7 @@
       </template>
     </PageHeader>
 
-    <SearchInput v-if="cardRows.length" class="page-search" placeholder="搜索卡名、备注或日期" @search="v => (kw = v)" />
+    <RemoteSearch v-if="cardRows.length" class="page-search" placeholder="搜索卡名、备注或日期" scope="stuff_card" hint="只搜索校园卡流水" />
 
     <el-row :gutter="12" class="grid-row">
       <el-col :xs="24" :sm="12" :md="8">
@@ -110,7 +110,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
-import SearchInput from '../components/SearchInput.vue'
+import RemoteSearch from '../components/RemoteSearch.vue'
 import { matchKeyword } from '../utils/filter.js'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'

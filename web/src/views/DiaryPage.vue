@@ -69,7 +69,7 @@
         <span class="pill">{{ list.length }} 篇</span>
       </div>
 
-      <SearchInput v-if="list.length" class="page-search" placeholder="搜索日记内容或日期" @search="v => (kw = v)" />
+      <RemoteSearch v-if="list.length" class="page-search" placeholder="搜索日记正文或日期" scope="diary" hint="只搜索日记" />
       <div v-if="list.length" class="card-list">
         <div v-for="d in filteredList" :key="d.id" class="card-list__item diary-item" :data-diary-id="d.id" :class="{ 'is-target': highlightId === d.id }">
           <div class="diary-head">
@@ -99,7 +99,7 @@ import { useRoute } from 'vue-router'
 import * as echarts from 'echarts'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
-import SearchInput from '../components/SearchInput.vue'
+import RemoteSearch from '../components/RemoteSearch.vue'
 import { chartColors, chartBase, chartAxis, onThemeChange, THEME_EVENT } from '../utils/chart-theme'
 import { get, post, del } from '../api'
 import { todayLocal } from '../utils/date'

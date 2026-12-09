@@ -1,10 +1,10 @@
 <template>
-  <div class="card home-card agenda-card">
+  <div class="card home-card agenda-card" :class="{ 'is-clickable': $route.path !== '/agenda' }" @click="onCardClick">
     <div class="card-title">
       <span class="home-card__head"><el-icon><Calendar /></el-icon> 今日日程</span>
       <span class="agenda-head">
         <span v-if="items.length" class="pill">{{ items.length }} 项</span>
-        <button v-if="$route.path !== '/agenda'" type="button" class="agenda-more" @click="$router.push('/agenda')">展开 →</button>
+
         <button v-if="manual" type="button" class="agenda-reset" @click="resetOrder">恢复时间顺序</button>
       </span>
     </div>
@@ -122,6 +122,12 @@ import { get, post, put, del } from '../api'
 
 const router = useRouter()
 
+function onCardClick(e) {
+  if (router.currentRoute.value.path === '/agenda') return
+  if (e.target.closest('.agenda-dot, .agenda-row, button, a, input, .el-icon')) return
+  router.push('/agenda')
+}
+
 const pad = n => String(n).padStart(2, '0')
 function todayStr(d = new Date()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -212,6 +218,7 @@ async function toggleTodo(it) {
   const nextDone = it.state !== 'done'
   try {
     await put(`/api/todo/todos/${it.id}`, { done: nextDone })
+    window.dispatchEvent(new CustomEvent('todos:changed'))
     if (nextDone) {
       it.state = 'done'
       ElMessage.success('完成！')
@@ -315,6 +322,7 @@ async function saveTodo() {
     ElMessage.success(form.id ? '已保存' : '已添加')
     form.open = false
     await load()
+    window.dispatchEvent(new CustomEvent('todos:changed'))
   } catch {
     ElMessage.error('保存失败')
   } finally {
@@ -341,6 +349,7 @@ async function removeTodo() {
     await del(`/api/todo/todos/${it.id}`)
     ElMessage.success('已删除')
     await load()
+    window.dispatchEvent(new CustomEvent('todos:changed'))
   } catch {
     ElMessage.error('删除失败')
   }
@@ -373,6 +382,11 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .agenda-card { display: flex; flex-direction: column; max-height: 420px; }
+.agenda-card.is-clickable { cursor: pointer; transition: box-shadow .18s, transform .18s; }
+.agenda-card.is-clickable:hover { box-shadow: var(--sh-card-hover, 0 8px 24px rgba(16, 24, 40, .10)); }
+.agenda-card.is-clickable:hover .card-title::after {
+  content: '→'; margin-left: 6px; color: var(--text-3); font-weight: 400;
+}
 .agenda-head { display: inline-flex; align-items: center; gap: var(--s-2); }
 .agenda-reset {
   border: none; background: transparent; padding: 0; cursor: pointer;

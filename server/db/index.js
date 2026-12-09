@@ -183,6 +183,11 @@ function migrate(db) {
     // 日程表：课程按日覆盖（改教室 / 这次不去），表由 SCHEMA_SQL 建
     db.pragma('user_version = 18')
   }
+  if (v < 19) {
+    // 日程表网格：待办按日自由拖动的位置（百分比 x/y），表由 SCHEMA_SQL 建
+    db.exec(SCHEMA_SQL)
+    db.pragma('user_version = 19')
+  }
   // 日程排序记录只保留最近 30 天：服务启动时清理一次
   const keepFrom = new Date()
   keepFrom.setDate(keepFrom.getDate() - 30)

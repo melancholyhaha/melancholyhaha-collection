@@ -8,7 +8,7 @@
       <el-button type="primary" @click="openAdd">＋ 添加</el-button>
     </div>
 
-    <SearchInput class="page-search" placeholder="搜索歌名、片名、书名、链接或域名" @search="v => (kw = v)" />
+    <RemoteSearch class="page-search" placeholder="搜索收藏、自定义板块条目" scope="collection" hint="只搜索收藏板块" />
 
     <div class="col-tabs">
       <button
@@ -108,7 +108,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
-import SearchInput from '../components/SearchInput.vue'
+import RemoteSearch from '../components/RemoteSearch.vue'
 import { matchKeyword } from '../utils/filter.js'
 import { useSettingsStore } from '../stores/settings'
 

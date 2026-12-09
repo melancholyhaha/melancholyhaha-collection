@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { getDb, todayStr } from '../db/index.js'
-import { parseTimetableText, normalizeDraft, findConflictsFor, computeWeekNumber, filterWeekCourses, totalPeriods, expandCourse } from '../services/timetable.js'
+import { parseTimetableText, normalizeDraft, findConflictsFor, computeWeekNumber, filterWeekCourses, totalPeriods, totalWeeks, expandCourse } from '../services/timetable.js'
 import { askJson } from '../services/ai.js'
 
 const router = Router()
@@ -226,7 +226,19 @@ router.get('/week', (req, res) => {
   const s = loadSettings(db)
   const date = req.query.date ? new Date(String(req.query.date)) : new Date()
   const week = computeWeekNumber(s.semesterStart, date)
+  const total = totalWeeks(s.semesterStart, s.semesterEnd)
   const courses = expandAll(db)
+  if (total && week && week > total) {
+    const todayWeekday = date.getDay() === 0 ? 7 : date.getDay()
+    return res.json({
+      week, total, outOfTerm: true,
+      parity: week % 2 === 1 ? 'odd' : 'even',
+      weekday: todayWeekday,
+      date: req.query.date || todayStr(date),
+      courses: [],
+      stats: { remainingToday: 0, remainingWeek: 0, totalPeriods: totalPeriods(courses), weekCount: 0 }
+    })
+  }
   const shown = filterWeekCourses(courses, week)
   const todayWeekday = date.getDay() === 0 ? 7 : date.getDay()
   const nowMinutes = date.getHours() * 60 + date.getMinutes()
@@ -236,6 +248,7 @@ router.get('/week', (req, res) => {
 
   res.json({
     week,
+    total,
     parity: week ? (week % 2 === 1 ? 'odd' : 'even') : null,
     weekday: todayWeekday,
     date: req.query.date || todayStr(date),

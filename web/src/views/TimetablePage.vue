@@ -8,15 +8,15 @@
 
     <div v-if="!isMobile" class="tt-toolbar">
       <div class="tt-week">
-        <el-button :icon="ArrowLeft" text circle aria-label="上一周" @click="shiftWeek(-1)" />
+        <el-button :icon="ArrowLeft" text circle aria-label="上一周" :disabled="view.total && view.week <= 1" @click="shiftWeek(-1)" />
         <div class="tt-week__text">
           <template v-if="view.week">
-            <span class="tt-week__num">第 {{ view.week }} 周</span>
+            <span class="tt-week__num">第 {{ view.week }} 周<template v-if="view.total"> / 共 {{ view.total }} 周</template></span>
             <span class="tt-week__parity">{{ weekParity }}<template v-if="isCurrentWeek"> · 本周</template></span>
           </template>
           <router-link v-else class="tt-week__unset" to="/settings">未设置学期 · 去设置</router-link>
         </div>
-        <el-button :icon="ArrowRight" text circle aria-label="下一周" @click="shiftWeek(1)" />
+        <el-button :icon="ArrowRight" text circle aria-label="下一周" :disabled="view.total && view.week >= view.total" @click="shiftWeek(1)" />
         <el-button text @click="goToday">回到本周</el-button>
       </div>
       <span class="spacer" />
@@ -29,7 +29,7 @@
         class="tt-jump"
         @change="jumpTo"
       />
-      <SearchInput placeholder="搜索课程名" @search="v => (kw = v)" />
+      <RemoteSearch class="tt-search" placeholder="搜索课程" scope="course" hint="只搜索课程 · 命中高亮" :panel="false" @search="onSearchKw" @hits="onSearchHits" />
 
       <div class="tt-stats">
         <span class="pill">今日还剩 {{ view.stats?.remainingToday ?? 0 }} 节</span>
@@ -39,7 +39,7 @@
     </div>
 
     <!-- 桌面 / 平板：7 列网格 -->
-    <div v-if="!isMobile" class="card tt-grid">
+    <div v-if="!isMobile && !view.outOfTerm" class="card tt-grid">
       <div class="tt-grid-wrap">
         <div class="tt-axis">
           <div class="axis-month">节次</div>
@@ -67,7 +67,7 @@
                 :key="c.id + '-' + c.sectionIndex"
                 class="course-card"
                 :data-course-id="c.id"
-                :class="{ dragging: dragging.courseId === c.id, 'is-target': highlightCourse === c.id }"
+                :class="{ dragging: dragging.courseId === c.id, 'is-target': highlightCourse === c.id, 'is-search-hit': isHit(c) }"
                 draggable="true"
                 :style="cardStyle(c)"
                 @dragstart="onDragStart(c, $event)"
@@ -75,15 +75,24 @@
                 @click="openEdit(c)"
                 @contextmenu.prevent="onCardContext(c, $event)"
               >
-                <div class="course-card__name">{{ c.name }}</div>
-                <div class="course-card__room">{{ c.classroom || '教室待定' }}</div>
-                <div class="course-card__meta">{{ c.start_time }}–{{ c.end_time }}<template v-if="c.teacher"> · {{ c.teacher }}</template><template v-if="weekTag(c)"> · {{ weekTag(c) }}</template></div>
+                <div class="course-card__body">
+                  <div class="course-card__name">{{ c.name }}</div>
+                  <div class="course-card__room">{{ c.classroom || '教室待定' }}</div>
+                  <div class="course-card__meta">{{ c.start_time }}–{{ c.end_time }}<template v-if="c.teacher"> · {{ c.teacher }}</template><template v-if="weekTag(c)"> · {{ weekTag(c) }}</template></div>
+                </div>
               </div>
               
             </div>
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- 学期已结束：不渲染空网格 -->
+    <div v-else-if="!isMobile && view.outOfTerm" class="card tt-empty">
+      <p class="tt-empty__title">这学期已经结束了（共 {{ view.total }} 周）</p>
+      <p class="muted">假期里不显示课表网格。</p>
+      <el-button text @click="goToday">回到本学期最后一周</el-button>
     </div>
 
     <!-- 手机：当天时间轴 + 可横滑日期条 -->
@@ -103,20 +112,24 @@
             <span class="tt-mday__num">{{ wd.dateNum }}</span>
           </button>
         </div>
-        <el-button :icon="ArrowRight" text circle aria-label="下一周" @click="shiftWeek(1)" />
+        <el-button :icon="ArrowRight" text circle aria-label="下一周" :disabled="view.total && view.week >= view.total" @click="shiftWeek(1)" />
       </div>
 
       <div class="tt-mweek">
-        <template v-if="view.week"><span>第 {{ view.week }} 周 · {{ weekParity }}</span></template>
+        <template v-if="view.week"><span>第 {{ view.week }} 周<template v-if="view.total"> / 共 {{ view.total }} 周</template> · {{ weekParity }}</span></template>
         <router-link v-else class="tt-week__unset" to="/settings">未设置学期 · 去设置</router-link>
         <el-button v-if="!isCurrentWeek" text size="small" @click="goToday">回到本周</el-button>
         <span class="spacer" />
       </div>
 
-      <SearchInput class="tt-search" placeholder="搜索课程名" @search="v => (kw = v)" />
+      <RemoteSearch class="tt-search" placeholder="搜索课程" scope="course" hint="只搜索课程 · 命中高亮" :panel="false" @search="onSearchKw" @hits="onSearchHits" />
 
+      <div v-if="view.outOfTerm" class="tt-empty">
+        <p class="tt-empty__title">这学期已经结束了（共 {{ view.total }} 周）</p>
+        <el-button text @click="goToday">回到本学期最后一周</el-button>
+      </div>
       <EmptyState
-        v-if="!hasAnyContent"
+        v-else-if="!hasAnyContent"
         icon="Calendar"
         title="本周还没有课程"
         description="可以手动添加，也可以把教务系统的课表文字或截图导入"
@@ -269,25 +282,41 @@ import { gridLayout, moveSection } from '../utils/grid-layout'
 import DropUpload from '../components/DropUpload.vue'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
-import SearchInput from '../components/SearchInput.vue'
+import RemoteSearch from '../components/RemoteSearch.vue'
 import DataList from '../components/DataList.vue'
 import { useBreakpoint } from '../composables/useBreakpoint'
 
 const { isMobile } = useBreakpoint()
 
 const offsetDays = ref(0)
-const kw = ref('')
+const searchKw = ref('')
+const searchIds = ref(null)
 const view = ref({ week: null, weekday: 1, courses: [], stats: {} })
+
+function onSearchKw(v) {
+  searchKw.value = String(v || '').trim()
+  if (!searchKw.value) searchIds.value = null
+}
+
+function onSearchHits(rows) {
+  if (!searchKw.value) { searchIds.value = null; return }
+  searchIds.value = new Set(rows.filter(r => r.type === 'course').map(r => Number(r.id)))
+  nextTick(() => {
+    document.querySelector('.course-card.is-search-hit')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  })
+}
 const isCurrentWeek = computed(() => offsetDays.value === 0)
 const weekParity = computed(() => (view.value.parity ? ({ odd: '单周', even: '双周' }[view.value.parity]) : '—'))
 const todayWeekday = computed(() => Number(view.value.weekday) || 1)
 
 const headerSubtitle = computed(() => {
   const week = view.value.week ?? '-'
+  const total = view.value.total
   const count = view.value.stats?.weekCount ?? 0
   const d = weekDates.value
   const range = d.length ? `${d[0].month}月${d[0].dateNum}日 - ${d[6].month}月${d[6].dateNum}日 · ` : ''
-  return `${range}第 ${week} 周 · ${weekParity.value} · 本周 ${count} 节课`
+  const weekText = total ? `第 ${week} 周 / 共 ${total} 周` : `第 ${week} 周`
+  return `${range}${weekText} · ${weekParity.value} · 本周 ${count} 节课`
 })
 
 function dateParam() {
@@ -301,12 +330,20 @@ async function loadWeek() {
 }
 
 function shiftWeek(delta) {
+  if (view.value.total && view.value.week) {
+    const next = view.value.week + delta
+    if (next < 1 || next > view.value.total) return
+  }
   offsetDays.value += delta * 7
   loadWeek()
 }
 
 function goToday() {
-  offsetDays.value = 0
+  if (view.value.outOfTerm && view.value.total && view.value.week) {
+    offsetDays.value += (view.value.total - view.value.week) * 7
+  } else {
+    offsetDays.value = 0
+  }
   loadWeek()
 }
 
@@ -321,10 +358,12 @@ function jumpTo(d) {
   loadWeek()
 }
 
+function isHit(c) { return !!searchIds.value && searchIds.value.has(Number(c.id)) }
+
 function byDay(d) {
   const arr = view.value.courses.filter(c => Number(c.weekday) === d)
-  const k = kw.value
-  return k ? arr.filter(c => String(c.name).includes(k)) : arr
+  if (searchIds.value) return arr.filter(c => searchIds.value.has(Number(c.id)))
+  return arr
 }
 
 
@@ -428,12 +467,12 @@ const rowH = 84
 // （#EEF2FF/#ECFDF3/#FFFBEB/#FEF2F2/#F5F3FF/#ECFEFF 为设计指定的柔和底色；
 //   紫/青两个主项目前没有令牌，取图表的紫/青系列色）
 const TONES = [
-  { bg: '#EEF2FF', line: 'var(--brand-500)' },
-  { bg: '#ECFDF3', line: 'var(--ok-500)' },
-  { bg: '#FFFBEB', line: 'var(--warn-500)' },
-  { bg: '#FEF2F2', line: 'var(--danger-500)' },
-  { bg: '#F5F3FF', line: '#8B5CF6' },
-  { bg: '#ECFEFF', line: '#06B6D4' }
+  { bg: '#EEF2FF', rgb: '99,102,241', line: 'var(--brand-500)' },
+  { bg: '#ECFDF3', rgb: '16,185,129', line: 'var(--ok-500)' },
+  { bg: '#FFFBEB', rgb: '245,158,11', line: 'var(--warn-500)' },
+  { bg: '#FEF2F2', rgb: '239,68,68', line: 'var(--danger-500)' },
+  { bg: '#F5F3FF', rgb: '139,92,246', line: '#8B5CF6' },
+  { bg: '#ECFEFF', rgb: '6,182,212', line: '#06B6D4' }
 ]
 
 function toneOf(c) {
@@ -451,6 +490,7 @@ function cardStyle(c) {
     left: c.leftPct + '%',
     width: c.widthPct + '%',
     '--tone-bg': tone.bg,
+    '--tone-rgb': tone.rgb,
     '--tone-line': tone.line
   }
 }
@@ -700,6 +740,12 @@ onMounted(() => {
   --grid-line-h: #EDF0F5;
   --grid-line-v: #F2F5FA;
 }
+.tt-empty {
+  padding: var(--s-6) var(--s-4);
+  text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: var(--s-2);
+}
+.tt-empty__title { margin: 0; font-size: var(--fs-15); font-weight: 600; color: var(--text-1); }
 
 .tt-grid-wrap { display: flex; gap: var(--s-2); align-items: flex-start; min-width: 640px; }
 .tt-axis { width: 56px; flex-shrink: 0; }
@@ -741,12 +787,12 @@ onMounted(() => {
 
 .course-card {
   position: absolute; box-sizing: border-box; overflow: hidden; z-index: 1;
-  display: flex; flex-direction: column; justify-content: center;
-  padding: 8px 10px;
+  display: flex;
+  padding: 0;
   border-radius: var(--r-md);
   border: 1px solid var(--border);
   border-left: 3px solid var(--tone-line, var(--brand-500));
-  background: var(--bg-card);
+  background: var(--tone-bg, #F7F8FC);
   color: var(--text-1);
   cursor: pointer;
   transition: box-shadow var(--t-fast), transform var(--t-fast);
@@ -754,10 +800,20 @@ onMounted(() => {
 .course-card:hover { transform: translateY(-1px); box-shadow: var(--sh-card); z-index: 5; }
 .course-card.dragging { opacity: .4; }
 .course-card.is-target { outline: 2px solid var(--brand-500); outline-offset: -2px; }
-html.dark .course-card { background: var(--bg-card); }
-.course-card__name { font-size: var(--fs-14); font-weight: 700; line-height: 1.3; color: var(--text-1); }
-.course-card__room { margin-top: 2px; font-size: var(--fs-13); font-weight: 600; color: var(--text-1); }
-.course-card__meta { margin-top: 3px; font-size: var(--fs-11); color: var(--text-3); letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.course-card.is-search-hit { outline: 2px solid var(--warn-500); outline-offset: -2px; animation: hit-pulse .9s ease 2; }
+@keyframes hit-pulse { 50% { box-shadow: 0 0 0 3px rgba(245, 158, 11, .35); } }
+html.dark .course-card { background: var(--tone-bg, var(--bg-card)); }
+.course-card__body {
+  flex: 1; min-width: 0;
+  display: flex; flex-direction: column; justify-content: space-between;
+  gap: 2px; padding: 9px 10px;
+}
+.course-card__name {
+  font-size: clamp(12px, 1.02vw, 15px); font-weight: 700; line-height: 1.25;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.course-card__room { font-size: 12.5px; font-weight: 600; color: var(--text-1); opacity: .92; }
+.course-card__meta { font-size: 10.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .drop-hint {
   position: absolute; left: 2px; right: 2px; z-index: 0;
   border: 1px dashed var(--brand-500); border-radius: var(--r-sm);

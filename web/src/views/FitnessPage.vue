@@ -6,7 +6,7 @@
       </template>
     </PageHeader>
 
-    <SearchInput class="page-search" placeholder="搜索动作、部位、训练记录或日期" @search="v => (kw = v)" />
+    <RemoteSearch class="page-search" placeholder="搜索动作、训练记录或体测" scope="fitness" hint="只搜索健身板块" />
 
     <el-tabs v-model="tab">
       <!-- 今日训练 -->
@@ -205,7 +205,7 @@ import { todayLocal } from '../utils/date'
 import { chartColors, chartBase, chartAxis, onThemeChange, THEME_EVENT } from '../utils/chart-theme'
 import PageHeader from '../components/PageHeader.vue'
 import DataList from '../components/DataList.vue'
-import SearchInput from '../components/SearchInput.vue'
+import RemoteSearch from '../components/RemoteSearch.vue'
 import { matchKeyword } from '../utils/filter.js'
 
 const partNames = { push: '推（胸肩三头）', pull: '拉（背二头）', legs: '腿', upper: '上肢', lower: '下肢', full: '全身', rest: '休息' }

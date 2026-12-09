@@ -4,7 +4,7 @@
       <h1 class="page-header__title">
         {{ title }}
         <slot name="badge" />
-        <span class="page-header__utils">
+        <span v-if="!isHome" class="page-header__utils">
           <button v-if="search && !isSettings" type="button" class="page-header__icon" title="全局搜索（Ctrl+K）" @click="ui.openSearch()">
             <el-icon><Search /></el-icon>
           </button>
@@ -13,6 +13,9 @@
       </h1>
       <p v-if="subtitle" class="page-header__sub">{{ subtitle }}</p>
       <slot name="meta" />
+    </div>
+    <div v-if="isHome" class="page-header__search">
+      <RemoteSearch placeholder="搜全部：课程、待办、账目、日记…" hint="搜索全部内容 · 点结果直接跳转" :limit="6" />
     </div>
     <div v-if="$slots.default" class="page-header__actions">
       <slot />
@@ -25,6 +28,7 @@ import { computed } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import { useRoute } from 'vue-router'
 import NoticeBell from './NoticeBell.vue'
+import RemoteSearch from './RemoteSearch.vue'
 import { useUiStore } from '../stores/ui'
 
 defineProps({
@@ -36,6 +40,7 @@ defineProps({
 const ui = useUiStore()
 const route = useRoute()
 const isSettings = computed(() => route.path === '/settings')
+const isHome = computed(() => route.path === '/')
 </script>
 
 <style scoped>
@@ -83,6 +88,11 @@ const isSettings = computed(() => route.path === '/settings')
   align-items: center;
   gap: var(--s-2);
   flex-shrink: 0;
+}
+.page-header__search { flex: 0 0 320px; max-width: 320px; min-width: 0; }
+@media (max-width: 767px) {
+  .page-header { flex-wrap: wrap; }
+  .page-header__search { flex-basis: 100%; max-width: 100%; margin-top: var(--s-2); }
 }
 @media (max-width: 767px) {
   .page-header__title { font-size: var(--fs-18); }

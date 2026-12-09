@@ -9,7 +9,7 @@
       </template>
     </PageHeader>
 
-    <SearchInput v-if="packs.length || tickets.length" class="page-search" placeholder="搜索目的地、清单项或票据" @search="v => (kw = v)" />
+    <RemoteSearch v-if="packs.length || tickets.length" class="page-search" placeholder="搜索目的地、清单项或票据" scope="stuff_travel" hint="只搜索出行清单" />
 
     <div class="card tpl-card">
       <div class="card-title">
@@ -120,7 +120,7 @@ import { ElMessage } from 'element-plus'
 import { get, post, put, del } from '../api'
 import DropUpload from '../components/DropUpload.vue'
 import PageHeader from '../components/PageHeader.vue'
-import SearchInput from '../components/SearchInput.vue'
+import RemoteSearch from '../components/RemoteSearch.vue'
 import { matchKeyword } from '../utils/filter.js'
 import EmptyState from '../components/EmptyState.vue'
 import DataList from '../components/DataList.vue'

@@ -64,7 +64,7 @@
       </el-col>
     </el-row>
 
-    <SearchInput class="page-search" placeholder="搜索游戏、剧集或心愿" @search="v => (kw = v)" />
+    <RemoteSearch class="page-search" placeholder="搜索游戏、剧集或心愿" scope="entertainment" hint="只搜索游戏娱乐" />
 
     <el-tabs v-model="tab">
       <!-- 游戏库 -->
@@ -246,7 +246,7 @@ import { restoreGameTimer } from '../utils/timer-restore'
 import PageHeader from '../components/PageHeader.vue'
 import DataList from '../components/DataList.vue'
 import EmptyState from '../components/EmptyState.vue'
-import SearchInput from '../components/SearchInput.vue'
+import RemoteSearch from '../components/RemoteSearch.vue'
 import { matchKeyword } from '../utils/filter.js'
 
 const tab = ref('games')

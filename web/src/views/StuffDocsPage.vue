@@ -11,7 +11,7 @@
       </template>
     </PageHeader>
 
-    <SearchInput v-if="docs.length" class="page-search" placeholder="搜索证件名、号码、有效期" @search="v => (kw = v)" />
+    <RemoteSearch v-if="docs.length" class="page-search" placeholder="搜索证件名、号码或有效期" scope="stuff_docs" hint="只搜索证件" />
 
     <el-row v-if="docs.length" :gutter="12" class="grid-row">
       <el-col v-for="d in filteredDocs" :key="d.id" :xs="24" :sm="12" :md="8">
@@ -68,7 +68,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, del } from '../api'
 import PageHeader from '../components/PageHeader.vue'
-import SearchInput from '../components/SearchInput.vue'
+import RemoteSearch from '../components/RemoteSearch.vue'
 import { matchKeyword } from '../utils/filter.js'
 import EmptyState from '../components/EmptyState.vue'
 

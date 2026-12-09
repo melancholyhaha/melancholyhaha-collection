@@ -4,7 +4,7 @@
       <el-button v-if="habits.length" type="primary" @click="openAddHabit">添加习惯</el-button>
     </PageHeader>
 
-    <SearchInput v-if="habits.length" class="page-search" placeholder="搜索习惯名或日期" @search="v => (kw = v)" />
+    <RemoteSearch v-if="habits.length" class="page-search" placeholder="搜索习惯名或日期" scope="habit" hint="只搜索习惯" />
 
     <el-row v-if="habits.length" :gutter="16">
       <el-col v-for="h in filteredHabits" :key="h.id" :xs="24" :sm="12" :md="8" class="habit-col">
@@ -103,7 +103,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Check } from '@element-plus/icons-vue'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
-import SearchInput from '../components/SearchInput.vue'
+import RemoteSearch from '../components/RemoteSearch.vue'
 import { matchKeyword } from '../utils/filter.js'
 import { get, post, put, del } from '../api'
 
