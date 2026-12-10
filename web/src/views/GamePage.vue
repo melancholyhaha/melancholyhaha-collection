@@ -437,6 +437,13 @@ onUnmounted(() => clearInterval(timerInt))
 
 <style scoped>
 .grid-row { row-gap: var(--s-4); }
+/* 三张统计卡等高：col 撑满行高，卡撑满 col，卡内纵向排布 */
+.grid-row > .el-col { display: flex; }
+.grid-row > .el-col > .card { width: 100%; display: flex; flex-direction: column; }
+/* 今日游戏时长：进度条贴到卡底 */
+.grid-row > .el-col > .card .budget-progress { margin-top: auto; }
+/* 本周对比：两个数字块在卡内垂直居中 */
+.grid-row > .el-col > .card .share-row { margin-block: auto; }
 .meta-row { margin-top: var(--s-2); flex-wrap: wrap; }
 .budget-progress { margin-top: var(--s-3); }
 .stat-sub { margin-top: var(--s-1); }
