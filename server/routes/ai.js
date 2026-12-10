@@ -14,7 +14,8 @@ function loadSettings(db) {
 router.post('/test', async (req, res) => {
   // 密钥只从数据库读取，不接受前端传回（前端表单显示的是掩码）；baseUrl/模型允许即时覆盖便于测试
   const body = req.body || {}
-  delete body.aiKey
+  // 掩码或空值才丢弃；用户刚输入的新 key 允许即时用于测试（不落库）
+  if (!body.aiKey || String(body.aiKey).includes('****')) delete body.aiKey
 
   const s = { ...loadSettings(getDb()), ...body }
   const result = await testConnection(s)

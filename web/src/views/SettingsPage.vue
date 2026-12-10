@@ -613,7 +613,17 @@ async function onTest() {
   testing.value = true
   testResult.value = null
   try {
-    testResult.value = await post('/api/ai/test', { aiBaseUrl: f.aiBaseUrl, aiModel: f.aiModel })
+    const payload = { aiBaseUrl: f.aiBaseUrl, aiModel: f.aiModel }
+    // 用户刚输入的新 key（非掩码）一并提交用于测试；掩码则沿用库里的旧值
+    const typedKey = String(f.aiKey || '').trim()
+    if (typedKey && !typedKey.includes('****')) payload.aiKey = typedKey
+
+    testResult.value = await post('/api/ai/test', payload)
+    // 测试通过且用的是新 key：顺手落库，避免"测试成功但忘了点保存"
+    if (testResult.value?.ok && payload.aiKey) {
+      await store.save({ aiBaseUrl: f.aiBaseUrl, aiModel: f.aiModel, aiKey: typedKey })
+      ElMessage.success('连接成功，配置已保存')
+    }
   } catch (e) {
     testResult.value = { ok: false, error: String(e.message || e) }
   }
