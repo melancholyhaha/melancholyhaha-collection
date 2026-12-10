@@ -13,7 +13,11 @@
     <div class="card total-box" :class="budget?.total?.level">
       <div class="total-top">
         <span class="total-month">
-          {{ month }} · 总预算 {{ budget?.total?.limit ? `¥${budget.total.limit}` : '未设置' }}
+          <span class="total-month__date">{{ month }}</span>
+          <span class="total-month__sep">·</span>
+          <span class="total-month__label">总预算</span>
+          <b v-if="budget?.total?.limit" class="total-month__num">¥{{ budget.total.limit }}</b>
+          <span v-else class="total-month__num total-month__num--empty">未设置</span>
         </span>
         <div class="total-used">
           <span class="total-used__pct">{{ percentUsed }}%</span>
@@ -244,7 +248,25 @@ onMounted(loadAll)
 .total-box.red { border-color: var(--danger-500); }
 .total-box.orange { border-color: var(--warn-500); }
 .total-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
-.total-month { font-size: 13.5px; color: var(--text-2); padding-top: 6px; }
+.total-month {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-top: 6px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.total-month__date { color: var(--text-3); }
+.total-month__sep { color: var(--text-3); opacity: .7; }
+.total-month__label { color: var(--text-2); }
+.total-month__num {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.01em;
+}
+.total-month__num--empty { font-size: 13px; font-weight: 600; color: var(--text-3); }
 .total-used { text-align: right; line-height: 1.15; }
 .total-used__pct {
   display: block; font-size: 28px; font-weight: 700; color: var(--text-1);
