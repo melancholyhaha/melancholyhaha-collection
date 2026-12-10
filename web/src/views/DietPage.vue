@@ -544,7 +544,7 @@ onMounted(loadAll)
 .ai-box { margin-top: 0; }
 .ai-flow { display: flex; align-items: center; gap: var(--s-4); flex-wrap: wrap; }
 .shot-preview img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-sm); display: block; }
-.diet-entry-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: var(--s-3); align-items: start; }
+.diet-entry-grid { display: grid; grid-template-columns: 1fr; gap: var(--s-3); }
 @media (max-width: 900px) { .diet-entry-grid { grid-template-columns: 1fr; } }
 .ai-error { margin-top: var(--s-3); }
 .ai-result { margin-top: var(--s-4); }
@@ -563,7 +563,22 @@ onMounted(loadAll)
 .shop-row.done .shop-name { text-decoration: line-through; color: var(--text-3); }
 
 /* ---------- 手动录入 ---------- */
-.manual-flow { display: flex; align-items: center; gap: var(--s-2); }
+/* 手动录入：单列后改成一条横向操作条，避免右边大片空白 */
+.manual-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+}
+.manual-box .card-title {
+  margin-bottom: 0;
+  flex: 1 1 260px;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: var(--s-3);
+}
+.manual-flow { display: flex; align-items: center; gap: var(--s-2); flex: 0 0 auto; }
 .manual-unit { margin-left: 6px; font-size: var(--fs-12); }
 .manual-tip { margin: var(--s-2) 0 0; font-size: var(--fs-12); }
 
