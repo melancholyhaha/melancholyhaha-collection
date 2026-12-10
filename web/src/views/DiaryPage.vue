@@ -186,9 +186,12 @@ function renderChart(data) {
   const c = chartColors()
   const base = chartBase()
 
+  const moodValues = curveCache.map(item => item.mood)
+  const validCount = moodValues.filter(v => v !== null && v !== undefined && v !== '').length
+
   chart.setOption({
     textStyle: base.textStyle,
-    grid: { left: 64, right: 16, top: 16, bottom: 8 },
+    grid: { left: 64, right: 28, top: 16, bottom: 8 },
     tooltip: {
       ...base.tooltip,
       trigger: 'axis',
@@ -207,10 +210,12 @@ function renderChart(data) {
       axisLabel: { fontSize: 16, width: 42, overflow: 'truncate', margin: 8, formatter: v => moods[Math.round(v) - 1] || '' }
     },
     series: [{
-      type: 'line',
+      type: validCount < 3 ? 'scatter' : 'line',
       smooth: true,
       connectNulls: true,
-      data: curveCache.map(item => item.mood),
+      showAllSymbol: true,
+      symbol: 'circle',
+      data: moodValues,
       lineStyle: { color: c.series[2], width: 2 },
       itemStyle: { color: c.series[2] },
       symbolSize: 8
