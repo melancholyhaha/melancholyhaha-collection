@@ -1,12 +1,8 @@
 <template>
   <div class="collections">
-    <div class="col-head">
-      <div>
-        <h2 class="col-title">我的收藏</h2>
-
-      </div>
+    <PageHeader title="我的收藏">
       <el-button type="primary" @click="openAdd">＋ 添加</el-button>
-    </div>
+    </PageHeader>
 
     <RemoteSearch class="page-search" placeholder="搜索收藏、自定义板块条目" scope="collection" />
 
@@ -119,6 +115,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, put, del } from '../api'
 import { Upload } from '@element-plus/icons-vue'
+import PageHeader from '../components/PageHeader.vue'
 import RemoteSearch from '../components/RemoteSearch.vue'
 import DropUpload from '../components/DropUpload.vue'
 import { matchKeyword } from '../utils/filter.js'
@@ -299,18 +296,7 @@ onMounted(async () => {
   flex-direction: column;
   gap: var(--s-4);
 }
-.col-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--s-4);
-}
-.col-title {
-  margin: 0 0 2px;
-  font-size: var(--fs-22);
-  font-weight: 650;
-  color: var(--text-1);
-}
+
 .col-tabs {
   display: flex;
   gap: var(--s-2);
