@@ -121,11 +121,16 @@ html[data-skin="glass"] .sidebar {
   background-color: transparent !important;
   border-right: 0 !important;
 }
+html[data-skin="glass"] .side {
+  border-radius: 0 24px 24px 0;
+  overflow: hidden;
+}
 html[data-skin="glass"] .sidebar {
   position: relative;
   isolation: isolate;
   border-radius: 0 24px 24px 0;
   overflow: hidden;
+  clip-path: inset(0 round 0 24px 24px 0);
 }
 html[data-skin="glass"] .sidebar::before {
   content: '';
