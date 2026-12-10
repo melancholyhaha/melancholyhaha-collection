@@ -450,7 +450,7 @@ async function onDropCol(d, e) {
   dropWeekday.value = null
 }
 
-const rowH = 84
+const rowH = 92
 
 // 6 色柔和色板：按课程名 hash 取色，左侧 3px 描边用同色系主色
 // （#EEF2FF/#ECFDF3/#FFFBEB/#FEF2F2/#F5F3FF/#ECFEFF 为设计指定的柔和底色；

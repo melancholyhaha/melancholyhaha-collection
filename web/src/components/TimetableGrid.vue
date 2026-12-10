@@ -183,12 +183,12 @@ function onBlank(e, d) {
   gap: 2px; padding: 9px 10px;
 }
 .course-card__name {
-  font-size: clamp(12px, 1.02vw, 15px); font-weight: 700; line-height: 1.25;
+  font-size: clamp(13px, 1.08vw, 16px); font-weight: 700; line-height: 1.25;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.course-card__room { font-size: 12.5px; font-weight: 600; color: var(--text-1); opacity: .92; }
+.course-card__room { font-size: 13px; font-weight: 600; color: var(--text-1); opacity: .92; }
 .course-card__meta {
-  font-size: 10.5px; color: var(--text-3);
+  font-size: 11.5px; color: var(--text-3);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 

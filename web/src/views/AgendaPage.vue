@@ -23,6 +23,7 @@
         :week-dates="weekDates"
         :today-weekday="todayWeekday"
         :highlight-ids="searchIds"
+        :row-h="92"
         readonly
         @card-context="openCourseCtx"
         @blank-context="openBlankCtx"
@@ -40,7 +41,7 @@
                 @contextmenu.prevent="openTodoCtx($event, t)"
               >
                 <span class="todo-card__dot" :class="{ on: t.done }" @pointerdown.stop @click.stop="toggleTodo(t)"></span>
-                <span class="todo-card__title">{{ t.title }}</span>
+                <span class="todo-card__title" :class="{ 'is-long': (t.title || '').length > 24 }">{{ t.title }}</span>
               </div>
             </div>
           </div>
@@ -519,34 +520,49 @@ onBeforeUnmount(() => {
   pointer-events: auto;
   touch-action: none;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
-  padding: 6px 8px;
+  padding: 7px 9px;
   border-radius: 10px;
   background: rgba(255, 255, 255, calc(var(--glass-alpha, .58) + .1));
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px dashed rgba(16, 24, 40, .22);
   box-shadow: 0 4px 14px rgba(16, 24, 40, .08);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-1);
   cursor: grab;
   user-select: none;
+  min-height: 30px;
   z-index: 2;
 }
 .todo-card.is-done .todo-card__title { text-decoration: line-through; opacity: .55; }
 .todo-card.is-search-hit { outline: 2px solid var(--warn-500); outline-offset: -2px; animation: hit-pulse .9s ease 2; }
 @keyframes hit-pulse { 50% { box-shadow: 0 0 0 3px rgba(245, 158, 11, .35); } }
 .todo-card__dot {
-  width: 12px; height: 12px; flex: 0 0 auto;
+  width: 13px; height: 13px; flex: 0 0 auto;
+  margin-top: 2px;
   border-radius: 50%;
   border: 1.5px solid var(--text-3);
   cursor: pointer;
 }
 .todo-card__dot.on { background: var(--ok-500); border-color: var(--ok-500); }
 .todo-card__title {
-  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  min-width: 0;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* 新增：超过 24 字降一号字，给到 4 行 */
+.todo-card__title.is-long {
+  font-size: 11.5px;
+  -webkit-line-clamp: 4;
 }
 
 .ag-empty { padding: var(--s-6) var(--s-4); text-align: center; }
