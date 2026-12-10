@@ -295,11 +295,13 @@ watch(offsetWeeks, () => {
 })
 
 // ---------- 待办拖动（pointer events，百分比定位） ----------
-const drag = reactive({ id: null, offsetX: 0, offsetY: 0, rect: null, moved: false })
+const drag = reactive({ id: null, offsetX: 0, offsetY: 0, rect: null, layerRect: null, moved: false })
 
 function onDown(e, t) {
   if (e.button !== undefined && e.button !== 0) return
   drag.rect = e.currentTarget.parentElement.getBoundingClientRect()
+  const layerEl = e.currentTarget.closest('.todo-layer')
+  drag.layerRect = layerEl ? layerEl.getBoundingClientRect() : drag.rect
   drag.id = t.id
   drag.offsetX = e.clientX - drag.rect.left - (t.x / 100) * drag.rect.width
   drag.offsetY = e.clientY - drag.rect.top - (t.y / 100) * drag.rect.height
@@ -313,7 +315,15 @@ function onMove(e) {
   const t = todoCards.value.find(x => x.id === drag.id)
   if (!t) return
   const r = drag.rect
-  t.x = Math.min(96, Math.max(0, ((e.clientX - r.left - drag.offsetX) / Math.max(1, r.width)) * 100))
+  const L = drag.layerRect || r
+
+  // 1) 先看指针落在第几列（0-6），跨列就换日期
+  const colW = Math.max(1, L.width / 7)
+  const di = Math.max(0, Math.min(6, Math.floor((e.clientX - L.left) / colW)))
+  const key = dateOf(di + 1)
+  if (key && t.date !== key) t.date = key
+
+  // 2) 纵向：用同一列的高度算百分比（7 列等高，r 的高度就够用）
   t.y = Math.min(96, Math.max(0, ((e.clientY - r.top - drag.offsetY) / Math.max(1, r.height)) * 100))
   drag.moved = true
 }
@@ -535,7 +545,7 @@ onBeforeUnmount(() => {
   cursor: grab;
   user-select: none;
   min-height: 30px;
-  z-index: 2;
+  z-index: 3;
 }
 .todo-card.is-done .todo-card__title { text-decoration: line-through; opacity: .55; }
 .todo-card.is-search-hit { outline: 2px solid var(--warn-500); outline-offset: -2px; animation: hit-pulse .9s ease 2; }
