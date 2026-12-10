@@ -232,9 +232,9 @@
             <el-button text type="danger" size="small" @click="delContact(c)">删除</el-button>
           </div>
           <p v-if="!contacts.length" class="muted">还没有紧急联系人，添加后可直接拨号</p>
-          <div class="med-add">
-            <el-input v-model="contactForm.name" placeholder="姓名" style="width: 120px" />
-            <el-input v-model="contactForm.phone" placeholder="电话" style="width: 160px" />
+          <div class="med-add contact-add">
+            <el-input v-model="contactForm.name" placeholder="姓名" />
+            <el-input v-model="contactForm.phone" placeholder="电话" />
             <el-button type="primary" @click="addContact">添加</el-button>
           </div>
         </section>
@@ -245,11 +245,15 @@
             <span>步数 / 睡眠</span>
             <span class="muted">手动填也行</span>
           </div>
-          <div class="med-add">
-            <el-date-picker v-model="stepsForm.date" type="date" value-format="YYYY-MM-DD" style="width: 150px" />
-            <el-input-number v-model="stepsForm.steps" :min="0" :max="60000" :step="500" placeholder="步数" style="width: 140px" />
-            <el-input-number v-model="stepsForm.sleep_hours" :min="0" :max="16" :step="0.5" placeholder="睡眠h" style="width: 130px" />
-            <el-button type="primary" @click="saveSteps">保存</el-button>
+          <div class="steps-rows">
+            <div class="steps-row">
+              <el-date-picker v-model="stepsForm.date" type="date" value-format="YYYY-MM-DD" />
+              <el-button type="primary" @click="saveSteps">保存</el-button>
+            </div>
+            <div class="steps-row">
+              <el-input-number v-model="stepsForm.steps" :min="0" :max="60000" :step="500" placeholder="步数" />
+              <el-input-number v-model="stepsForm.sleep_hours" :min="0" :max="16" :step="0.5" placeholder="睡眠h" />
+            </div>
           </div>
           <DataList :rows="stepsRows" row-key="id" empty-text="还没有步数记录">
             <el-table-column prop="date" label="日期" width="110" />
@@ -628,6 +632,17 @@ watch(() => route.params.member, () => { loadAll() })
 .med-time { font-size: var(--fs-16); color: var(--text-2); }
 .med-slot.missed .med-time { color: var(--danger-500); }
 .med-add { display: flex; gap: var(--s-2); align-items: center; margin-top: var(--s-3); flex-wrap: wrap; }
+/* 半栏卡片等高，底部对齐 */
+.el-row > .el-col > .card { height: 100%; }
+/* 紧急联系人：姓名 / 电话 平分剩余宽度，按钮不收缩 */
+.med-add.contact-add { display: flex; gap: var(--s-2); align-items: center; flex-wrap: nowrap; }
+.med-add.contact-add > .el-input { flex: 1 1 0; min-width: 0; }
+.med-add.contact-add > .el-button { flex: 0 0 auto; }
+/* 步数 / 睡眠：两行两列 */
+.steps-rows { display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-3); }
+.steps-row { display: flex; gap: var(--s-2); align-items: center; }
+.steps-row > .el-input-number { flex: 1 1 0; min-width: 0; }
+.steps-row > .el-button { flex: 0 0 auto; }
 .vital-form { display: flex; gap: var(--s-4); align-items: flex-end; flex-wrap: wrap; }
 .vital-item label { display: block; color: var(--text-3); font-size: var(--fs-13); margin-bottom: var(--s-1); }
 .vital-input { display: flex; gap: 6px; align-items: center; }
@@ -646,5 +661,7 @@ watch(() => route.params.member, () => { loadAll() })
   .peace-field :deep(.el-input__wrapper) { min-height: 44px; }
   .med-add, .photo-add { flex-direction: column; align-items: stretch; }
   .med-add > *, .photo-add > * { width: 100% !important; min-width: 0 !important; }
+  .med-add.contact-add { flex-wrap: wrap; }
+  .med-add.contact-add > .el-input { flex: 1 1 100%; }
 }
 </style>
