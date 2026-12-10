@@ -48,7 +48,7 @@
           <div class="form-desc">用于计算教学周与课表周次。</div>
           <el-form v-bind="formBind">
             <el-form-item label="学期开始日期">
-              <el-date-picker v-model="f.semesterStart" type="date" value-format="YYYY-MM-DD" placeholder="第 1 周周一的日期" />
+              <el-date-picker v-model="f.semesterStart" type="date" value-format="YYYY-MM-DD" placeholder="如 2026-09-07" />
             </el-form-item>
             <el-form-item label="学期结束日期">
               <el-date-picker v-model="f.semesterEnd" type="date" value-format="YYYY-MM-DD"
