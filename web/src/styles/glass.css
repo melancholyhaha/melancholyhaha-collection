@@ -88,6 +88,29 @@ html[data-skin="glass"] .settings-form::after {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .70);
 }
 
+/* ---------- 财务六类预算卡：并入玻璃体系（保留超支红边/预警橙边） ---------- */
+html[data-skin="glass"] .cat-card {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  border-color: rgba(255, 255, 255, .52);
+  box-shadow: none;
+}
+html[data-skin="glass"] .cat-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass-card);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+}
+/* 状态边框必须活着：超支红、预警橙 */
+html[data-skin="glass"] .cat-card.red,
+html[data-skin="glass"] .cat-card.is-over { border-color: var(--danger-500); }
+html[data-skin="glass"] .cat-card.orange { border-color: var(--warn-500); }
+
 /* 卡片底部的页脚分隔线在玻璃上放宽一点透明度 */
 [data-skin="glass"] .card__foot,
 [data-skin="glass"] .card-title { border-color: rgba(255, 255, 255, .28); }
