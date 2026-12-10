@@ -526,11 +526,12 @@ onMounted(loadAll)
 .meal-sum { font-size: var(--fs-12); color: var(--text-3); }
 
 .food-row { gap: var(--s-2); }
-.food-main { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+.line-item.food-row { flex-wrap: wrap; row-gap: 2px; }
+.food-main { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 100%; }
 .food-photo { width: 26px; height: 26px; border-radius: var(--r-xs); flex-shrink: 0; }
-.food-name { font-size: var(--fs-13); color: var(--text-1); min-width: 0; }
+.food-name { font-size: var(--fs-13); color: var(--text-1); min-width: 0; flex: 1 1 auto; }
 .food-src { font-size: var(--fs-11); color: var(--text-3); flex-shrink: 0; }
-.food-side { display: flex; align-items: center; gap: var(--s-1); flex-shrink: 0; }
+.food-side { display: flex; align-items: center; gap: var(--s-1); flex-shrink: 0; margin-left: auto; font-size: 11px; }
 .food-cal { font-size: var(--fs-12); color: var(--text-3); }
 
 .meal-empty { font-size: var(--fs-13); padding: var(--s-2) 0; }
