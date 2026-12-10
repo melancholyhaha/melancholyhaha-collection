@@ -16,7 +16,12 @@
           <span v-else class="sticker__emoji" :style="{ fontSize: Math.round(s.w * 0.62) + 'px' }">{{ s.src }}</span>
         </div>
 
-        <div v-if="editing && selectedId === s.id" class="sticker-tools" @pointerdown.stop>
+        <div
+          v-if="editing && selectedId === s.id"
+          class="sticker-tools"
+          :class="{ 'is-flip-x': s.x > 72, 'is-flip-y': s.y > 78 }"
+          @pointerdown.stop
+        >
           <button type="button" title="缩小" @click.stop="shrink(s)">－</button>
           <button type="button" title="逆时针旋转 15°" @click.stop="rotateBy(s, -15)">↺</button>
           <button type="button" title="顺时针旋转 15°" @click.stop="rotateBy(s, 15)">↻</button>
@@ -394,7 +399,7 @@
 <script setup>
 import { ref, reactive, computed, provide, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Wallet, Basketball, Food, CircleCheck,
   UserFilled, Timer, VideoPlay, Setting, Headset
@@ -662,6 +667,9 @@ function rotateBy(s, deg) {
 }
 async function removeSticker(s) {
   try {
+    await ElMessageBox.confirm('删除这个贴纸？', '确认', { type: 'warning' })
+  } catch { return }
+  try {
     await del(`/api/stickers/${s.id}`)
     selectedId.value = null
     await loadStickers()
@@ -855,10 +863,12 @@ onMounted(load)
   pointer-events: none;
 }
 .sticker-layer.editing {
-  z-index: 50;
-  pointer-events: auto;
+  z-index: 62;
+  pointer-events: none;
   touch-action: none;
 }
+/* 新增：只有贴纸本体接收点击 */
+.sticker-layer.editing .sticker { pointer-events: auto; }
 .sticker {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -908,6 +918,8 @@ onMounted(load)
 }
 .sticker-tools button:hover { background: var(--bg-subtle); }
 .sticker-tools button.is-del { color: var(--danger-500); font-size: 12px; }
+.sticker-tools.is-flip-x { left: auto; right: 0; transform: none; }
+.sticker-tools.is-flip-y { top: auto; bottom: calc(100% + 10px); }
 .home.is-editing .overview { position: relative; z-index: 60; }
 .sticker-tip {
   position: relative;
