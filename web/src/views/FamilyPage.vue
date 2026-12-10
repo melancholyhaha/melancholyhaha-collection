@@ -219,7 +219,7 @@
     </section>
 
     <!-- 紧急联系人 + 步数睡眠 -->
-    <el-row :gutter="16">
+    <el-row :gutter="16" class="family-bottom">
       <el-col :xs="24" :sm="12" :md="12">
         <section class="card">
           <div class="card-title">
@@ -632,8 +632,8 @@ watch(() => route.params.member, () => { loadAll() })
 .med-time { font-size: var(--fs-16); color: var(--text-2); }
 .med-slot.missed .med-time { color: var(--danger-500); }
 .med-add { display: flex; gap: var(--s-2); align-items: center; margin-top: var(--s-3); flex-wrap: wrap; }
-/* 半栏卡片等高，底部对齐 */
-.el-row > .el-col > .card { height: 100%; }
+/* 底部两卡等高，底部对齐（只作用于紧急联系人/步数睡眠这一行，避免影响顶部趋势卡） */
+.family-bottom > .el-col > .card { height: 100%; }
 /* 紧急联系人：姓名 / 电话 平分剩余宽度，按钮不收缩 */
 .med-add.contact-add { display: flex; gap: var(--s-2); align-items: center; flex-wrap: nowrap; }
 .med-add.contact-add > .el-input { flex: 1 1 0; min-width: 0; }
