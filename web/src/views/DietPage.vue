@@ -543,6 +543,7 @@ onMounted(loadAll)
 
 .ai-box { margin-top: 0; }
 .ai-flow { display: flex; align-items: center; gap: var(--s-4); flex-wrap: wrap; }
+.shot-preview { flex: 0 0 132px; width: 132px; min-width: 0; }
 .shot-preview img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-sm); display: block; }
 .diet-entry-grid { display: grid; grid-template-columns: 1fr; gap: var(--s-3); }
 @media (max-width: 900px) { .diet-entry-grid { grid-template-columns: 1fr; } }
@@ -592,5 +593,6 @@ onMounted(loadAll)
   .ai-save__btn { width: 100%; }
   .ai-flow { flex-direction: column; align-items: stretch; }
   .ai-flow > * { width: 100% !important; min-width: 0 !important; }
+  .ai-flow > .shot-preview { flex: 0 0 auto; width: 132px !important; }
 }
 </style>
