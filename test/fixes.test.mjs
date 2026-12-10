@@ -309,7 +309,7 @@ test('A3: 课程拖拽换节次（时长保持、目标格对齐）', async () =
 test('C1: 待办/番茄钟/习惯打卡移入工作分组', async () => {
   const { NAV_ITEMS } = await import('../web/src/nav-items.js')
   const work = NAV_ITEMS.filter(i => i.group === '工作').map(i => i.name)
-  assert.deepEqual(work, ['待办', '日程表', '番茄钟', '习惯打卡'])
+  assert.deepEqual(work, ['日程表', '待办', '番茄钟', '习惯打卡'])
   const study = NAV_ITEMS.filter(i => i.group === '学业').map(i => i.name)
   assert.deepEqual(study, ['课表', '学业与成长'])
   // 路由仍保留页面的路径
@@ -328,7 +328,7 @@ test('C2: 收入/AA/订阅/月报作为财务的下一级子菜单', async () =>
   assert.ok(!topPaths.includes('/finance-income'))
   // 生活组：财务（带 children）+ 健身/饮食/日记/游戏
   const life = NAV_ITEMS.filter(i => i.group === '生活').map(i => i.name)
-  assert.deepEqual(life, ['财务', '健身', '饮食', '日记', '游戏·娱乐', '收藏'])
+  assert.deepEqual(life, ['财务', '饮食', '健身', '日记', '游戏·娱乐', '收藏'])
   // 日记已从「其他」移出，「其他」只剩四件套
   const misc = NAV_ITEMS.filter(i => i.group === '其他').map(i => i.name)
   assert.deepEqual(misc, ['证件', '物品清单', '校园卡', '出行清单'])

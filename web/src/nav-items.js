@@ -3,8 +3,8 @@ export const NAV_ITEMS = [
   { path: '/', name: '首页', icon: 'HomeFilled', group: '今天' },
   { path: '/timetable', name: '课表', icon: 'Calendar', group: '学业' },
   { path: '/study', name: '学业与成长', icon: 'Medal', group: '学业' },
-  { path: '/todo', name: '待办', icon: 'List', group: '工作' },
   { path: '/agenda', name: '日程表', icon: 'Calendar', group: '工作' },
+  { path: '/todo', name: '待办', icon: 'List', group: '工作' },
   { path: '/focus', name: '番茄钟', icon: 'Timer', group: '工作' },
   { path: '/habits', name: '习惯打卡', icon: 'AlarmClock', group: '工作' },
   { path: '/finance', name: '财务', icon: 'Wallet', group: '生活', children: [
@@ -14,8 +14,8 @@ export const NAV_ITEMS = [
     { path: '/finance-sub', name: '订阅管理', icon: 'Bell' },
     { path: '/finance-report', name: '月度报表', icon: 'PieChart' }
   ] },
-  { path: '/fitness', name: '健身', icon: 'Basketball', group: '生活' },
   { path: '/diet', name: '饮食', icon: 'Apple', group: '生活' },
+  { path: '/fitness', name: '健身', icon: 'Basketball', group: '生活' },
   { path: '/diary', name: '日记', icon: 'Notebook', group: '生活' },
   { path: '/game', name: '游戏·娱乐', icon: 'VideoPlay', group: '生活' },
   { path: '/collections', name: '收藏', icon: 'Star', group: '生活' },
