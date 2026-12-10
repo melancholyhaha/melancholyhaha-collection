@@ -147,6 +147,7 @@ router.get('/logs', (req, res) => {
 
 router.post('/logs', (req, res) => {
   const db = getDb()
+  if (!req.body || !Object.keys(req.body).length) return res.status(400).json({ error: '缺少日志内容' })
   const { date, feeling = '', soreness = '' } = req.body || {}
   const d = date || todayStr()
   db.prepare('INSERT INTO workout_logs(date, feeling, soreness) VALUES(?,?,?) ON CONFLICT(date) DO UPDATE SET feeling=excluded.feeling, soreness=excluded.soreness')

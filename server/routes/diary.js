@@ -15,6 +15,7 @@ router.get('/today', (req, res) => {
 router.post('/', (req, res) => {
   const db = getDb()
   const { content = '', mood = 4, date } = req.body || {}
+  if (!req.body || !Object.keys(req.body).length) return res.status(400).json({ error: '日记内容必填' })
   const m = Number(mood)
   if (!Number.isInteger(m) || m < 1 || m > 7) return res.status(400).json({ error: '心情只能是 1-7' })
   if (String(content).length > 5000) return res.status(400).json({ error: '日记内容不能超过 5000 字' })

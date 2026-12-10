@@ -63,6 +63,7 @@ router.get('/courses', (req, res) => {
 router.post('/courses', (req, res) => {
   const db = getDb()
   const b = req.body || {}
+  if (!String(b.name || '').trim()) return res.status(400).json({ error: '课程名必填' })
   let secs
   try { secs = normalizeCourseSections(b) } catch (e) { return res.status(e.statusCode || 400).json({ error: e.message }) }
   const expandedExisting = expandAll(db)

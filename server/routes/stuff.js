@@ -165,6 +165,7 @@ router.get('/tickets', (req, res) => {
 router.post('/tickets', (req, res) => {
   const db = getDb()
   const { kind = 'train', info = '', dataUrl = null, date } = req.body || {}
+  if (!String(info).trim()) return res.status(400).json({ error: '票据信息必填' })
   let file = null
   const m = String(dataUrl || '').match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/)
   if (m) {
